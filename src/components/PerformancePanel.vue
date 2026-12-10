@@ -47,9 +47,7 @@
         >{{ graph.gpuIdle ? "over, CPU" : "over budget" }}
         <b :style="{ color: (graph.overBudgetPct ?? 0) > 0 ? OVER_COLOUR : undefined }">{{ overPercent(graph.overBudgetPct) }}</b></span
       >
-      <span
-        >total CPU <b>{{ floor(live?.cpuTotalPct) }}</b></span
-      >
+      <span>total CPU <b>{{ floor(live?.cpuTotalPct) }}</b></span>
     </span>
   </button>
 </template>

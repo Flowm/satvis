@@ -24,15 +24,9 @@
       <catalog-segments :model-value="view" :options="Object.values(VIEWS)" label="Hours" @update:model-value="pickView" />
     </template>
     <template #stats>
-      <span
-        ><b>{{ formatInteger(stats.total) }}</b> sun-sync, under the other filters</span
-      >
-      <span
-        >{{ viewDef.southboundLabel }} <b>{{ stats.southboundShare }}%</b></span
-      >
-      <span v-for="regime in REGIMES" :key="regime.label" :title="regime.hint"
-        >{{ regime.label }} <b>{{ stats.shares[regime.label] }}%</b></span
-      >
+      <span><b>{{ formatInteger(stats.total) }}</b> sun-sync, under the other filters</span>
+      <span>{{ viewDef.southboundLabel }} <b>{{ stats.southboundShare }}%</b></span>
+      <span v-for="regime in REGIMES" :key="regime.label" :title="regime.hint">{{ regime.label }} <b>{{ stats.shares[regime.label] }}%</b></span>
     </template>
   </catalog-histogram>
 </template>

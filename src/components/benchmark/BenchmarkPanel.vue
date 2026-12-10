@@ -124,11 +124,7 @@ onBeforeUnmount(() => {
   border-radius: 10px;
   background: rgba(14, 16, 21, 0.94);
   color: #e6eaf0;
-  font-family:
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    sans-serif;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
   font-size: 12px;
   line-height: 1.4;
   overflow: hidden;

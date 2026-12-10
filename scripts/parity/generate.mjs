@@ -1276,7 +1276,7 @@ try {
       { provider: "eumetview", layer: "msg_fes:rgb_naturalcolor" },
       { provider: "eumetview", layer: "mtg_fd:rgb_truecolour" },
       { provider: "eumetview", layer: "other:layer" },
-    ].map((pictures) => ({ ...pictures, year: 2026, credit: pictures.provider === "gibs" ? GIBS_CREDIT : eumetViewCredit(pictures.layer, 2026) })),
+    ].map((pictures) => Object.assign(pictures, { year: 2026, credit: pictures.provider === "gibs" ? GIBS_CREDIT : eumetViewCredit(pictures.layer, 2026) })),
   };
   const passImageryCases = [
     [true, true, undefined],

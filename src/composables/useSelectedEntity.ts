@@ -222,12 +222,12 @@ export function useSelectedEntity(instance: CesiumController) {
   }
 
   /** Selects the satellite, turning it on if need be, as its info panel needs it built; at `tab` when given one. */
-  function showSatellite(name: string, tab?: InfoTab): void {
-    useSatStore().activateSatellite(name, cc().sats.catalog);
+  function showSatellite(satName: string, tab?: InfoTab): void {
+    useSatStore().activateSatellite(satName, cc().sats.catalog);
     if (tab !== undefined) {
       openTab(tab);
     }
-    cc().sats.select(name);
+    cc().sats.select(satName);
   }
 
   /** By start time, not index: the list shifts whenever a pass ends or past passes are toggled. */
