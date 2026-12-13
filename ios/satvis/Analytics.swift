@@ -16,7 +16,7 @@ import StoreKit
 @Observable
 final class Analytics {
     /// PostHog's project key and host, from the build settings by way of
-    /// Info.plist (Config/Base.xcconfig): not committed, as the web app's are not,
+    /// Info.plist (Config/App.xcconfig): not committed, as the web app's are not,
     /// and empty in a build without them, which then counts nothing.
     private static let projectToken = Bundle.main.object(forInfoDictionaryKey: "PostHogProjectToken") as? String ?? ""
     private static let host = Bundle.main.object(forInfoDictionaryKey: "PostHogHost") as? String ?? ""

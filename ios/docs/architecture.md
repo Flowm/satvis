@@ -377,7 +377,7 @@ change with it. `../AGENTS.md` has the module map and how to build and test.
   `https://satvis.space/` exactly (`WorkerClient.production`), with PostHog's
   project key and host, which are not committed: copy
   `Config/Analytics.example.xcconfig` to the gitignored
-  `Config/Analytics.xcconfig` (`Config/Base.xcconfig`), and check a change with
+  `Config/Analytics.xcconfig` (`Config/App.xcconfig`), and check a change with
   a Release build in the simulator, whose events carry `$is_emulator`. Opted out
   ("Share usage data" in About), PostHog is not set up at all, so nothing is
   sent, not even its remote config.
@@ -446,7 +446,8 @@ change with it. `../AGENTS.md` has the module map and how to build and test.
 
 ## Packaging
 
-- `Info.plist` is generated from `INFOPLIST_KEY_*` build settings. The file
+- `Info.plist` is generated from `INFOPLIST_KEY_*` build settings
+  (`Config/App.xcconfig`). The file
   `satvis/Info.plist` holds the keys that have no build setting, and those only an
   iPhone or iPad takes, which a build setting would write into the Mac's too;
   the Mac's is `satvis/macOS/Info.plist`. `satvis.entitlements` serves both;

@@ -26,6 +26,11 @@ later, the app fills an iPhone Duo's screens edge to edge.
   build; a call each has its own way of making goes through `Platform.swift`.
   Build the Mac with `make build-mac` after a change to shared code: the iOS
   build compiles none of its `#if os(macOS)` paths.
+- The build settings, the version number among them, are in `Config/`:
+  `Project.xcconfig` for every target, `App.xcconfig` and `UITests.xcconfig`
+  for each one's own. `project.pbxproj` sets none. A setting changed in Xcode's
+  Build Settings editor is written into `project.pbxproj`, where it overrides
+  the xcconfig; move it into the xcconfig.
 
 **Before adding, moving or looking for a file, or changing how any part of the
 app works**, read `docs/architecture.md`, the app part by part.
