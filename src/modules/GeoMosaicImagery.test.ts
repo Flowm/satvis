@@ -122,7 +122,12 @@ describe("CogImageryProvider", () => {
     vi.spyOn(Tiff, "create").mockResolvedValue({ images: [image], source: { url: new URL(`${BUCKET}/a.tif`) } } as unknown as Tiff);
     vi.spyOn(console, "warn").mockImplementation(() => {});
     // Cesium's empty tile, for the sparse one, is an Image.
-    vi.stubGlobal("Image", class {});
+    vi.stubGlobal(
+      "Image",
+      class {
+        src = "";
+      },
+    );
     const provider = new CogImageryProvider({ file: Promise.resolve({ url: `${BUCKET}/a.tif`, credits: ["NOAA"] }), tileSize: 512, maximumLevel: 0 });
     // Undefined, "ask again", until the header and then the index are read.
     await vi.waitFor(() => {

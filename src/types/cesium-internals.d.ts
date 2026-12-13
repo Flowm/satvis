@@ -1,4 +1,6 @@
 // Cesium internals used at runtime but missing from the published `.d.ts`, kept in one file.
+// The import makes these augmentations; as ambient declarations they would replace the modules.
+import type { LabelCollection } from "@cesium/engine";
 
 declare module "@cesium/widgets" {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars

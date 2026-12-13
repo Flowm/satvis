@@ -3,13 +3,13 @@ packages:
 
 catalog:
   typescript: ^6.0.3
-  oxlint: ^1.91.0
-  oxfmt: ^0.76.0
+  oxlint: ^1.97.0
+  oxfmt: ^0.82.0
 
 # typescript held at 6.x: The TS7 programmatic API needed for vue-tsc will only be available with TS7.1
 # https://github.com/vuejs/language-tools/issues/5381#issuecomment-4950412322
-updateConfig:
-  ignoreDependencies:
+update:
+  ignoreDeps:
     - typescript
 
 allowBuilds:
@@ -22,3 +22,7 @@ allowBuilds:
 # vite-plugin-pwa's virtual:pwa-register re-exports workbox-window, resolved from the project root.
 publicHoistPattern:
   - "workbox-window"
+
+permissions:
+  posthog-js:
+    skills: false

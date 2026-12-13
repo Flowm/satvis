@@ -18,12 +18,8 @@
     @toggle-open="emit('toggle-open')"
   >
     <template #stats>
-      <span
-        ><b>{{ formatInteger(stats.total) }}</b> launched, under the other filters</span
-      >
-      <span v-if="stats.peak"
-        >peak <b>{{ stats.peak[0] }}</b> with {{ formatInteger(stats.peak[1]) }}</span
-      >
+      <span><b>{{ formatInteger(stats.total) }}</b> launched, under the other filters</span>
+      <span v-if="stats.peak">peak <b>{{ stats.peak[0] }}</b> with {{ formatInteger(stats.peak[1]) }}</span>
       <span>{{ stats.recentShare }}% since {{ RECENT_FROM }}</span>
     </template>
   </catalog-histogram>

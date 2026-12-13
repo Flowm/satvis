@@ -2,9 +2,7 @@
 <template>
   <div v-if="active" class="replay" role="group" aria-label="Overpass replay">
     <span class="replay__what" :title="title">{{ active.satellite }}</span>
-    <span class="replay__where" :title="title">
-      {{ active.station.name }}<template v-if="place.current"> · {{ overpassTime(place.current.entry) }}</template>
-    </span>
+    <span class="replay__where" :title="title"> {{ active.station.name }}<template v-if="place.current"> · {{ overpassTime(place.current.entry) }}</template> </span>
     <div class="replay__controls">
       <div class="replay__cameras" role="radiogroup" aria-label="Replay camera">
         <button
