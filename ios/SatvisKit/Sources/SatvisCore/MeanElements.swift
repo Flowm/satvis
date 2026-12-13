@@ -34,21 +34,24 @@ public struct MeanElements: Sendable, Hashable {
 }
 
 extension MeanElements {
-    /// As satellite.js's `json2satrec` reads an OMM: `EPOCH` is UTC, truncated to
-    /// the millisecond as a JavaScript Date keeps it.
+    /// As satellite.js's `json2satrec` reads an OMM: `EPOCH` is UTC, held to the
+    /// millisecond as a JavaScript Date keeps it, and the digits beyond that are
+    /// added to the day of the year.
     public init?(
         ommEpoch epoch: String, meanMotion: Double, eccentricity: Double, inclination: Double, raOfAscNode: Double, argOfPericenter: Double,
         meanAnomaly: Double, bstar: Double, meanMotionDot: Double, meanMotionDDot: Double
     ) {
         // A string field "NaN" reads as a number; satellite.js would draw nothing.
         let numbers = [meanMotion, eccentricity, inclination, raOfAscNode, argOfPericenter, meanAnomaly, bstar, meanMotionDot, meanMotionDDot]
-        guard numbers.allSatisfy(\.isFinite), let epochMilliseconds = utcMilliseconds(iso: epoch) else {
+        guard numbers.allSatisfy(\.isFinite), let fields = EpochFields(canonical: epoch) ?? EpochFields(general: epoch),
+            let epochMilliseconds = fields.utcMilliseconds
+        else {
             return nil
         }
         let year = civilDate(epochMilliseconds: epochMilliseconds).year
         let yearStart = Double(daysFromCivil(year: year, month: 1, day: 1)) * msPerDay
         self.init(
-            epoch: Epoch(year: year, dayOfYear: (epochMilliseconds - yearStart) / msPerDay + 1),
+            epoch: Epoch(year: year, dayOfYear: (epochMilliseconds - yearStart) / msPerDay + fields.secondsBeyondMillisecond / 86400 + 1),
             meanMotion: meanMotion,
             eccentricity: eccentricity,
             inclination: inclination,
@@ -118,6 +121,9 @@ private struct EpochFields {
     var minute: Int
     var second: Int
     var millisecond: Int
+    /// The fraction's digits after the third, in seconds, as `json2satrec`
+    /// reads them: a JavaScript Date drops them, but OMMs carry microseconds.
+    var secondsBeyondMillisecond: Double = 0
 
     /// Nil out of a calendar's ranges, checked before any arithmetic: a
     /// JavaScript Date refuses month 13 or hour 99, and a 17-digit year overflowed.
@@ -174,7 +180,15 @@ extension EpochFields {
                         millisecond = millisecond * 10 + (index < end ? digit(index) ?? 0 : 0)
                     }
                 }
-                return EpochFields(year: year, month: month, day: day, hour: hour, minute: minute, second: second, millisecond: millisecond)
+                var beyond = ""
+                if end > 23 {
+                    for index in 23..<end {
+                        beyond.append(Character(Unicode.Scalar(bytes[index])))
+                    }
+                }
+                return EpochFields(
+                    year: year, month: month, day: day, hour: hour, minute: minute, second: second, millisecond: millisecond,
+                    secondsBeyondMillisecond: fractionBeyondMillisecond(beyond))
             })
         else {
             return nil
@@ -206,8 +220,16 @@ extension EpochFields {
             }
             millisecond = value
         }
-        self.init(year: date[0], month: date[1], day: date[2], hour: hour, minute: minute, second: second, millisecond: millisecond)
+        let beyond = secondParts.count == 2 ? String(secondParts[1].dropFirst(3)) : ""
+        self.init(
+            year: date[0], month: date[1], day: date[2], hour: hour, minute: minute, second: second, millisecond: millisecond,
+            secondsBeyondMillisecond: fractionBeyondMillisecond(beyond))
     }
+}
+
+/// `Number("0." + digits) / 1000`, as `json2satrec` computes it.
+private func fractionBeyondMillisecond(_ digits: String) -> Double {
+    digits.isEmpty ? 0 : (Double("0." + digits) ?? 0) / 1000
 }
 
 /// Days since 1970-01-01 for a proleptic Gregorian date (Hinnant's algorithm).
