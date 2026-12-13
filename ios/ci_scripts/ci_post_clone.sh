@@ -1,7 +1,7 @@
 #!/bin/sh
 # Xcode Cloud runs this after cloning. PostHog's project key and host come from
 # the workflow's environment, POSTHOG_PROJECT_TOKEN as a secret and POSTHOG_HOST,
-# and go where Config/Base.xcconfig includes them. Without them the build counts
+# and go where Config/App.xcconfig includes them. Without them the build counts
 # nothing.
 set -eu
 cd "$(dirname "$0")/.."

@@ -31,7 +31,7 @@
 	<array>
 		<string>org.frcy.app.satvis.passes</string>
 	</array>
-	<!-- From Config/Base.xcconfig: empty unless Config/Analytics.xcconfig, which git
+	<!-- From Config/App.xcconfig: empty unless Config/Analytics.xcconfig, which git
 	     ignores, sets them. -->
 	<key>PostHogHost</key>
 	<string>$(POSTHOG_HOST)</string>

@@ -41,5 +41,5 @@ Carthage/Build
 # App Store screenshots (scripts/screenshots.sh)
 screenshots/
 
-# PostHog key and host (Config/Base.xcconfig)
+# PostHog key and host (Config/App.xcconfig)
 Config/Analytics.xcconfig

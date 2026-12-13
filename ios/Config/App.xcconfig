@@ -1,0 +1,44 @@
+// The satvis target's settings, over Project.xcconfig's. One target builds the
+// iPhone and the Mac app; the [sdk=macosx*] lines are the Mac's.
+ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon
+CODE_SIGN_ENTITLEMENTS = satvis.entitlements
+CURRENT_PROJECT_VERSION = 1
+ENABLE_HARDENED_RUNTIME = YES
+GENERATE_INFOPLIST_FILE = YES
+INFOPLIST_FILE = satvis/Info.plist
+INFOPLIST_KEY_CFBundleDisplayName = Satvis
+INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO
+INFOPLIST_KEY_LSApplicationCategoryType = public.app-category.utilities
+INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = Your location lets Satvis tell you when satellites pass over you, and show what is in the sky above you.
+INFOPLIST_KEY_UIApplicationSceneManifest_Generation = NO
+LD_RUNPATH_SEARCH_PATHS = $(inherited) @executable_path/Frameworks
+MACOSX_DEPLOYMENT_TARGET = 26.0
+MARKETING_VERSION = 2.2
+PRODUCT_BUNDLE_IDENTIFIER = org.frcy.app.satvis
+PRODUCT_NAME = $(TARGET_NAME)
+SDKROOT = auto
+SUPPORTED_PLATFORMS = iphoneos iphonesimulator macosx
+SUPPORTS_MACCATALYST = NO
+SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO
+
+// A Release build leaves out the UI tests' catalog.
+EXCLUDED_SOURCE_FILE_NAMES[sdk=iphone*] = macOS/*
+EXCLUDED_SOURCE_FILE_NAMES[sdk=macosx*] = iOS/*
+EXCLUDED_SOURCE_FILE_NAMES[config=Release][sdk=iphone*] = UITestCatalog.json macOS/*
+EXCLUDED_SOURCE_FILE_NAMES[config=Release][sdk=macosx*] = UITestCatalog.json iOS/*
+
+ARCHS[sdk=macosx*] = arm64
+ENABLE_APP_SANDBOX[sdk=macosx*] = YES
+ENABLE_OUTGOING_NETWORK_CONNECTIONS[sdk=macosx*] = YES
+ENABLE_RESOURCE_ACCESS_LOCATION[sdk=macosx*] = YES
+INFOPLIST_FILE[sdk=macosx*] = satvis/macOS/Info.plist
+LD_RUNPATH_SEARCH_PATHS[sdk=macosx*] = $(inherited) @executable_path/../Frameworks
+PRODUCT_NAME[sdk=macosx*] = Satvis
+
+// PostHog's project key and host are not committed, as the web app's
+// VITE_POSTHOG_KEY is not: the gitignored Analytics.xcconfig sets them (see
+// Analytics.example.xcconfig), and Xcode Cloud writes it from its environment
+// (ci_scripts/ci_post_clone.sh). A build without it counts nothing.
+POSTHOG_PROJECT_TOKEN =
+POSTHOG_HOST =
+#include? "Analytics.xcconfig"

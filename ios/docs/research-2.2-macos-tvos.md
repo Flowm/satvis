@@ -226,7 +226,7 @@ first:
   the app for `generic/platform=macOS` and `generic/platform=tvOS` in the GitHub
   iOS job. This catches UIKit leaking into shared code.
 - **Xcode Cloud.** An archive workflow per platform. Each needs
-  `ci_post_clone.sh`'s PostHog config, which the shared `Config/Base.xcconfig`
+  `ci_post_clone.sh`'s PostHog config, which the shared `Config/App.xcconfig`
   already includes.
 - **App Store Connect.** Add the macOS and tvOS platforms to app 1441084766.
   Each platform has its own version, screenshots and review: `metadata/` holds
