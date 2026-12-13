@@ -14,8 +14,8 @@ import Testing
         }
         #expect(objectID == "2018-087A")
         #expect(noradCatID == "43689")
-        // EPOCH 2026-10-02T13:12:07.842528, to the millisecond.
-        #expect(metop.meanElements.epoch == .init(year: 2026, dayOfYear: Double(274 * 86_400_000 + 47_527_842) / msPerDay + 1))
+        // EPOCH 2026-10-02T13:12:07.842528: the milliseconds, then the 528 µs beyond them.
+        #expect(metop.meanElements.epoch == .init(year: 2026, dayOfYear: Double(274 * 86_400_000 + 47_527_842) / msPerDay + 0.528 / 1000 / 86_400 + 1))
     }
 
     @Test func namesAnUnnamedTLEByItsCatalogNumber() throws {
