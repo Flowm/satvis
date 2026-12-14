@@ -124,6 +124,7 @@ final class Session {
     /// Counts the links applied, so that one superseded while it waited stops
     /// there rather than finish over the newer one.
     @ObservationIgnored private var linkGeneration = 0
+    @ObservationIgnored private var locationRequest: UUID?
     @ObservationIgnored private var started = false
     /// What the last link carried that the app does not show (ADR 0001's foreign
     /// parameters), written back into every link the app makes.
@@ -436,6 +437,7 @@ final class Session {
 
     /// Shows what a link says, over its preset's defaults.
     private func apply(_ link: Link) async {
+        locationRequest = nil
         linkGeneration += 1
         let generation = linkGeneration
         // A preset the kept index does not know, as the index shipped in the app
@@ -675,6 +677,7 @@ final class Session {
     /// The Globe panel's projection: the globe drawn that way, the sky view left
     /// for it, as the web app's panel leaves it.
     func choose(_ projection: GlobeProjection) {
+        locationRequest = nil
         setProjection(projection, animated: true)
         if observer != nil {
             leaveSky()
@@ -705,7 +708,12 @@ final class Session {
     /// why, where no position comes back. Without one the sky view does not open:
     /// a sky at a place nobody chose looks like a working view and is not.
     private func stationHere() async -> UUID? {
-        guard let location = await currentLocation(), let id = passes.setGeolocation(latitude: location.latitude, longitude: location.longitude) else {
+        let request = UUID()
+        locationRequest = request
+        let location = await currentLocation()
+        guard request == locationRequest, !Task.isCancelled else { return nil }
+        locationRequest = nil
+        guard let location, let id = passes.setGeolocation(latitude: location.latitude, longitude: location.longitude) else {
             show("The sky view needs your location. Allow it in Settings, or look up from one of your locations.")
             return nil
         }
@@ -823,6 +831,7 @@ final class Session {
     /// Points the camera at a replay as `camera` says, at the clock as it is. Tracking the
     /// satellite chases its swath while its layer is on; the sky view keeps its camera.
     func aimReplay(satellite: String, centre: GroundPoint, camera: ReplayCamera) {
+        locationRequest = nil
         globe.stopBroadcast()
         guard observer == nil else {
             return
@@ -878,6 +887,7 @@ final class Session {
     /// Does what a change of focus asks of the renderer, and keeps the followed
     /// satellite active. Reduced motion cuts every flight.
     private func perform(_ commands: [Focus.Command]) {
+        if !commands.isEmpty { locationRequest = nil }
         if catalog.tracked != focus.trackedSatellite {
             catalog.setTracked(focus.trackedSatellite)
         }
