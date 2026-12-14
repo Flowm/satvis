@@ -30,11 +30,14 @@ import Testing
             return []
         }
         let now = Date()
+        #expect(listings.cached(layer, point: point, now: now) == nil)
         _ = await listings.overpasses(layer, point: point, now: now)
+        #expect(listings.cached(layer, point: point, now: now) == [])
         _ = await listings.overpasses(layer, point: point, now: now.addingTimeInterval(599))
         #expect(calls == 1)
         _ = await listings.overpasses(layer, point: GroundPoint(latitude: 48, longitude: 12), now: now.addingTimeInterval(599))
         #expect(calls == 2)
+        #expect(listings.cached(layer, point: point, now: now.addingTimeInterval(600)) == nil)
         _ = await listings.overpasses(layer, point: point, now: now.addingTimeInterval(600))
         #expect(calls == 3)
     }

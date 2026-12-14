@@ -64,10 +64,19 @@ final class RecordedOverpasses {
     /// Refreshes the table when the catalogue listings expire, until cancelled.
     func follow(_ pairs: [Pair]) async {
         asked = pairs.map(\.key)
-        byPair = [:]
+        var initial: [String: [RecordedOverpass]] = [:]
+        var missing: [Pair] = []
+        for pair in pairs {
+            if let cached = StationListings.shared.cached(pair.layer, point: pair.point) {
+                initial[pair.key] = pair.entries(cached)
+            } else {
+                missing.append(pair)
+            }
+        }
+        byPair = initial
         while !Task.isCancelled {
             await withTaskGroup(of: (Pair, [Overpass]?).self) { group in
-                for pair in pairs {
+                for pair in missing {
                     group.addTask { (pair, await StationListings.shared.overpasses(pair.layer, point: pair.point)) }
                 }
                 for await (pair, overpasses) in group where !Task.isCancelled {
@@ -80,6 +89,7 @@ final class RecordedOverpasses {
                 }
             }
             try? await Task.sleep(for: .seconds(StationListings.lifetime))
+            missing = pairs
         }
     }
 

@@ -20,13 +20,19 @@ public final class StationListings {
         self.load = load
     }
 
+    /// A reopened panel can display these rows before its first suspension.
+    public func cached(_ layer: SatelliteDetails.GranuleLayer, point: GroundPoint, now: Date = Date()) -> [Overpass]? {
+        guard let listing = ready[Query(layer: layer, point: point)], listing.until > now else { return nil }
+        return listing.overpasses
+    }
+
     public func overpasses(_ layer: SatelliteDetails.GranuleLayer, point: GroundPoint, now: Date = Date()) async -> [Overpass]? {
         if now >= nextCleanup {
             ready = ready.filter { $0.value.until > now }
             nextCleanup = now.addingTimeInterval(Self.lifetime)
         }
+        if let cached = cached(layer, point: point, now: now) { return cached }
         let key = Query(layer: layer, point: point)
-        if let listing = ready[key], listing.until > now { return listing.overpasses }
         if let task = pending[key] { return await task.value }
         // Closing either view must not cancel the other view's request.
         let task = Task { await load(layer, point) }
