@@ -17,55 +17,29 @@ case "${PLATFORM:-}" in
   *) echo "PLATFORM is ios or macos, not $PLATFORM" >&2; exit 1 ;;
 esac
 
-# The 6.3" iPhone is the size App Store Connect requires; the 6.9" one would
-# otherwise be scaled from the 6.5" one, not from it. A line is a simulator's
-# name, which names its screenshots, then its device type if another, and an
-# iPhone Duo's hinge: App Store Connect takes the Duo closed, on its cover
-# display, and open, on its inner one.
 runtime="iOS 27.2"
-devices="iPhone 18 Pro
-iPhone 18 Pro Max
-iPhone Duo||closed
-iPhone Duo open|iPhone Duo|open
-iPad Pro 13-inch (M5)"
-
-# Each screenshot: its test's name, the featured bookmark it opens, whose
-# pictureAt in the core config its test stops the clock at, its caption, and
-# the seconds the Mac app is given for the tiles, as the test gives the iPhone.
-shots="1Globe|Weather satellites|Watch satellites orbit live|20
-2Sky|Sky over Lauterbrunnen|Find satellites in your sky|60
-3ISS|Follow the ISS|Follow the ISS in orbit|20"
+. scripts/shots.sh
 
 if [ $# -gt 0 ]; then
   shots=$(echo "$shots" | grep -E "^($(echo "$*" | tr ' ' '|'))\|")
 fi
-if [ $# -eq 0 ] && [ -n "$ios" ] && [ -n "$mac" ]; then
-  rm -rf screenshots
-fi
-for name in $(echo "$shots" | cut -d'|' -f1); do
-  for file in "screenshots/"*" - $name.png" "screenshots/raw/"*" - $name.png"; do
-    case "$(basename "$file")" in
-      "Mac - "*) platform=$mac ;;
-      *) platform=$ios ;;
-    esac
-    if [ -n "$platform" ]; then
-      rm -f "$file"
-    fi
-  done
-done
-rm -rf build/screenshots-*.xcresult
-mkdir -p screenshots/raw
+# Capture into an empty directory so a stale attachment can never stand in
+# for a missing one. Keep other platforms and Store downloads untouched.
+mkdir -p build
+capture=$(mktemp -d build/capture.XXXXXX)
+mkdir "$capture/raw"
 
 # PROXY_URL in proxy.mjs
 site=http://127.0.0.1:5198
 node ../scripts/showcase/proxy.mjs "${BASE_URL:-https://satvis.space}" &
-trap "kill $!" EXIT
+proxy=$!
+trap 'kill "$proxy" 2>/dev/null || true; rm -rf "$capture"' EXIT
 curl -fs --retry 10 --retry-connrefused -o /dev/null "$site/api/groups.json"
 
 udids=
 set --
 if [ -n "$ios" ]; then
-  while IFS='|' read -r device type hinge; do
+  while IFS='|' read -r device type hinge display sizes; do
     # The iPhone Duo takes only its own build of the runtime, which has the same name.
     udid=$(scripts/simulator-udid.sh "$device" "$runtime" 2>/dev/null) ||
       udid=$(xcrun simctl list runtimes | grep "^$runtime (" | sed 's/.* - //' | while read -r id; do
@@ -102,7 +76,7 @@ fi
 # shows the Mac's time zone, so it is given the instant whose local time reads
 # that time, and on its own: given with any other override, an iPad shows the
 # weekday the date had in 2000 (Wed 4 Oct). Only the screenshot tests: one that
-# fails leaves xcodebuild hanging (AGENTS.md).
+# fails can leave xcodebuild hanging (docs/development.md).
 while IFS='|' read -r name bookmark caption wait; do
   # The bookmark's pictureAt, then its link, which the Mac app opens on.
   read -r time link <<LINE
@@ -135,7 +109,7 @@ LINE
       # The globe draws only while its window is visible.
       sleep "$wait"
       # Without its shadow. The terminal needs Screen Recording in System Settings.
-      screencapture -o -x -l "$window" "screenshots/raw/Mac - $name.png" && shot=1 ||
+      screencapture -o -x -l "$window" "$capture/raw/Mac - $name.png" && shot=1 ||
         echo "No screenshot of the Mac app; give this terminal Screen Recording in System Settings" >&2
     fi
     # Killed, not quit, so that the app keeps the view it had before.
@@ -152,26 +126,46 @@ LINE
     for udid in $udids; do
       xcrun simctl status_bar "$udid" override --time "$instant"
     done
-    result=build/screenshots-$name.xcresult
+    result=$capture/screenshots-$name.xcresult
     TEST_RUNNER_SCREENSHOTS=1 TEST_RUNNER_BASE_URL="$site" TEST_RUNNER_TIME="$time" xcodebuild test-without-building -project satvis.xcodeproj -scheme satvis \
       -resultBundlePath "$result" -only-testing:"satvisUITests/StoreScreenshots/testScreenshot$name" "$@"
 
     # Named "<device> - <name>.png"
-    xcrun xcresulttool export attachments --path "$result" --output-path screenshots/export
-    manifest=screenshots/export/manifest.json
+    xcrun xcresulttool export attachments --path "$result" --output-path "$capture/export"
+    manifest=$capture/export/manifest.json
     t=0
     while plutil -extract "$t" raw "$manifest" >/dev/null 2>&1; do
       a=0
       while device=$(plutil -extract "$t.attachments.$a.deviceName" raw "$manifest" 2>/dev/null); do
-        mv "screenshots/export/$(plutil -extract "$t.attachments.$a.exportedFileName" raw "$manifest")" "screenshots/raw/$device - $name.png"
+        mv "$capture/export/$(plutil -extract "$t.attachments.$a.exportedFileName" raw "$manifest")" "$capture/raw/$device - $name.png"
         a=$((a + 1))
       done
       t=$((t + 1))
     done
-    rm -r screenshots/export
+    rm -r "$capture/export"
   fi
 
-  swift scripts/caption.swift screenshots/raw screenshots "$name" "$caption"
+  swift scripts/caption.swift "$capture/raw" "$capture" "$name" "$caption"
 done <<EOF
 $shots
 EOF
+
+# Publish only complete shots. A partial retake leaves the previous files intact.
+displays=$devices
+if [ -z "$ios" ]; then
+  displays=$desktop
+elif [ -n "$mac" ]; then
+  displays="$devices
+$desktop"
+fi
+while IFS='|' read -r device type hinge display sizes; do
+  for name in $(echo "$shots" | cut -d'|' -f1); do
+    file="$device - $name.png"
+    check_shot "$capture/$file" "$sizes"
+  done
+done <<EOF
+$displays
+EOF
+mkdir -p screenshots/raw
+mv "$capture/raw/"*.png screenshots/raw/
+mv "$capture/"*.png screenshots/
