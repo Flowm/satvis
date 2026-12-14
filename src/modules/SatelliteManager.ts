@@ -113,8 +113,8 @@ export class SatelliteManager {
   /** Opening windows still in flight. */
   #opening = 0;
 
-  /** Catalog entries waiting to be instantiated, in build order. */
-  #queue: [string, CatalogEntry][] = [];
+  /** Catalog entries awaiting opening windows, in build order. */
+  #queue = new Map<string, CatalogEntry>();
 
   #buildHandle: number | undefined;
 
@@ -408,9 +408,11 @@ export class SatelliteManager {
       disposed = true;
     }
 
-    this.#queue = buildOrder(
-      [...target].filter(([key]) => !this.#active.has(key)),
-      this.pendingTrackedSatellite || this.#pendingSelection || this.trackedSatellite || undefined,
+    this.#queue = new Map(
+      buildOrder(
+        [...target].filter(([key]) => !this.#active.has(key)),
+        this.pendingTrackedSatellite || this.#pendingSelection || this.trackedSatellite || undefined,
+      ),
     );
     this.#ready = [];
     this.#requestOpeningWindows();
@@ -439,7 +441,6 @@ export class SatelliteManager {
     while (this.#ready.length > 0) {
       const next = this.#ready.shift();
       if (!next) break;
-      this.#queue = this.#queue.filter(([queued]) => queued !== next.key);
       this.#instantiate(next.key, next.entry, next.chunk);
       // After at least one satellite, so a tiny budget still makes progress.
       if (performance.now() >= deadline) break;
@@ -492,7 +493,9 @@ export class SatelliteManager {
         .samples(nowMs - periodMs * WINDOW_ORBITS_BACK, nowMs + periodMs * WINDOW_ORBITS_FORWARD)
         .then((chunk) => {
           // The queue says whether this satellite is still wanted, and not replaced under its key.
-          if (chunk && chunk.positionsFixed.length > 0 && this.#queue.some(([queued, wanted]) => queued === key && wanted === entry)) {
+          if (chunk && chunk.positionsFixed.length > 0 && this.#queue.get(key) === entry) {
+            // A reconcile can request the same opening window twice.
+            this.#queue.delete(key);
             this.#ready.push({ key, entry, chunk });
           }
         })
@@ -504,11 +507,6 @@ export class SatelliteManager {
   }
 
   #instantiate(key: string, entry: CatalogEntry, chunk: SampleChunk): void {
-    // A reconcile during opening windows re-requests every queued satellite
-    // without cancelling the requests already out, so two replies can arrive for one key.
-    if (this.#active.has(key)) {
-      return;
-    }
     const sat = new SatelliteComponentCollection(
       this.viewer,
       entry,
