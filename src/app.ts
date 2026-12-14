@@ -56,7 +56,11 @@ startSceneSync(cc);
 
 // Back and Forward can restore the same empty track while the camera is still flying.
 // The router's history listener skips the app's own pushes and clock updates.
-router.options.history.listen(() => cancelTrackingRequest(viewer));
+router.options.history.listen((to) => {
+  const { track } = router.resolve(to).query;
+  const name = Array.isArray(track) ? track[0] : track;
+  cancelTrackingRequest(viewer, name ? cc.sats.getSatellite(name) : undefined);
+});
 app.use(router);
 
 void recordOpenedLink(cc, router);

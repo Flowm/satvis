@@ -102,6 +102,22 @@ describe("trackEntity", () => {
     expect(flying()).toBe(true);
   });
 
+  test("Back to the same target keeps the wait for its model", () => {
+    const { viewer, render } = fakeViewer();
+    const sat = new Entity();
+    let ready = false;
+    trackWhenReady(
+      viewer,
+      sat,
+      () => ready,
+      () => trackEntity(viewer, () => sat),
+    );
+    cancelTrackingRequest(viewer, sat);
+    ready = true;
+    render();
+    expect(viewer.trackedEntity).toBe(sat);
+  });
+
   test("holds the clock for the flight and tracks on arrival", () => {
     const { viewer, land } = fakeViewer();
     const a = new Entity();

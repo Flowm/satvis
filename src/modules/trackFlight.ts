@@ -59,9 +59,9 @@ export function cancelPendingTrack(viewer: Viewer, owner?: unknown): void {
   }
 }
 
-/** Abandon a track before it lands, leaving unrelated camera flights alone. */
-export function cancelTrackingRequest(viewer: Viewer): void {
-  cancelPendingTrack(viewer);
+/** A restored track waiting for its model will not be requested again if its name stays the same. */
+export function cancelTrackingRequest(viewer: Viewer, restoredTarget?: object): void {
+  if (!restoredTarget || pendingTracks.get(viewer)?.owner !== restoredTarget) cancelPendingTrack(viewer);
   if (flights.has(viewer)) viewer.camera.cancelFlight();
 }
 
