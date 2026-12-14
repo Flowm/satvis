@@ -154,7 +154,7 @@ LINE
     done
     result=build/screenshots-$name.xcresult
     TEST_RUNNER_SCREENSHOTS=1 TEST_RUNNER_BASE_URL="$site" TEST_RUNNER_TIME="$time" xcodebuild test-without-building -project satvis.xcodeproj -scheme satvis \
-      -resultBundlePath "$result" -only-testing:"satvisUITests/SatvisUITests/testScreenshot$name" "$@"
+      -resultBundlePath "$result" -only-testing:"satvisUITests/StoreScreenshots/testScreenshot$name" "$@"
 
     # Named "<device> - <name>.png"
     xcrun xcresulttool export attachments --path "$result" --output-path screenshots/export
