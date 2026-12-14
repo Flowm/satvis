@@ -22,7 +22,7 @@ final class RecordedOverpasses {
 
         func entries(_ overpasses: [Overpass]) -> [RecordedOverpass] {
             overpasses.map {
-                RecordedOverpass(pair: key, satellite: satellite, station: station, stationID: stationID, layer: layer, overpass: $0)
+                RecordedOverpass(pair: key, satellite: satellite, station: station, stationID: stationID, point: point, layer: layer, overpass: $0)
             }
         }
 

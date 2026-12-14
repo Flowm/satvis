@@ -6,7 +6,7 @@ import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
 
 import type { GranuleLayer } from "@/config/instrumentImagery";
-import type { Overpass } from "@/modules/util/cmrGranules";
+import type { GroundPoint, Overpass } from "@/modules/util/cmrGranules";
 
 import type { PassRow } from "./PassPredictor";
 
@@ -18,6 +18,7 @@ export interface RecordedOverpass {
   pair: string;
   satellite: string;
   station: string;
+  point: GroundPoint;
   layer: GranuleLayer;
   overpass: Overpass;
   /** Some of it sensed by day. */

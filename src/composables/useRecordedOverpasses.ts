@@ -76,14 +76,15 @@ export function useRecordedOverpasses(selection: Ref<Selection | null>, passes: 
       byPair.value = new Map([...pairs.value.keys()].flatMap((key) => (listed.has(key) ? [[key, listed.get(key)!]] : [])));
       for (const [key, { satellite, station, layer, latitude, longitude }] of pairs.value) {
         if (listed.has(key)) continue;
-        void stationOverpasses(layer, { latitude, longitude }, controller.signal).then((overpasses) => {
+        const point = { latitude, longitude };
+        void stationOverpasses(layer, point, controller.signal).then((overpasses) => {
           if (controller.signal.aborted) return;
           if (overpasses === undefined) {
             // Not kept in `listed`, so it is asked again; none for now, so the rest settle.
             byPair.value = new Map(byPair.value).set(key, []);
             return;
           }
-          const entries = overpasses.map((overpass) => ({ pair: key, satellite, station, layer, overpass, day: isDayOverpass(overpass) }));
+          const entries = overpasses.map((overpass) => ({ pair: key, satellite, station, point, layer, overpass, day: isDayOverpass(overpass) }));
           listed.set(key, entries);
           byPair.value = new Map(byPair.value).set(key, entries);
         });

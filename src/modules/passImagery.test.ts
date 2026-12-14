@@ -9,7 +9,15 @@ const MINUTE = 60 * 1000;
 const layer = { token: "gibs:L", provider: "gibs", layer: "L", granules: ["C"], pictures: { provider: "gibs", layer: "L", frame: "granule" } } as unknown as GranuleLayer;
 
 function recorded(start: number, end: number, { satellite = "NOAA 20", station = "Munich", day = true } = {}): RecordedOverpass {
-  return { pair: `${satellite}|${station}`, satellite, station, layer, day, overpass: { start: start * MINUTE, end: end * MINUTE, granules: [] } };
+  return {
+    pair: `${satellite}|${station}`,
+    satellite,
+    station,
+    point: { latitude: 48, longitude: 11 },
+    layer,
+    day,
+    overpass: { start: start * MINUTE, end: end * MINUTE, granules: [] },
+  };
 }
 
 function pass(start: number, end: number, name = "NOAA 20", groundStationName = "Munich") {

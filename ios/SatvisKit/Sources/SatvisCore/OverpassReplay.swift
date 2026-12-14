@@ -80,16 +80,24 @@ public struct RecordedOverpass: Sendable, Hashable, Identifiable {
     public var satellite: String
     public var station: String
     public var stationID: UUID
+    public var point: GroundPoint
     public var layer: SatelliteDetails.GranuleLayer
     public var overpass: Overpass
 
-    public init(pair: String, satellite: String, station: String, stationID: UUID, layer: SatelliteDetails.GranuleLayer, overpass: Overpass) {
+    public init(pair: String, satellite: String, station: String, stationID: UUID, point: GroundPoint, layer: SatelliteDetails.GranuleLayer, overpass: Overpass) {
         self.pair = pair
         self.satellite = satellite
         self.station = station
         self.stationID = stationID
+        self.point = point
         self.layer = layer
         self.overpass = overpass
+    }
+
+    /// Renaming a station keeps its recordings. Moving it changes which granules cover it.
+    public func isOver(_ station: GroundStation?) -> Bool {
+        guard let station else { return false }
+        return station.id == stationID && station.latitude == point.latitude && station.longitude == point.longitude
     }
 
     /// Some of it sensed by day.
