@@ -238,6 +238,10 @@ static snapshot to `data/gp/` (`<group>.json`, `index.json`; gitignored). At
 runtime the app probes `/api/groups.json` and, if that fails, uses the snapshot,
 so all presets work without the worker.
 
+If a group fails to refresh, the generator reuses its last complete snapshot.
+When none is available, it omits that group from the index and presets, reports
+the omission and exits with a nonzero status. The other groups remain available.
+
 ### Self-hosting with Docker
 
 The `Dockerfile` serves the app and the worker from one container. The worker

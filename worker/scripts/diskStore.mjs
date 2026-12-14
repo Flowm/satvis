@@ -52,12 +52,18 @@ export function diskGroupStore(dir, upstreamDir) {
     },
     async writeIndex(index) {
       // A failed refresh can reuse only a complete snapshot from an earlier run.
+      const omitted = new Set();
       for (const { name, count, lastError } of index.groups) {
         if (!lastError) continue;
         const records = readJson(groupPath(name));
         if (!Array.isArray(records) || records.length !== count || !records.every(isElementSet)) {
-          throw new Error(`No usable snapshot for ${name} after refresh failed: ${lastError}`);
+          omitted.add(name);
         }
+      }
+      if (omitted.size) {
+        const available = ({ name }) => !omitted.has(name);
+        const presets = Object.fromEntries(Object.entries(index.presets ?? {}).map(([key, preset]) => [key, { ...preset, groups: preset.groups.filter(available) }]));
+        index = { ...index, groups: index.groups.filter(available), presets };
       }
       fs.mkdirSync(dir, { recursive: true });
       fs.writeFileSync(indexPath, `${JSON.stringify(index, null, 2)}\n`);

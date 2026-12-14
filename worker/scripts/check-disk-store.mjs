@@ -13,19 +13,29 @@ import { diskGroupStore } from "./diskStore.mjs";
 const scratch = mkdtempSync(path.join(tmpdir(), "satvis-disk-store-"));
 after(() => rmSync(scratch, { recursive: true, force: true }));
 
-test("a failed refresh needs a complete fallback before publishing the index", async () => {
+test("a missing or damaged group leaves the other groups available in the index and presets", async () => {
   const dir = mkdtempSync(path.join(scratch, "snapshot-"));
   const store = diskGroupStore(dir, path.join(dir, "cache"));
-  const index = { updated: "", groups: [{ name: "weather", count: 1, lastError: "offline" }] };
-  await assert.rejects(store.writeIndex(index), /No usable snapshot for weather/);
+  const good = { name: "stations", count: 1 };
+  await store.writeGroup("stations", [{ NORAD_CAT_ID: 25544 }]);
+  const index = {
+    updated: "",
+    groups: [good, { name: "weather", count: 1, lastError: "offline" }],
+    presets: { default: { title: "Satvis", groups: [{ name: "weather" }, { name: "stations", searchOnly: true }] } },
+  };
+  const partial = { updated: "", groups: [good], presets: { default: { title: "Satvis", groups: [{ name: "stations", searchOnly: true }] } } };
+  await store.writeIndex(index);
+  assert.deepEqual(await store.readIndex(), partial);
   for (const invalid of ["<html>", "[{}]", "[]", '[{"TLE_LINE1":"","TLE_LINE2":""}]', '[{"OBJECT_NAME":1,"NORAD_CAT_ID":42}]']) {
     writeFileSync(path.join(dir, "weather.json"), invalid);
     // eslint-disable-next-line no-await-in-loop -- each case replaces the same file
-    await assert.rejects(store.writeIndex(index), /No usable snapshot for weather/);
+    await store.writeIndex(index);
+    // eslint-disable-next-line no-await-in-loop -- check the published snapshot before the next write
+    assert.deepEqual(await store.readIndex(), partial);
   }
-  assert.deepEqual((await store.readIndex()).groups, []);
   await store.writeGroup("weather", [{ TLE_LINE1: "1 25544U", TLE_LINE2: "2 25544" }]);
   await store.writeIndex(index);
+  assert.deepEqual(await store.readIndex(), index);
   await store.writeGroup("weather", [{ NORAD_CAT_ID: 1 }]);
   await store.writeIndex(index);
   assert.deepEqual(await store.readIndex(), index);
