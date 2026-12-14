@@ -151,6 +151,17 @@ function validateKeys(group: Raw): void {
   if (unknown !== undefined) {
     throw new Error(`${where}: unknown key ${JSON.stringify(unknown)}`);
   }
+  if (group.select !== undefined) {
+    const pattern = group.select?.namePattern;
+    if (typeof pattern !== "string" || !pattern.trim()) {
+      throw new Error(`${where}: select.namePattern must be a non-empty string`);
+    }
+    try {
+      void new RegExp(pattern);
+    } catch {
+      throw new Error(`${where}: invalid select.namePattern ${JSON.stringify(pattern)}`);
+    }
+  }
   for (const source of group.sources ?? []) {
     if (typeof source?.celestrak !== "string" || Object.keys(source).length !== 1) {
       throw new Error(`${where}: a source must be { celestrak: <CelesTrak group> }, not ${JSON.stringify(source)}`);
@@ -163,6 +174,10 @@ export function validateGroups(groups: Raw[]): void {
   for (const group of groups) {
     if (typeof group.name !== "string" || !GROUP_NAME_RE.test(group.name)) {
       throw new Error(`invalid group name ${JSON.stringify(group.name)} (must match ${GROUP_NAME_RE})`);
+    }
+    // The index shares the groups' namespace in KV and on disk.
+    if (group.name.toLowerCase() === "index") {
+      throw new Error(`reserved group name ${JSON.stringify(group.name)}`);
     }
     if (names.has(group.name)) {
       throw new Error(`duplicate group name ${JSON.stringify(group.name)}`);
