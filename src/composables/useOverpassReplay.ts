@@ -111,16 +111,16 @@ export function useOverpassReplay() {
       [key, replayStation, replayLayer],
       ([now, station, token]) => {
         asking?.abort();
-        // A bookmark can replace just the coordinates. Relist for the new point
-        // while the station and layer are still named, even if the catalog is loading.
+        // A bookmark can replace just the coordinates. A local move ends the replay.
         const active = target.value;
         const replaced = active && (active.station !== station || active.token !== token);
+        const moved = active && !stationStillAtPoint(active);
         const removed = !point.value || !cesiumStore.instrumentImagery.includes(token);
-        if (active && (replaced || removed || !stationStillAtPoint(active))) {
+        if (active && (replaced || removed || moved)) {
           target.value = undefined;
           steps.value = undefined;
           cc.endReplayCamera({ returnView: false });
-          if (!replaced && removed) {
+          if (!replaced && (removed || satStore.stationSource === "edit")) {
             setTarget("", "");
             return;
           }

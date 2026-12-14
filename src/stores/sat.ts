@@ -50,6 +50,8 @@ export const useSatStore = defineStore(
     // Opted out of tag activation; meaningful only while a covering group is enabled.
     const excluded = ref<string[]>([]);
     const stations = ref<SerializedGroundStation[]>([]);
+    /** A link can replace a replay's station with a namesake at a different point. */
+    const stationSource = ref<"link" | "edit">("link");
 
     const enabledTags = computed(() => tags.value);
     const enabledSatellites = computed(() => satellites.value);
@@ -111,7 +113,7 @@ export const useSatStore = defineStore(
      * Drops unusable coordinates and duplicates, and puts the observer on the station
      * `observerAt` named in `next`: on the copy kept, should that one be a duplicate.
      */
-    function replaceStations(next: readonly SerializedGroundStation[], observerAt: number): void {
+    function replaceStations(next: readonly SerializedGroundStation[], observerAt: number, source: "link" | "edit" = "edit"): void {
       const kept = new Map<string, number>();
       const valid: SerializedGroundStation[] = [];
       let nextObserver = 0;
@@ -134,6 +136,7 @@ export const useSatStore = defineStore(
         }
       }
       if (!sameValue(valid, stations.value)) {
+        stationSource.value = source;
         stations.value = valid;
       }
       observer.value = nextObserver;
@@ -141,7 +144,7 @@ export const useSatStore = defineStore(
 
     /** Replaces the list, as the url does. The observer keeps its place in it. */
     function setGroundStations(next: readonly SerializedGroundStation[]): void {
-      replaceStations(next, observerStation.value);
+      replaceStations(next, observerStation.value, "link");
     }
 
     // The edits a person makes. Each keeps the observer on the station it designates
@@ -203,6 +206,7 @@ export const useSatStore = defineStore(
       enabledSatellites,
       disabledSatellites,
       groundStations,
+      stationSource,
       observerStation,
       setActivation,
       activateSatellite,

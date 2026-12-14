@@ -115,4 +115,13 @@ test("only an explicit replay step switches layers, and removing the layer or st
   stepTo(c);
   await nextTick();
   expect(replay.value?.station.point).toEqual(c.point);
+
+  // Editing the current station ends the replay, even with a namesake still present.
+  stations.relocateGroundStation(1, "lon", 13);
+  await nextTick();
+  expect(replay.value).toBeUndefined();
+  expect(store.replayStation).toBe("");
+  expect(store.replayLayer).toBe("");
+  expect(store.instrumentImagery).toContain("cmr:C");
+  expect(endReplayCamera).toHaveBeenLastCalledWith({ returnView: false });
 });
