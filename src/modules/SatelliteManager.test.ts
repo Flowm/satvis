@@ -1,4 +1,4 @@
-import { JulianDate, Matrix3 } from "@cesium/core";
+import { JulianDate, Matrix3, TimeInterval } from "@cesium/core";
 import { Entity, SceneMode, Transforms } from "@cesium/engine";
 import type { Viewer } from "@cesium/widgets";
 import { createPinia, setActivePinia } from "pinia";
@@ -86,6 +86,17 @@ describe("SatelliteManager", () => {
     expect(sats.activeSatellites.every((sat) => sat.componentNames.join() === "Point,Label")).toBe(true);
     // db9f546: a reconcile while windows were in flight built a satellite twice and leaked the first.
     expect(entityCount()).toBe(4);
+  });
+
+  test("a second build after a clock jump uses its own opening windows", async () => {
+    const { sats } = setup();
+    sats.reconcile(scene({ enabledTags: ["Test"] }));
+    const now = JulianDate.fromIso8601("2018-12-10T00:00:00Z");
+    sats.viewer.clock.currentTime = now;
+    sats.reconcile(scene({ enabledTags: ["Test"], components: ["Point", "Label"] }));
+    await sats.buildSettled();
+
+    expect(TimeInterval.contains(sats.getSatellite("NOAA 20")!.props.trajectory.interval!, now)).toBe(true);
   });
 
   test("a track-only link looks for its target in unloaded groups", () => {

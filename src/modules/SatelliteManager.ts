@@ -113,9 +113,6 @@ export class SatelliteManager {
   /** Opening windows still in flight. */
   #opening = 0;
 
-  /** Catalog entries awaiting opening windows, in build order. */
-  #queue = new Map<string, CatalogEntry>();
-
   #buildHandle: number | undefined;
 
   #buildWaiters: Array<() => void> = [];
@@ -408,14 +405,12 @@ export class SatelliteManager {
       disposed = true;
     }
 
-    this.#queue = new Map(
-      buildOrder(
-        [...target].filter(([key]) => !this.#active.has(key)),
-        this.pendingTrackedSatellite || this.#pendingSelection || this.trackedSatellite || undefined,
-      ),
+    const queue = buildOrder(
+      [...target].filter(([key]) => !this.#active.has(key)),
+      this.pendingTrackedSatellite || this.#pendingSelection || this.trackedSatellite || undefined,
     );
     this.#ready = [];
-    this.#requestOpeningWindows();
+    this.#requestOpeningWindows(queue);
     this.#build();
 
     // On any shrink, not only to zero: Cesium leaves glyph billboards behind in
@@ -478,9 +473,10 @@ export class SatelliteManager {
    * All at once: the source coalesces a synchronous burst into one message and
    * replies in order, so the build consumes the front while the tail propagates.
    */
-  #requestOpeningWindows(): void {
+  #requestOpeningWindows(queue: [string, CatalogEntry][]): void {
+    const ready = this.#ready;
     const nowMs = JulianDate.toDate(this.viewer.clock.currentTime).getTime();
-    for (const [key, entry] of this.#queue) {
+    for (const [key, entry] of queue) {
       // From the element set, not a satrec: `sgp4init` per satellite here would
       // freeze the page. The sampler answers on its own exact grid.
       const periodMs = approximatePeriodMinutes(entry.record) * 60_000;
@@ -492,11 +488,9 @@ export class SatelliteManager {
         .samplerFor(this.#propagationKey(entry), entry.record)
         .samples(nowMs - periodMs * WINDOW_ORBITS_BACK, nowMs + periodMs * WINDOW_ORBITS_FORWARD)
         .then((chunk) => {
-          // The queue says whether this satellite is still wanted, and not replaced under its key.
-          if (chunk && chunk.positionsFixed.length > 0 && this.#queue.get(key) === entry) {
-            // A reconcile can request the same opening window twice.
-            this.#queue.delete(key);
-            this.#ready.push({ key, entry, chunk });
+          // A newer build can request the same entry for a different clock time.
+          if (ready === this.#ready && chunk && chunk.positionsFixed.length > 0) {
+            ready.push({ key, entry, chunk });
           }
         })
         .finally(() => {

@@ -522,7 +522,7 @@ export class SampledTrajectory {
 
   /**
    * Keeps the window fresh as the viewer's clock moves, until `stop`, and calls
-   * `onRefill` after each top-up. Schedules only: the opening window is `adopt`ed.
+   * `onRefill` after each top-up.
    */
   follow(viewer: Viewer, onRefill: () => void): void {
     if (this.#stopped || this.#unfollow) {
@@ -530,6 +530,10 @@ export class SampledTrajectory {
     }
     const samplingRefreshRate = (this.#orbit.orbitalPeriod * 60) / 4;
     this.#onRefill = onRefill;
+    // The clock may have jumped and paused while the opening window was in flight.
+    if (this.#data && !TimeInterval.contains(this.#data.interval, viewer.clock.currentTime)) {
+      void this.ensure(viewer.clock.currentTime);
+    }
     this.#unfollow = CesiumCallbackHelper.createPeriodicTimeCallback(viewer, samplingRefreshRate, (time) => {
       void this.ensure(time);
     });

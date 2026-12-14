@@ -516,7 +516,20 @@ describe("SampledTrajectory", () => {
       trajectory.stop();
     });
 
-    test("follow only arranges the top-ups; it does not fill", async () => {
+    test("follow catches up when the opening window missed a paused clock", async () => {
+      const { trajectory, periodSeconds } = issTrajectory();
+      await trajectory.ensure(T0);
+      const viewer = fakeViewer();
+      viewer.clock.currentTime = JulianDate.addSeconds(T0, periodSeconds * 4, new JulianDate());
+      const refreshed = vi.fn();
+      trajectory.follow(viewer, refreshed);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(refreshed).toHaveBeenCalledOnce();
+      expect(trajectory.position(viewer.clock.currentTime)).toBeDefined();
+      trajectory.stop();
+    });
+
+    test("follow without an opening window waits for a tick", async () => {
       const { trajectory, asked } = issTrajectory();
       let notified = 0;
 
