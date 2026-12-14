@@ -36,6 +36,12 @@ import Testing
     }
 
     @Test func unnamedReplayLinksSurviveAChangeOfRegion() {
+        Formats.$locale.withValue(Locale(identifier: "sv_SE")) {
+            let query = LinkQuery(parsing: "replay=-33.92%C2%B0,+-70.60%C2%B0")
+            let label = GroundStation(latitude: -33.92, longitude: -70.6).displayName
+            #expect(SceneState.read(query, presetDefaults: [:]).scene.replayStation == label)
+            #expect(written(SceneState(replayStation: label)) == query.string)
+        }
         let dots = "48.14°, -11.58°"
         let commas = "48,14°, -11,58°"
         Formats.$locale.withValue(Locale(identifier: "en_DE")) {

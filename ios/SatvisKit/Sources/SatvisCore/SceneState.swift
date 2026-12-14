@@ -148,16 +148,6 @@ public struct SceneState: Sendable, Equatable {
         }
     }
 
-    /// Unnamed stations use decimal points in links. Older links used the sender's separators.
-    private static func replayLabel(_ value: String, local: Bool) -> String {
-        guard let match = value.wholeMatch(of: /(-?[0-9]{1,3}[.,][0-9]{2})°, (-?[0-9]{1,3}[.,][0-9]{2})°/) else { return value }
-        func decimal(_ part: Substring) -> String {
-            let text = part.replacingOccurrences(of: ",", with: ".")
-            return local ? Formats.decimal(text) : text
-        }
-        return "\(decimal(match.1))°, \(decimal(match.2))°"
-    }
-
     /// The performance panel's states, as `fps` carries them.
     public enum FPSPanel: String, CaseIterable, Sendable {
         case off = "false"
@@ -194,7 +184,7 @@ public struct SceneState: Sendable, Equatable {
             overpassMode: state.overpass,
             layers: state.layerProviders,
             imagery: state.imagery,
-            replayStation: replayLabel(state.replay, local: true),
+            replayStation: state.replay,
             replayLayer: state.replayLayer,
             terrain: state.terrain == "ReEarth",
             starMap: state.stars,
@@ -232,7 +222,7 @@ public struct SceneState: Sendable, Equatable {
             overpass: overpassMode,
             layers: layers,
             imagery: imagery,
-            replay: Self.replayLabel(replayStation, local: false),
+            replay: replayStation,
             replayLayer: replayLayer,
             terrain: terrain ? "ReEarth" : "None",
             stars: starMap,

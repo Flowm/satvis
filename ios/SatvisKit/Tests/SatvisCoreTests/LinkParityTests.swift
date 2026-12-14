@@ -5,7 +5,7 @@ import Testing
 
 /// The URL codec against the web app's own (urlCodec.ts, through
 /// scripts/parity/generate.mjs): each kind of parameter, then whole links.
-@Suite struct LinkParityTests {
+@Suite(.formatsInEnglishUS) struct LinkParityTests {
     private static func links() throws -> [String: Any] {
         let root = try #require(try JSONSerialization.jsonObject(with: Parity.fixture("parity")) as? [String: Any])
         return try #require(root["links"] as? [String: Any])
@@ -60,6 +60,7 @@ import Testing
                 let label = "\(kind) parses \"\(raw)\""
                 switch kind {
                 case "plainString": #expect(FieldKind<String>.plain.parse(raw) == want as? String, "\(label)")
+                case "replayLabel": #expect(FieldKind<String>.replayLabel.parse(raw) == want as? String, "\(label)")
                 case "pixelRatio": #expect(FieldKind<String>.ratioOrNative(PixelRatioLadder.range).parse(raw) == want as? String, "\(label)")
                 case "overpass": #expect(FieldKind<OverpassMode>.enumeration.parse(raw)?.rawValue == want as? String, "\(label)")
                 case "fpsPanel": #expect(FieldKind<SceneState.FPSPanel>.enumeration.parse(raw)?.rawValue == want as? String, "\(label)")
@@ -86,6 +87,7 @@ import Testing
                     "\(kind) formats \((try? JSONSerialization.data(withJSONObject: input ?? NSNull(), options: .fragmentsAllowed)).map { String(decoding: $0, as: UTF8.self) } ?? "?")"
                 switch kind {
                 case "plainString": #expect(FieldKind<String>.plain.format(input as! String) == want, "\(label)")
+                case "replayLabel": #expect(FieldKind<String>.replayLabel.format(input as! String) == want, "\(label)")
                 case "pixelRatio": #expect(FieldKind<String>.ratioOrNative(PixelRatioLadder.range).format(input as! String) == want, "\(label)")
                 case "overpass": #expect(OverpassMode(rawValue: input as! String).flatMap(FieldKind<OverpassMode>.enumeration.format) == want, "\(label)")
                 case "fpsPanel": #expect(SceneState.FPSPanel(rawValue: input as! String).flatMap(FieldKind<SceneState.FPSPanel>.enumeration.format) == want, "\(label)")
@@ -121,6 +123,8 @@ import Testing
             #expect(read.state.tags == want["tags"] as? [String], "\(label)")
             #expect(read.state.gs == Self.stations(want["gs"]), "\(label)")
             #expect(read.state.track == want["track"] as? String, "\(label)")
+            #expect(read.state.replay == want["replay"] as? String, "\(label)")
+            #expect(read.state.replayLayer == want["replaylayer"] as? String, "\(label)")
             #expect(read.state.overpass.rawValue == want["overpass"] as? String, "\(label)")
             #expect(read.state.layers == want["layers"] as? [String], "\(label)")
             #expect(read.state.terrain == want["terrain"] as? String, "\(label)")

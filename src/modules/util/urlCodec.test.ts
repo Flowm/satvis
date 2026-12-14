@@ -31,6 +31,8 @@ test("unnamed replay links have stable coordinates across regions", () => {
     expect(kind.format("Station 1.25")).toEqual({ ok: true, value: "Station 1.25" });
     setFormatLocale("en-US");
     expect(kind.parse(commas)).toEqual({ ok: true, value: dots });
+    expect(kind.parse("−33,92°, −70,60°")).toEqual({ ok: true, value: "-33.92°, -70.60°" });
+    expect(kind.format("Station −1")).toEqual({ ok: true, value: "Station −1" });
   } finally {
     setFormatLocale("en-US");
   }

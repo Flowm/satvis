@@ -190,7 +190,7 @@ enum LinkCodec {
         Field("overpass", \.overpass, .enumeration),
         Field("layers", \.layers, .layerList(layers)),
         Field("imagery", \.imagery, .list),
-        Field("replay", \.replay, .plain),
+        Field("replay", \.replay, .replayLabel),
         Field("replaylayer", \.replayLayer, .plain),
         Field("terrain", \.terrain, .oneOf(terrains)),
         Field("stars", \.stars, .enumeration),
@@ -256,6 +256,19 @@ struct FieldKind<Value: Sendable>: Sendable {
 
 extension FieldKind where Value == String {
     static var plain: Self { Self(parse: { $0 }, format: { $0 }) }
+
+    /// Older links used the sender's decimal separator and minus sign for unnamed stations.
+    static var replayLabel: Self {
+        @Sendable func label(_ value: String, local: Bool) -> String {
+            guard let match = value.wholeMatch(of: /([-−]?[0-9]{1,3}[.,][0-9]{2})°, ([-−]?[0-9]{1,3}[.,][0-9]{2})°/) else { return value }
+            func decimal(_ part: Substring) -> String {
+                let text = part.replacingOccurrences(of: "−", with: "-").replacingOccurrences(of: ",", with: ".")
+                return local ? Formats.decimal(text) : text
+            }
+            return "\(decimal(match.1))°, \(decimal(match.2))°"
+        }
+        return Self(parse: { label($0, local: true) }, format: { label($0, local: false) })
+    }
 
     static func oneOf(_ values: [String]) -> Self {
         Self(parse: { values.contains($0) ? $0 : nil }, format: { values.contains($0) ? $0 : nil })

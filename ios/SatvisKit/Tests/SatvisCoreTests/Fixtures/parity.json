@@ -10088,6 +10088,41 @@
         ]
       },
       {
+        "kind": "replayLabel",
+        "parses": [
+          {
+            "raw": "Munich",
+            "value": "Munich"
+          },
+          {
+            "raw": "Station −1",
+            "value": "Station −1"
+          },
+          {
+            "raw": "−33,92°, −70,60°",
+            "value": "-33.92°, -70.60°"
+          },
+          {
+            "raw": "48.14°, -11.58°",
+            "value": "48.14°, -11.58°"
+          }
+        ],
+        "formats": [
+          {
+            "input": "Station −1",
+            "value": "Station −1"
+          },
+          {
+            "input": "−33,92°, −70,60°",
+            "value": "-33.92°, -70.60°"
+          },
+          {
+            "input": "48,14°, -11,58°",
+            "value": "48.14°, -11.58°"
+          }
+        ]
+      },
+      {
         "kind": "stringList",
         "parses": [
           {
@@ -10948,6 +10983,44 @@
         },
         "invalid": [],
         "written": "imagery=cmr:B,cmr:A&replay=Munich&replaylayer=cmr:B"
+      },
+      {
+        "preset": "default",
+        "query": "gs=-33.9200,-70.6000&replay=%E2%88%9233,92%C2%B0,+%E2%88%9270,60%C2%B0",
+        "state": {
+          "elements": [
+            "Point",
+            "Label"
+          ],
+          "sats": [],
+          "xsats": [],
+          "tags": [
+            "Weather"
+          ],
+          "gs": [
+            {
+              "lat": -33.92,
+              "lon": -70.6
+            }
+          ],
+          "track": "",
+          "overpass": "elevation",
+          "layers": [
+            "NaturalEarth"
+          ],
+          "imagery": [],
+          "replay": "-33.92°, -70.60°",
+          "replaylayer": "",
+          "terrain": "None",
+          "stars": "Tycho1K",
+          "scene": "3D",
+          "unseen": "dim",
+          "camera": "Fixed",
+          "pixelratio": "native",
+          "time": null
+        },
+        "invalid": [],
+        "written": "gs=-33.9200,-70.6000&replay=-33.92%C2%B0,+-70.60%C2%B0"
       },
       {
         "preset": "default",
