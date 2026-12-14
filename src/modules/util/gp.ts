@@ -188,6 +188,10 @@ function parseJsonPayload(text: string, warn: SkipWarning): GpRecord[] {
   const array = Array.isArray(parsed) ? parsed : [parsed];
   const records: GpRecord[] = [];
   for (const item of array) {
+    if (typeof item === "object" && item !== null && "OBJECT_NAME" in item && item.OBJECT_NAME != null && typeof item.OBJECT_NAME !== "string") {
+      warn("Skipping GP record with a non-text OBJECT_NAME", item);
+      continue;
+    }
     if (isWorkerTleRecord(item)) {
       const name = item.OBJECT_NAME?.trim() || satnumFromTleLine(item.TLE_LINE1);
       records.push({ kind: "tle", name, line1: item.TLE_LINE1, line2: item.TLE_LINE2, ...metadataOf(item) });

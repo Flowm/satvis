@@ -12,6 +12,8 @@ const SATCAT_CSV = [
   "ISS (ZARYA),1998-067A,25544,PAY,+,ISS,1998-11-20,TYMSC,,92.94,51.63,424,414,399.0524,,EA,ORB",
 ].join("\r\n");
 
+const parserWithRows = (n: number) => ({ ...SATCAT, parse: () => Object.fromEntries(Array.from({ length: n }, (_, i) => [i, {}])) });
+
 const NOW = "2026-10-07T00:00:00.000Z";
 const LATER = "2026-10-08T00:00:00.000Z";
 
@@ -86,6 +88,17 @@ describe("recordUnchanged and recordFailure", () => {
 
     expect(await recordUnchanged(newParser, store, LATER)).toMatchObject({ rows: 2, checked: LATER, updated: NOW });
     expect(await loadUpstream(newParser, store)).toHaveProperty("99999");
+  });
+
+  it("applies the same minimum row count when reparsing an unchanged file", async () => {
+    const { store } = memoryStore();
+    await storeUpstream(parserWithRows(10), store, SATCAT_CSV, '"abc"', NOW);
+    const refused = await recordUnchanged(parserWithRows(4), store, LATER);
+    expect(refused.rows).toBe(10);
+    expect(refused.lastError).toContain("4 rows, against 10 stored");
+    expect(await store.readUpstreamRows("satcat")).toHaveProperty("9");
+    expect(await recordUnchanged(parserWithRows(5), store, LATER)).toMatchObject({ rows: 5 });
+    expect(await store.readUpstreamRows("satcat")).not.toHaveProperty("5");
   });
 
   it("keep the rows when the parser now rejects the stored file, and record why", async () => {

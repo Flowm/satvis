@@ -190,7 +190,7 @@ enum LinkCodec {
         Field("overpass", \.overpass, .enumeration),
         Field("layers", \.layers, .layerList(layers)),
         Field("imagery", \.imagery, .list),
-        Field("replay", \.replay, .plain),
+        Field("replay", \.replay, .replayLabel),
         Field("replaylayer", \.replayLayer, .plain),
         Field("terrain", \.terrain, .oneOf(terrains)),
         Field("stars", \.stars, .enumeration),
@@ -256,6 +256,19 @@ struct FieldKind<Value: Sendable>: Sendable {
 
 extension FieldKind where Value == String {
     static var plain: Self { Self(parse: { $0 }, format: { $0 }) }
+
+    /// Older links used the sender's decimal separator and minus sign for unnamed stations.
+    static var replayLabel: Self {
+        @Sendable func label(_ value: String, local: Bool) -> String {
+            guard let match = value.wholeMatch(of: /([-−]?[0-9]{1,3}[.,][0-9]{2})°, ([-−]?[0-9]{1,3}[.,][0-9]{2})°/) else { return value }
+            func decimal(_ part: Substring) -> String {
+                let text = part.replacingOccurrences(of: "−", with: "-").replacingOccurrences(of: ",", with: ".")
+                return local ? Formats.decimal(text) : text
+            }
+            return "\(decimal(match.1))°, \(decimal(match.2))°"
+        }
+        return Self(parse: { label($0, local: true) }, format: { label($0, local: false) })
+    }
 
     static func oneOf(_ values: [String]) -> Self {
         Self(parse: { values.contains($0) ? $0 : nil }, format: { values.contains($0) ? $0 : nil })
@@ -554,10 +567,9 @@ func date(minuteISO: String) -> Date? {
     return try? Date(String(minuteISO.dropLast()) + ":00Z", strategy: .iso8601)
 }
 
-/// What analytics may see of a link (src/modules/util/posthogPrivacy.ts): its
-/// ground stations cut to the whole degree, which is all a usage count needs.
+/// Truncates station coordinates to whole degrees and redacts replay labels,
+/// which can also contain coordinates (src/modules/util/posthogPrivacy.ts).
 public func sanitizedForAnalytics(_ url: String) -> String {
-    // An unnamed station's replay label is its coordinates in the device's locale.
     url.replacing(/([?&]replay=)[^&#]*/) { $0.output.1 + "redacted" }.replacing(/([?&]gs=)([^&#]*)/) { station in
         station.output.1
             + station.output.2.replacing(/([+-]?)(\d*)\.\d+/) { number in

@@ -277,8 +277,8 @@ describe("SatelliteCatalog lazy loading", () => {
         }
         return json(JSON.parse(ommPayload(ommRecord("METEO-1", 1))))();
       },
-      // Static fallback also fails on the first round.
-      "data/gp/weather.json": () => new Response("missing", { status: 404 }),
+      // A missing static file on a single-page app host.
+      "data/gp/weather.json": () => new Response("<html>"),
     });
     const catalog = new SatelliteCatalog();
     catalog.registerGroups([["weather", ["Weather"]]]);

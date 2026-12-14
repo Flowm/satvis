@@ -2,11 +2,16 @@ import CoreGraphics
 import Foundation
 import ImageIO
 import SatvisCore
+import SatvisData
 import SatvisRender
 import os
 import simd
 
 nonisolated private let log = Logger(subsystem: "org.frcy.app.satvis", category: "granules")
+
+extension StationListings {
+    static let shared = StationListings(load: GranuleService.stationOverpasses)
+}
 
 /// Asks the granule catalogues and the picture services (ADR 0023): the web app's
 /// `fetchGranules`, `gibsHasGranule`, `granulePictures.ts`, `overpassReplay.ts`'s
@@ -117,11 +122,12 @@ actor GranuleService {
         return GranuleCatalogue.dataStorePage(data)?.granules
     }
 
-    /// The overpasses over `point` in the last month before `now`, by day and by night,
+    /// The overpasses over `point` in the last month, by day and by night,
     /// oldest first; nil where the catalogue does not answer.
-    func stationOverpasses(_ layer: SatelliteDetails.GranuleLayer, point: GroundPoint, now: Double) async -> [Overpass]? {
+    nonisolated fileprivate static func stationOverpasses(_ layer: SatelliteDetails.GranuleLayer, point: GroundPoint) async -> [Overpass]? {
+        let now = Date().timeIntervalSince1970 * 1000
         let query = GranuleQuery(layer, start: now - OverpassReplay.stationDays * Self.day, end: now, point: point)
-        return await granules(query).map(GranuleCatalogue.overpasses)
+        return await shared.granules(query).map(GranuleCatalogue.overpasses)
     }
 
     /// The satellite's overpasses by day from a day before `around` to a day after it, or

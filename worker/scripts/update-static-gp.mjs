@@ -32,9 +32,13 @@ async function main() {
   // The tables first, so this refresh enriches from them.
   const statuses = await refreshUpstreams(store, fetchImpl);
   const report = await refreshGroups(config, store, fetchImpl);
+  const published = new Set((await store.readIndex()).groups.map(({ name }) => name));
 
   for (const s of report.index.groups) {
-    if (s.lastError) {
+    if (!published.has(s.name)) {
+      process.stderr.write(`  WARNING: ${s.name} omitted, no usable snapshot (${s.lastError})\n`);
+      process.exitCode = 1;
+    } else if (s.lastError) {
       process.stdout.write(`  ${s.name}: FAILED (${s.lastError}) — keeping last-known-good\n`);
     } else {
       process.stdout.write(`  ${s.name}: ${s.count} records\n`);

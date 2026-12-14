@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import SatvisCore
+import SatvisData
 
 /// How a replay's camera watches the overpass (ADR 0023): tracking the satellite chases its swath.
 enum ReplayCamera: String, CaseIterable, Identifiable {
@@ -55,7 +56,10 @@ final class OverpassReplayModel {
     /// The station the replay is over, by its label, as a link carries it as `replay`;
     /// empty with none on.
     var station: String { stationID.flatMap(session.passes.station)?.displayName ?? "" }
-    private var stationID: UUID?
+    private var stationID: UUID? {
+        didSet { originalPoint = point }
+    }
+    private var originalPoint: GroundPoint?
     private(set) var replayToken: String?
     /// A station whose newest overpass imaged by day the globe menu asked to replay: its
     /// panel replays it once its Passes table has listed what it records.
@@ -127,9 +131,14 @@ final class OverpassReplayModel {
     func watch() async {
         for await (key, on, tokens) in Observations({ (self.key, self.layerOn, self.session.instrumentImagery.tokens) }) {
             asking?.cancel()
-            if let replayToken, !tokens.contains(replayToken) || point == nil {
+            let layerRemoved = replayToken.map { !tokens.contains($0) } ?? false
+            if stationID != nil && (point == nil || point != originalPoint || layerRemoved) {
                 end(returnView: false)
                 continue
+            }
+            if let steps {
+                let current = steps.filter { $0.isOver(session.passes.station($0.stationID)) }
+                if current.count != steps.count { self.steps = current }
             }
             guard let key, let on, let point, let stationID, tokens.contains(on.layer.token) else { continue }
             if replayToken == nil {
@@ -141,12 +150,12 @@ final class OverpassReplayModel {
             }
             let station = station
             asking = Task {
-                let overpasses = await GranuleService.shared.stationOverpasses(on.layer, point: point, now: Date().timeIntervalSince1970 * 1000)
+                let overpasses = await StationListings.shared.overpasses(on.layer, point: point)
                 guard !Task.isCancelled else {
                     return
                 }
                 let steps = (overpasses ?? []).filter(\.isDay).map {
-                    RecordedOverpass(pair: key, satellite: on.satellite, station: station, stationID: stationID, layer: on.layer, overpass: $0)
+                    RecordedOverpass(pair: key, satellite: on.satellite, station: station, stationID: stationID, point: point, layer: on.layer, overpass: $0)
                 }
                 listed = (key, steps)
             }
@@ -194,9 +203,7 @@ final class OverpassReplayModel {
 
     /// Starts a replay of `first`, in place of the one on, its bar stepping through `steps`.
     func start(_ first: RecordedOverpass, steps: [RecordedOverpass]) {
-        session.keepViewBeforeReplay()
-        self.steps = steps
-        replayStep(first, multiplier: 30)
+        replayStep(first, multiplier: 30, starting: steps)
     }
 
     /// Goes to another of the replay's steps, at the speed the clock runs.
@@ -205,7 +212,12 @@ final class OverpassReplayModel {
     }
 
     /// Turns `to`'s satellite and layer on in place of the replay's, and replays it at `multiplier`.
-    private func replayStep(_ to: RecordedOverpass, multiplier: Double) {
+    private func replayStep(_ to: RecordedOverpass, multiplier: Double, starting steps: [RecordedOverpass]? = nil) {
+        guard to.isOver(session.passes.station(to.stationID)) else { return }
+        if let steps {
+            session.keepViewBeforeReplay()
+            self.steps = steps
+        }
         if let before = replayToken, before != to.layer.token {
             session.instrumentImagery.show(before, false)
         }
@@ -215,11 +227,9 @@ final class OverpassReplayModel {
         session.instrumentImagery.show(to.layer.token, true)
         replayToken = to.layer.token
         stationID = to.stationID
-        if let point {
-            var plan = OverpassReplay.stationReplay(start: to.overpass.start, station: point, satellite: to.satellite)
-            plan.multiplier = multiplier
-            session.replay(plan, camera: camera)
-        }
+        var plan = OverpassReplay.stationReplay(start: to.overpass.start, station: to.point, satellite: to.satellite)
+        plan.multiplier = multiplier
+        session.replay(plan, camera: camera)
     }
 
     /// Watches the replay on from `camera`, and any replay after.

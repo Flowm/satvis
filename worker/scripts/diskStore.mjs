@@ -16,6 +16,14 @@ function readJson(file) {
   }
 }
 
+function isElementSet(row) {
+  if (row?.OBJECT_NAME != null && typeof row.OBJECT_NAME !== "string") return false;
+  if (typeof row?.TLE_LINE1 === "string" && typeof row.TLE_LINE2 === "string") {
+    return row.TLE_LINE1.startsWith("1 ") && row.TLE_LINE1.slice(2, 7).trim() !== "" && row.TLE_LINE2.startsWith("2 ");
+  }
+  return typeof row?.NORAD_CAT_ID === "number" || (typeof row?.NORAD_CAT_ID === "string" && row.NORAD_CAT_ID.trim() !== "");
+}
+
 const STATUS_SUFFIX = ".status.json";
 const ROWS_SUFFIX = ".rows.json";
 
@@ -43,6 +51,20 @@ export function diskGroupStore(dir, upstreamDir) {
       fs.writeFileSync(groupPath(name), `${JSON.stringify(records)}\n`);
     },
     async writeIndex(index) {
+      // A failed refresh can reuse only a complete snapshot from an earlier run.
+      const omitted = new Set();
+      for (const { name, count, lastError } of index.groups) {
+        if (!lastError) continue;
+        const records = readJson(groupPath(name));
+        if (!Array.isArray(records) || records.length !== count || !records.every(isElementSet)) {
+          omitted.add(name);
+        }
+      }
+      if (omitted.size) {
+        const available = ({ name }) => !omitted.has(name);
+        const presets = Object.fromEntries(Object.entries(index.presets ?? {}).map(([key, preset]) => [key, { ...preset, groups: preset.groups.filter(available) }]));
+        index = { ...index, groups: index.groups.filter(available), presets };
+      }
       fs.mkdirSync(dir, { recursive: true });
       fs.writeFileSync(indexPath, `${JSON.stringify(index, null, 2)}\n`);
     },

@@ -45,18 +45,18 @@ final class PassAlerts {
         center.delegate = presenter
     }
 
-    func isOn(_ subject: PassAlert.Subject) -> Bool {
-        alerts.contains { $0.subject == subject }
+    func isOn(_ subject: PassAlert.Subject, in catalog: Catalog) -> Bool {
+        alerts.contains { $0.matches(subject, in: catalog) }
     }
 
     /// Asks for permission the first time, then schedules.
-    func turnOn(_ subject: PassAlert.Subject, satellites: [CatalogEntry]) async {
+    func turnOn(_ subject: PassAlert.Subject, satellites: [CatalogEntry], in catalog: Catalog) async {
         let granted = (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
         guard granted else {
             show("Notifications are off for Satvis in Settings")
             return
         }
-        alerts.removeAll { $0.subject == subject }
+        alerts.removeAll { $0.matches(subject, in: catalog) }
         alerts.append(PassAlert(subject: subject, satellites: satellites))
         save()
         guard let plan = await reschedule() else {
@@ -79,8 +79,8 @@ final class PassAlerts {
         }
     }
 
-    func turnOff(_ subject: PassAlert.Subject) async {
-        alerts.removeAll { $0.subject == subject }
+    func turnOff(_ subject: PassAlert.Subject, in catalog: Catalog) async {
+        alerts.removeAll { $0.matches(subject, in: catalog) }
         save()
         await reschedule()
     }

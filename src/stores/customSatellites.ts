@@ -1,7 +1,7 @@
 import { defineStore } from "pinia";
-import { shallowRef, watch } from "vue";
+import { computed, shallowRef, watch } from "vue";
 
-import { CUSTOM_TAG, serializeCustomRecords } from "@/modules/customSatellites";
+import { CUSTOM_TAG, customNameFitsLink, serializeCustomRecords } from "@/modules/customSatellites";
 import { type GpRecord, parseGpPayload, recordName } from "@/modules/util/gp";
 import { localStorageOrNone } from "@/modules/util/localStorage";
 
@@ -57,5 +57,9 @@ export const useCustomSatelliteStore = defineStore("customSatellites", () => {
     }
   }
 
-  return { records, add, remove };
+  // Older versions accepted names that erase the whole URL selection. Keep the
+  // saved records available in the dialog while excluding them from activation.
+  const usable = computed(() => records.value.filter((record) => customNameFitsLink(recordName(record))));
+
+  return { records, usable, add, remove };
 });

@@ -517,7 +517,7 @@ export function startSceneSync(cc: SceneTarget): void {
   // load: a `sats=` name the catalog lacks loads every group to look for it. Sync, so one just
   // added can be selected at once.
   watch(
-    () => customStore.records,
+    () => customStore.usable,
     (records) => {
       cc.sats.setCustomRecords(records);
     },

@@ -6,7 +6,7 @@ import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
 
 import type { GranuleLayer } from "@/config/instrumentImagery";
-import type { Overpass } from "@/modules/util/cmrGranules";
+import type { GroundPoint, Overpass } from "@/modules/util/cmrGranules";
 
 import type { PassRow } from "./PassPredictor";
 
@@ -18,6 +18,7 @@ export interface RecordedOverpass {
   pair: string;
   satellite: string;
   station: string;
+  point: GroundPoint;
   layer: GranuleLayer;
   overpass: Overpass;
   /** Some of it sensed by day. */
@@ -72,7 +73,12 @@ export function passTable(
   recorded: readonly RecordedOverpass[],
   { nowMs, showPast, subject }: { nowMs: number; showPast: boolean; subject: "satellite" | "station" },
 ): PassTableRow[] {
-  const bySatellite = Map.groupBy(recorded, (entry) => entry.satellite);
+  const bySatellite = new Map<string, RecordedOverpass[]>();
+  for (const entry of recorded) {
+    const group = bySatellite.get(entry.satellite);
+    if (group) group.push(entry);
+    else bySatellite.set(entry.satellite, [entry]);
+  }
   const covered = new Set<RecordedOverpass>();
   const table: PassTableRow[] = rows.map((row, index) => {
     const pass = passes[index]!;
@@ -122,7 +128,7 @@ export function replaySteps(recorded: readonly RecordedOverpass[], started: Reco
   const steps = new Map<string, RecordedOverpass>();
   for (const entry of recorded) {
     if (!entry.day) continue;
-    const key = `${entry.satellite}|${entry.station}|${entry.overpass.start}`;
+    const key = `${entry.satellite}|${entry.station}|${entry.point.latitude}|${entry.point.longitude}|${entry.overpass.start}`;
     const held = steps.get(key);
     if (held === undefined || (entry.layer.token === started.layer.token && held.layer.token !== started.layer.token)) steps.set(key, entry);
   }

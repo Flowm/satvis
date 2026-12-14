@@ -50,28 +50,36 @@ async function storedEtags() {
 /** One report per table: a body for a new file, else a header saying what happened. */
 async function report(name, headers, body) {
   const res = await fetch(`${apiUrl}/api/upstream/${name}`, { method: "PUT", headers: { Authorization: `Bearer ${token}`, ...headers }, body });
-  return { ok: res.ok, status: res.status, answer: await res.json().catch(() => ({})) };
+  const answer = await res.json().catch(() => undefined);
+  const ok = res.ok && answer?.name === name && typeof answer.checked === "string" && Number.isSafeInteger(answer.rows) && answer.rows >= 0 && !answer.lastError;
+  return { ok, status: res.status, answer };
 }
 
 /** Downloads one table and reports it; false when either step failed. */
-async function pushTable(spec, etag) {
+export async function pushTable(spec, etag) {
   const download = await fetchUpstream((url, init) => fetch(url, init), spec, etag);
-  const sent = await report(spec.name, reportHeaders(download), download.body);
-  let ok = true;
+  let sent;
+  try {
+    sent = await report(spec.name, reportHeaders(download), download.body);
+  } catch (error) {
+    process.stderr.write(`push-catalog: ${spec.name} report failed: ${error.message}\n`);
+    return false;
+  }
+  if (download.error === undefined && !sent.ok) {
+    const reason = sent.answer?.lastError ?? sent.answer?.error ?? "invalid acknowledgment";
+    process.stderr.write(`push-catalog: ${spec.name} report refused (HTTP ${sent.status}): ${reason}\n`);
+    return false;
+  }
   if (download.body !== undefined) {
-    const outcome = sent.ok ? `stored ${sent.answer.rows} rows` : `REFUSED (HTTP ${sent.status}: ${sent.answer.lastError ?? sent.answer.error})`;
+    const outcome = `stored ${sent.answer.rows} rows`;
     process.stdout.write(`push-catalog: ${spec.name} HTTP 200 — ${download.body.length} bytes in ${download.ms}ms, ${outcome}\n`);
   } else if (download.notModified) {
     process.stdout.write(`push-catalog: ${spec.name} not modified, HTTP ${download.status} (${download.ms}ms)\n`);
   } else {
     process.stdout.write(`push-catalog: ${spec.name} FAILED after ${download.ms}ms — ${download.error}; the Worker keeps its stored file\n`);
-    ok = false;
+    return false;
   }
-  if (!sent.ok) {
-    process.stdout.write(`  report to ${apiUrl} answered HTTP ${sent.status}\n`);
-    ok = false;
-  }
-  return ok;
+  return true;
 }
 
 async function main() {
@@ -93,4 +101,4 @@ async function main() {
   }
 }
 
-await main();
+if (import.meta.main) await main();

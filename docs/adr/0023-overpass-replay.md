@@ -160,6 +160,11 @@ and `replay` the station, so a replay is a link that opens with its bar. The opt
 `replaylayer` names its layer in `imagery`, since another layer can be drawn above it.
 Older links use the topmost satellite granule layer. The camera is not in it: how to watch is the viewer's, as the free camera is.
 
+Moving or deleting the station during playback ends its replay on both clients.
+The imagery layer stays on and the clock keeps running. Opening a link or going
+Back loads the linked station's overpasses, even when only its coordinates
+changed. A shared label alone cannot identify the original point.
+
 **The replay bar picks the camera** (`ReplayCamera.ts`), and it stays picked for the next
 replay. Chosen from five prototyped (branch `prototype/satellite-tracking-angles`):
 

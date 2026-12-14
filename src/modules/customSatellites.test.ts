@@ -69,9 +69,21 @@ describe("parseCustomElements", () => {
     expect(parseCustomElements(KVN.replace("OBJECT_NAME = MY ISS", "OBJECT_NAME = MY ISS [DTC]")).records.map(recordName)).toEqual(["MY ISS [DTC]"]);
   });
 
-  test("keeps a CSV name's quoted comma", () => {
-    const quoted = CSV.replace("MY ISS", '"MY ISS, COPY"');
-    expect(parseCustomElements(quoted).records.map(recordName)).toEqual(["MY ISS, COPY"]);
+  test("reports an unrepresentable CSV name without dropping the other records", () => {
+    const row = CSV.split("\n")[1]!;
+    const parsed = parseCustomElements([CSV, row.replace("MY ISS", '"MY ISS, COPY"'), row.replace("MY ISS", "MY~ISS")].join("\n"));
+    expect(parsed.records.map(recordName)).toEqual(["MY ISS"]);
+    expect(parsed.problems).toEqual(["MY ISS, COPY needs a valid Unicode name without commas or tildes", "MY~ISS needs a valid Unicode name without commas or tildes"]);
+  });
+
+  test("names must survive URL encoding, including supplementary characters", () => {
+    expect(parseCustomElements(XML.replace("MY ISS", "MY ISS &#55296;")).records).toEqual([]);
+    expect(parseCustomElements(JSON.stringify({ ...OMM, OBJECT_NAME: "MY ISS \uDFFF" })).records).toEqual([]);
+    expect(parseCustomElements(XML.replace("MY ISS", "MY ISS 🚀")).records.map(recordName)).toEqual(["MY ISS 🚀"]);
+  });
+
+  test("an out-of-range numeric XML reference cannot interrupt a paste", () => {
+    expect(parseCustomElements(XML.replace("MY ISS", "MY ISS &#1114112;")).records.map(recordName)).toEqual(["MY ISS &#1114112;"]);
   });
 
   test("says why it dropped a block, and keeps the rest", () => {

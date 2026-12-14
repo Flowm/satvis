@@ -25,7 +25,7 @@ export function usePostHog() {
     const apiHost = import.meta.env.VITE_POSTHOG_API_HOST || "https://eu.i.posthog.com";
     const uiHost = import.meta.env.VITE_POSTHOG_UI_HOST || "https://eu.posthog.com";
 
-    if (projectKey && window.location.href.includes("satvis.space")) {
+    if (projectKey && window.location.origin === "https://satvis.space") {
       posthogClient.init(projectKey, {
         api_host: apiHost,
         ui_host: uiHost,

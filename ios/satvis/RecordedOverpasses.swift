@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import SatvisCore
+import SatvisData
 
 /// The overpasses the catalogues list for a panel's Passes table (ADR 0023): of every
 /// active satellite with a granule layer over a selected station, or of a selected
@@ -18,6 +19,12 @@ final class RecordedOverpasses {
         var layer: SatelliteDetails.GranuleLayer
         var point: GroundPoint
 
+        func entries(_ overpasses: [Overpass]) -> [RecordedOverpass] {
+            overpasses.map {
+                RecordedOverpass(pair: key, satellite: satellite, station: station, stationID: stationID, point: point, layer: layer, overpass: $0)
+            }
+        }
+
         var key: String { "\(satellite)|\(stationID)|\(station)|\(layer.token)|\(point.latitude)|\(point.longitude)" }
     }
 
@@ -27,12 +34,6 @@ final class RecordedOverpasses {
     /// The pictures' answer for each day granule of an overpass, by its id.
     private var pixels: [String: [Bool]] = [:]
     @ObservationIgnored private var askedPixels: Set<String> = []
-
-    /// Every pair's overpasses as last listed, and when, shared by every table: a panel
-    /// opened again within `relist` asks nothing.
-    private static var listed: [String: (time: Date, entries: [RecordedOverpass])] = [:]
-    /// Seconds a listing is kept: CMR lists a granule hours after it is sensed.
-    private static let relist: TimeInterval = 600
 
     /// Every overpass listed, of every pair asked about.
     var recorded: [RecordedOverpass] {
@@ -60,37 +61,36 @@ final class RecordedOverpasses {
         }
     }
 
-    /// Lists each pair's overpasses, those not listed within `relist`, and again each
-    /// `relist`, until cancelled.
+    /// Refreshes the table when the catalogue listings expire, until cancelled.
     func follow(_ pairs: [Pair]) async {
         asked = pairs.map(\.key)
-        byPair = Dictionary(uniqueKeysWithValues: pairs.compactMap { pair in Self.fresh(pair).map { (pair.key, $0) } })
+        var initial: [String: [RecordedOverpass]] = [:]
+        var missing: [Pair] = []
+        for pair in pairs {
+            if let cached = StationListings.shared.cached(pair.layer, point: pair.point) {
+                initial[pair.key] = pair.entries(cached)
+            } else {
+                missing.append(pair)
+            }
+        }
+        byPair = initial
         while !Task.isCancelled {
-            let now = Date().timeIntervalSince1970 * 1000
             await withTaskGroup(of: (Pair, [Overpass]?).self) { group in
-                for pair in pairs where Self.fresh(pair) == nil {
-                    group.addTask { (pair, await GranuleService.shared.stationOverpasses(pair.layer, point: pair.point, now: now)) }
+                for pair in missing {
+                    group.addTask { (pair, await StationListings.shared.overpasses(pair.layer, point: pair.point)) }
                 }
                 for await (pair, overpasses) in group where !Task.isCancelled {
                     // Not kept when it failed, so it is asked again; none for now, so the rest settle.
-                    let entries = (overpasses ?? []).map {
-                        RecordedOverpass(pair: pair.key, satellite: pair.satellite, station: pair.station, stationID: pair.stationID, layer: pair.layer, overpass: $0)
-                    }
-                    if overpasses != nil {
-                        Self.listed[pair.key] = (Date(), entries)
-                    }
-                    if overpasses != nil || byPair[pair.key] == nil {
-                        byPair[pair.key] = entries
+                    if let overpasses {
+                        byPair[pair.key] = pair.entries(overpasses)
+                    } else if byPair[pair.key] == nil {
+                        byPair[pair.key] = []
                     }
                 }
             }
-            try? await Task.sleep(for: .seconds(Self.relist))
+            try? await Task.sleep(for: .seconds(StationListings.lifetime))
+            missing = pairs
         }
-    }
-
-    /// The pair's overpasses, if listed within `relist`.
-    private static func fresh(_ pair: Pair) -> [RecordedOverpass]? {
-        listed[pair.key].flatMap { Date().timeIntervalSince($0.time) < relist ? $0.entries : nil }
     }
 
     /// What the overpass shows, once `ask` has had its pictures' answer.

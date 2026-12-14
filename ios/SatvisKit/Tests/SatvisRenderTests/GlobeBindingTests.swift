@@ -63,7 +63,11 @@ private final class RecordingGlobe: Globe {
     }
     func setSatellites(_ prepared: Int) { calls.append("satellites \(prepared)") }
     func setStarMap(faces: [Data]) { calls.append("starMap \(faces.count)") }
-    func enterSky(_ camera: SkyCamera, animated: Bool) { calls.append("enterSky \(camera.latitude) \(animated)") }
+    var skyCamera: SkyCamera?
+    func enterSky(_ camera: SkyCamera, animated: Bool) {
+        skyCamera = camera
+        calls.append("enterSky \(camera.latitude) \(animated)")
+    }
     func leaveSky(animated: Bool) { calls.append("leaveSky \(animated)") }
     func track(_ id: String, animated: Bool) { calls.append("track \(id) \(animated)") }
     func stopTracking(animated: Bool) { calls.append("stopTracking \(animated)") }
@@ -239,6 +243,29 @@ private final class RecordingGlobe: Globe {
 
     // A new renderer gets the state as it is now: the camera where the last
     // commands left it, not where it first was.
+    @Test func movesTheObserverWithoutResettingTheView() {
+        let binding = GlobeBinding()
+        let globe = RecordingGlobe()
+        binding.attach(globe: globe)
+        binding.enterSky(SkyCamera(latitude: 48, longitude: 11), animated: true)
+        var aimed = SkyCamera(latitude: 48, longitude: 11, azimuth: 1)
+        aimed.verticalFieldOfView = 0.6
+        globe.skyCamera = aimed
+        globe.skyCamera?.groundHeight = 50
+        binding.moveObserver(latitude: 52, longitude: 13)
+        binding.moveObserver(latitude: 52, longitude: 13)
+        aimed.latitude = 52
+        aimed.longitude = 13
+        #expect(globe.skyCamera == aimed)
+        #expect(globe.calls.filter { $0.hasPrefix("enterSky") }.count == 2)
+        let second = RecordingGlobe()
+        binding.attach(globe: second)
+        #expect(second.skyCamera == aimed)
+        binding.leaveSky(animated: false)
+        binding.moveObserver(latitude: 48, longitude: 11)
+        #expect(second.calls.last == "leaveSky false")
+    }
+
     @Test func givesASecondGlobeTheCurrentState() async {
         let binding = GlobeBinding()
         binding.track("25544", animated: false)

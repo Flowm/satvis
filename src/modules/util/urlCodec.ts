@@ -6,6 +6,7 @@ import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
 
 import { formatLayer, parseLayer } from "@/config/layers";
+import { formatDecimal } from "@/modules/util/formats";
 import type { SerializedGroundStation } from "@/stores/sat";
 
 dayjs.extend(utc);
@@ -38,6 +39,24 @@ export function plainString(): FieldKind<string> {
   return {
     parse: (raw) => ok(raw),
     format: (value) => (typeof value === "string" ? ok(value) : FAIL),
+  };
+}
+
+/** Unnamed stations use decimal points in links. Older links used the sender's separators. */
+export function replayLabel(): FieldKind<string> {
+  const coordinates = /^([-−]?\d{1,3}[.,]\d{2})°, ([-−]?\d{1,3}[.,]\d{2})°$/;
+  function label(value: string, local: boolean): string {
+    return value.replace(coordinates, (_, lat: string, lon: string) => {
+      const decimal = (part: string) => {
+        const text = part.replace("−", "-").replace(",", ".");
+        return local ? formatDecimal(text) : text;
+      };
+      return decimal(lat) + "°, " + decimal(lon) + "°";
+    });
+  }
+  return {
+    parse: (raw) => ok(label(raw, true)),
+    format: (value) => (typeof value === "string" ? ok(label(value, false)) : FAIL),
   };
 }
 

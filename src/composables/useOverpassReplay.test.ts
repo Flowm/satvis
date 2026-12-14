@@ -26,7 +26,7 @@ test("only an explicit replay step switches layers, and removing the layer or st
   }));
   const endReplayCamera = vi.fn();
   const controller = {
-    sats: { catalog: { entries, getByName: () => undefined }, stationPoint: () => ({ latitude: 48, longitude: 11 }) },
+    sats: { catalog: { entries, getByName: () => undefined } },
     viewer: { clock: { multiplier: 30 } },
     keepViewBeforeReplay: vi.fn(),
     replay: vi.fn(),
@@ -34,10 +34,22 @@ test("only an explicit replay step switches layers, and removing the layer or st
   };
   const app = createApp({}).provide(controllerKey, controller as unknown as CesiumController);
   const { replay, start, stepTo } = app.runWithContext(useOverpassReplay);
-  const step = (satellite: string) => ({ layer: { token: "cmr:" + satellite }, satellite, station: "Munich", overpass: { start: 1000 } }) as RecordedOverpass;
+  const step = (satellite: string) =>
+    ({ layer: { token: "cmr:" + satellite }, satellite, station: "Munich", point: { latitude: 48, longitude: 11 }, overpass: { start: 1000 } }) as RecordedOverpass;
   const b = step("B");
   const c = step("C");
-  start(b, [b, c]);
+  const paris = { ...step("A"), station: "Paris", point: { latitude: 49, longitude: 2 } };
+  const munich = { name: "Munich", lat: 48, lon: 11 };
+  stations.setGroundStations([munich, { name: "Paris", lat: 49, lon: 2 }]);
+  start(b, [b, c, paris]);
+  await nextTick();
+  expect(replay.value?.steps).toHaveLength(3);
+  stations.setGroundStations([munich, { name: "Paris", lat: 50, lon: 2 }]);
+  expect(replay.value?.steps).toEqual([b, c]);
+  stations.setGroundStations([munich]);
+  stepTo(paris);
+  expect(store.replayStation).toBe("Munich");
+  expect(controller.replay).toHaveBeenCalledTimes(1);
   await nextTick();
   store.toggleInstrumentImagery("cmr:A", true);
   expect(store.instrumentImagery).toEqual(["cmr:B", "cmr:A"]);
@@ -81,4 +93,35 @@ test("only an explicit replay step switches layers, and removing the layer or st
   store.$patch({ instrumentImagery: ["cmr:A", "cmr:C"], replayStation: "Munich" });
   await nextTick();
   expect(replay.value?.satellite).toBe("C");
+  // Another bookmark can use the same label and layer at a different location.
+  stations.setGroundStations([{ ...munich, lon: 12 }]);
+  await nextTick();
+  expect(store.replayStation).toBe("Munich");
+  expect(store.replayLayer).toBe("cmr:C");
+  expect(replay.value?.station.point).toEqual({ latitude: 48, longitude: 12 });
+  expect(replay.value?.steps).toEqual([]);
+  expect(endReplayCamera).toHaveBeenCalledTimes(5);
+
+  const namesake = { ...munich, lon: 12 };
+  const second = { ...c, point: { latitude: 48, longitude: 12 } };
+  stations.setGroundStations([munich, namesake]);
+  start(second, [c, second]);
+  await nextTick();
+  expect(replay.value?.station.point).toEqual(second.point);
+  stations.setGroundStations([namesake, munich]);
+  await nextTick();
+  expect(replay.value?.station.point).toEqual(second.point);
+  expect(replay.value?.steps).toHaveLength(2);
+  stepTo(c);
+  await nextTick();
+  expect(replay.value?.station.point).toEqual(c.point);
+
+  // Editing the current station ends the replay, even with a namesake still present.
+  stations.relocateGroundStation(1, "lon", 13);
+  await nextTick();
+  expect(replay.value).toBeUndefined();
+  expect(store.replayStation).toBe("");
+  expect(store.replayLayer).toBe("");
+  expect(store.instrumentImagery).toContain("cmr:C");
+  expect(endReplayCamera).toHaveBeenLastCalledWith({ returnView: false });
 });

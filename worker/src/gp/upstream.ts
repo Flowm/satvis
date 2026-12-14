@@ -108,6 +108,14 @@ async function gunzip(bytes: Uint8Array): Promise<string> {
   return new Response(new Blob([new Uint8Array(bytes)]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
 }
 
+function checkedRowCount(parsed: unknown, stored: number | undefined): number {
+  const count = Object.keys(parsed as object).length;
+  if (stored !== undefined && count < stored * MIN_ROW_RATIO) {
+    throw new Error(`${count} rows, against ${stored} stored: cut off?`);
+  }
+  return count;
+}
+
 /**
  * Parses `body` first, and stores it only if that succeeds: an error page or a cut-off
  * download never replaces a good file. A refused file is recorded as the status's error.
@@ -123,11 +131,8 @@ export async function storeUpstream<T>(
   let rows: number;
   try {
     parsed = spec.parse(body);
-    rows = Object.keys(parsed as object).length;
     const stored = (await store.listUpstreams()).has(spec.name) ? (await store.readStatus(spec.name))?.rows : undefined;
-    if (stored !== undefined && rows < stored * MIN_ROW_RATIO) {
-      throw new Error(`${rows} rows, against ${stored} stored: cut off?`);
-    }
+    rows = checkedRowCount(parsed, stored);
   } catch (err) {
     const message = `refused: ${err instanceof Error ? err.message : String(err)}`;
     console.warn(`upstream ${spec.name}: ${message} (keeping the stored file)`);
@@ -157,6 +162,7 @@ export async function recordUnchanged<T>(spec: UpstreamSpec<T>, store: GroupStor
     const bytes = await store.readUpstream(spec.name);
     if (!bytes) throw new Error("file missing");
     parsed = spec.parse(await gunzip(bytes));
+    status.rows = checkedRowCount(parsed, previous.rows);
   } catch (err) {
     const message = `stored file unreadable: ${err instanceof Error ? err.message : String(err)}`;
     console.warn(`upstream ${spec.name}: ${message} (keeping the stored rows)`);
@@ -168,7 +174,6 @@ export async function recordUnchanged<T>(spec: UpstreamSpec<T>, store: GroupStor
     return status;
   }
   await store.writeUpstreamRows(spec.name, parsed);
-  status.rows = Object.keys(parsed as object).length;
   await store.writeStatus(spec.name, status);
   return status;
 }

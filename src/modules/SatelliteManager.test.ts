@@ -99,6 +99,21 @@ describe("SatelliteManager", () => {
     expect(TimeInterval.contains(sats.getSatellite("NOAA 20")!.props.trajectory.interval!, now)).toBe(true);
   });
 
+  test("Back to the current target cancels a track waiting on another group", async () => {
+    const { sats } = setup();
+    const name = "ISS (ZARYA)";
+    sats.reconcile(scene({ enabledSatellites: [name] }));
+    await sats.buildSettled();
+    sats.viewer.trackedEntity = sats.getSatellite(name)!.defaultEntity;
+    sats.reconcile(scene({ trackedSatellite: "LATE" }));
+    expect(sats.pendingTrackedSatellite).toBe("LATE");
+    sats.reconcile(scene({ trackedSatellite: name }));
+    sats.addRecords(parseGpPayload(TLES.replace("NOAA 20", "LATE")), ["Later"]);
+    await sats.buildSettled();
+    expect(sats.trackedSatellite).toBe(name);
+    expect(sats.getSatellite("LATE")).toBeUndefined();
+  });
+
   test("a track-only link looks for its target in unloaded groups", () => {
     const { sats } = setup();
     const load = vi.spyOn(sats.catalog, "ensureAll").mockResolvedValue();

@@ -38,7 +38,6 @@ import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
 import { computed } from "vue";
 
-import { useController } from "@/composables/useController";
 import { useOverpassReplay } from "@/composables/useOverpassReplay";
 import { useViewerClock } from "@/composables/useViewerClock";
 import { replayPlace, stationReplay } from "@/modules/overpassReplay";
@@ -50,7 +49,6 @@ dayjs.extend(utc);
 /** A replay over a station; a granule layer shown from its card or the Map panel has none. */
 const { replay: active, camera, stepTo, watchFrom, stop } = useOverpassReplay();
 const { now, goLive } = useViewerClock();
-const { sats } = useController();
 
 /** A replay step as replayPlace counts it: until its overpass ends. */
 interface PlacedStep {
@@ -61,13 +59,22 @@ interface PlacedStep {
 /** The replay's steps, by start, as replayPlace counts them. */
 const placedSteps = computed((): PlacedStep[] => (active.value?.steps ?? []).map((entry) => ({ entry, end: entry.overpass.end })));
 
-/** When the clock is set for a step: over its station, where the station is still there. */
+/** When the clock is set for a step. */
 function plan({ entry }: PlacedStep) {
-  return stationReplay(entry.overpass, sats.stationPoint(entry.station) ?? active.value!.station.point, entry.satellite);
+  return stationReplay(entry.overpass, entry.point, entry.satellite);
 }
 
 /** The replay's own step is of the layer and station on. */
-const isOn = ({ entry }: PlacedStep) => entry.layer.token === active.value?.layer.token && entry.station === active.value?.station.name;
+const isOn = ({ entry }: PlacedStep) => {
+  const on = active.value;
+  return (
+    on !== undefined &&
+    entry.layer.token === on.layer.token &&
+    entry.station === on.station.name &&
+    entry.point.latitude === on.station.point.latitude &&
+    entry.point.longitude === on.station.point.longitude
+  );
+};
 
 /** Where the clock is among the steps. */
 const place = computed(() => replayPlace(placedSteps.value, now.value.getTime(), plan, isOn));

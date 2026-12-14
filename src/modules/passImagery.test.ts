@@ -9,7 +9,15 @@ const MINUTE = 60 * 1000;
 const layer = { token: "gibs:L", provider: "gibs", layer: "L", granules: ["C"], pictures: { provider: "gibs", layer: "L", frame: "granule" } } as unknown as GranuleLayer;
 
 function recorded(start: number, end: number, { satellite = "NOAA 20", station = "Munich", day = true } = {}): RecordedOverpass {
-  return { pair: `${satellite}|${station}`, satellite, station, layer, day, overpass: { start: start * MINUTE, end: end * MINUTE, granules: [] } };
+  return {
+    pair: `${satellite}|${station}`,
+    satellite,
+    station,
+    point: { latitude: 48, longitude: 11 },
+    layer,
+    day,
+    overpass: { start: start * MINUTE, end: end * MINUTE, granules: [] },
+  };
 }
 
 function pass(start: number, end: number, name = "NOAA 20", groundStationName = "Munich") {
@@ -36,6 +44,18 @@ describe("recordedFor", () => {
 
 describe("passTable", () => {
   const options = { nowMs: 1000 * MINUTE, showPast: true, subject: "satellite" as const };
+
+  test("matches passes on browsers without Map.groupBy", () => {
+    const descriptor = Object.getOwnPropertyDescriptor(Map, "groupBy");
+    const predicted = pass(100, 110);
+    const match = recorded(100, 110);
+    try {
+      Reflect.deleteProperty(Map, "groupBy");
+      expect(passTable([row(predicted)], [predicted], [match], options)[0]?.recorded).toBe(match);
+    } finally {
+      if (descriptor) Object.defineProperty(Map, "groupBy", descriptor);
+    }
+  });
 
   test("gives each pass its recorded overpass, after the clock too, as in a replay", () => {
     const passes = [pass(100, 110), pass(1003, 1010), pass(2000, 2010)];
@@ -87,6 +107,12 @@ describe("replaySteps", () => {
   test("steps through every satellite and station by day, by start", () => {
     const steps = [recorded(300, 310, { satellite: "NOAA 21" }), recorded(100, 110), recorded(200, 210, { station: "Kiruna" }), recorded(250, 260, { day: false })];
     expect(replaySteps(steps, steps[1]!).map((step) => step.overpass.start / MINUTE)).toEqual([100, 200, 300]);
+  });
+
+  test("keeps separate steps over stations with the same label", () => {
+    const first = recorded(100, 110);
+    const second = { ...first, point: { latitude: 47, longitude: 10 } };
+    expect(replaySteps([first, second], second)).toEqual([first, second]);
   });
 
   test("keeps the started layer where a satellite has two over one station", () => {

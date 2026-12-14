@@ -82,10 +82,18 @@ function withDragDefaults(record: GpRecord): void {
   }
 }
 
-/** Why SGP4 cannot use the record, or undefined when it can. */
+/** A comma separates names in sats and xsats. Older links use a tilde for a space. */
+export function customNameFitsLink(name: string): boolean {
+  return !/[,~\uD800-\uDFFF]/u.test(name);
+}
+
+/** Why the record cannot be added, or undefined when it can. */
 function problemOf(record: GpRecord): string | undefined {
   if (recordName(record) === "") {
     return "has no name";
+  }
+  if (!customNameFitsLink(recordName(record))) {
+    return "needs a valid Unicode name without commas or tildes";
   }
   if (record.kind === "omm") {
     const omm = record.omm as unknown as Record<string, unknown>;
@@ -158,7 +166,7 @@ function decodeXml(value: string): string {
   return value.replace(/&(#x[\da-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (whole, entity: string) => {
     if (entity.startsWith("#")) {
       const code = entity[1]?.toLowerCase() === "x" ? parseInt(entity.slice(2), 16) : parseInt(entity.slice(1), 10);
-      return Number.isFinite(code) ? String.fromCodePoint(code) : whole;
+      return code <= 0x10ffff ? String.fromCodePoint(code) : whole;
     }
     return XML_ENTITIES[entity.toLowerCase()] ?? whole;
   });

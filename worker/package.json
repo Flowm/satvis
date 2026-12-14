@@ -14,7 +14,7 @@
     "push-gp": "pnpm generate-groups && node scripts/push-gp.mjs",
     "lint": "pnpm generate-groups && pnpm generate-types && oxlint && oxfmt --check && tsc --noEmit",
     "lint:fix": "oxlint --fix && oxfmt --write",
-    "test": "pnpm generate-groups && pnpm generate-types && vitest run && node --test scripts/check-routes.mjs scripts/check-disk-store.mjs",
+    "test": "pnpm generate-groups && pnpm generate-types && vitest run && node --test scripts/check-routes.mjs scripts/check-disk-store.mjs scripts/check-push-catalog.mjs",
     "type-check": "pnpm generate-types && tsc --noEmit"
   },
   "devDependencies": {
