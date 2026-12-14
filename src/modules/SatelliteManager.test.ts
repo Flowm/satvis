@@ -88,6 +88,15 @@ describe("SatelliteManager", () => {
     expect(entityCount()).toBe(4);
   });
 
+  test("a track-only link looks for its target in unloaded groups", () => {
+    const { sats } = setup();
+    const load = vi.spyOn(sats.catalog, "ensureAll").mockResolvedValue();
+    sats.reconcile(scene({ trackedSatellite: "UNLOADED" }));
+    expect(load).toHaveBeenCalledOnce();
+    sats.reconcile(scene({ trackedSatellite: "" }));
+    expect(load).toHaveBeenCalledOnce();
+  });
+
   test("drops a satellite whose tag is switched off, and builds it again when it comes back", async () => {
     const { sats } = setup();
     sats.reconcile(scene({ enabledTags: ["Test"] }));

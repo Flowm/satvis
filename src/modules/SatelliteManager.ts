@@ -238,6 +238,10 @@ export class SatelliteManager {
     const previous = this.#desired;
     this.#desired = desired;
 
+    if (previous.trackedSatellite !== desired.trackedSatellite) {
+      this.#applyTracked(desired.trackedSatellite);
+    }
+
     if (
       !sameValue(previous.enabledTags, desired.enabledTags) ||
       !sameValue(previous.enabledSatellites, desired.enabledSatellites) ||
@@ -256,10 +260,6 @@ export class SatelliteManager {
 
     if (!sameValue(previous.components, desired.components)) {
       this.#components.choose(desired.components);
-    }
-
-    if (previous.trackedSatellite !== desired.trackedSatellite) {
-      this.#applyTracked(desired.trackedSatellite);
     }
 
     this.#reconcileActive();
