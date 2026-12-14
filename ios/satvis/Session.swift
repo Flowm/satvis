@@ -1,12 +1,9 @@
 import CoreLocation
 import Foundation
-import OSLog
 import Observation
 import SatvisCore
 import SatvisData
 import SatvisRender
-
-nonisolated private let log = Logger(subsystem: "org.frcy.app.satvis", category: "imagery")
 
 /// One open globe and everything it shows: the models, what is selected and
 /// followed, and the work that keeps them in step. Owned by the app rather than a
@@ -90,8 +87,7 @@ final class Session {
     var starMap = launchMap.starMap {
         didSet { starMapLoader.show(starMap) }
     }
-    @ObservationIgnored private let tiles = TileFetcher.shared
-    @ObservationIgnored private let keptTiles = KeptTiles.applicationSupport()
+    @ObservationIgnored private let resources: GlobeResources
     let analytics: Analytics
     let bookmarks: BookmarkModel = {
         #if DEBUG
@@ -113,8 +109,6 @@ final class Session {
     /// The site's privacy policy, which covers the app.
     var privacyPolicy: URL { site.appending(path: "data/privacy.html") }
 
-    /// What the drawn links were built from.
-    @ObservationIgnored private var linksKey: LinksKey?
     /// When the data was last asked for again, so that the scene turning active
     /// twice in a row does not ask twice.
     @ObservationIgnored private var revalidated = Date.distantPast
@@ -182,6 +176,7 @@ final class Session {
     init(loader: GroupLoader, site: URL, alerts: PassAlerts) {
         self.site = site
         analytics = Analytics(site: site)
+        resources = GlobeResources(site: site)
         repository = loader.repository
         self.alerts = alerts
         catalog = CatalogModel(loader: loader)
@@ -193,20 +188,6 @@ final class Session {
         starMapLoader.onUnavailable = { [weak self] in self?.starMap = .deepStar1K }
     }
 
-    /// Fetches a 3D model by its path under /data/models/, for the globe and the info
-    /// panel's close-up: the models the site serves for its own globe, cached as the tiles are.
-    var modelLoader: @Sendable (String) async -> Data? {
-        { [tiles, site = self.site] file in
-            let url = site.appending(path: "data/models").appending(path: file)
-            do {
-                return try await tiles.tile(url, contentType: "model/gltf-binary")
-            } catch {
-                log.error("\(url, privacy: .public): \(error, privacy: .public)")
-                return nil
-            }
-        }
-    }
-
     /// A frame the GPU failed, the globe's or the close-up's, to analytics with the view it failed in.
     func reportGPUFault(_ fault: GPUFault) {
         analytics.gpuFault(fault, satellites: renderer?.satelliteCount ?? 0, view: link(sharing: false).url(site: site))
@@ -214,7 +195,7 @@ final class Session {
 
     /// The close-up's model fetcher, frame rate and fault reporting.
     var closeUpContext: CloseUpContext {
-        CloseUpContext(loader: modelLoader, frameRate: frameRate, onGPUFault: { [weak self] fault in self?.reportGPUFault(fault) })
+        CloseUpContext(loader: resources.modelLoader, frameRate: frameRate, onGPUFault: { [weak self] fault in self?.reportGPUFault(fault) })
     }
 
     /// The selected satellite, whose passes the clock deck marks.
@@ -223,26 +204,8 @@ final class Session {
     /// Sets what the globe starts from; the properties' `didSet`s keep it in step.
     private func bindGlobe() {
         globe.clock = { [clock] in clock.instant(ahead: $0) }
-        globe.tileLoader = { [tiles, keptTiles] request in
-            if request.keeps, let data = keptTiles.read(request.url) {
-                return data
-            }
-            do {
-                let data = try await tiles.tile(request.url, contentType: request.contentType, headers: request.headers, bytes: request.bytes, isDated: request.isDated)
-                if request.keeps {
-                    keptTiles.keep(data, for: request.url)
-                }
-                return data
-            } catch is CancellationError {
-                return nil
-            } catch let error as URLError where error.code == .cancelled {
-                return nil
-            } catch {
-                log.error("\(request.url, privacy: .public): \(error, privacy: .public)")
-                return nil
-            }
-        }
-        globe.modelLoader = modelLoader
+        globe.tileLoader = resources.tileLoader
+        globe.modelLoader = resources.modelLoader
         globe.setImagery(baseLayer, site: site)
         globe.terrain = terrain
         globe.unseen = unseen
@@ -277,7 +240,7 @@ final class Session {
             Task { await aim.watchAiming() },
             Task { await aim.watchCameraPlace { self.observer.flatMap(self.passes.station) } },
             Task { await loadFeaturedPictures() },
-            Task { await predictPasses() },
+            Task { await predictPasses(on: globe) },
             Task { await watchInstrumentImagery() },
             Task { await replay.watch() },
             Task { await replay.watchSensed() },
@@ -539,53 +502,6 @@ final class Session {
         }
     }
 
-    // MARK: Bookmarks
-
-    /// The scene on screen as a bookmark would keep it: its preset's path and the
-    /// parameters the web app's stores own.
-    var here: SceneLink {
-        SceneLink(path: Bookmarks.path(preset: catalog.presetName), query: Bookmarks.ownedQuery(of: link(sharing: false).query))
-    }
-
-    /// The route's preset's featured bookmarks, in the config's order; none before the index.
-    var featured: [Bookmark] {
-        catalog.index?.featured(preset: catalog.presetName) ?? []
-    }
-
-    /// What a bookmark's card says, read against its own preset's defaults.
-    func summary(_ scene: SceneLink) -> BookmarkSummary {
-        Bookmarks.summarize(scene.query, presetDefaults: catalog.index?.presetDefaults(named: scene.preset) ?? [:])
-    }
-
-    /// Opens a bookmark's scene, carrying the link's parameters no store owns.
-    /// Without a `time` it is live: a paused or fast clock at the present has none either.
-    func open(_ scene: SceneLink, picturing bookmark: String? = nil) {
-        let carried = Bookmarks.carriedItems(of: link(sharing: false).query)
-        if scene.query["time"] == nil, ViewerClock.launchTime == nil {
-            clock.goLive()
-        }
-        open(scene.link(carrying: carried), picturing: bookmark)
-    }
-
-    /// Opens a bookmark from the Bookmarks sheet, and pictures one of the device's
-    /// that has no picture: an opened link left before it had loaded.
-    func open(_ bookmark: Bookmark) {
-        let unpictured = bookmark.kind != .featured && bookmarks.pictures[bookmark.id] == nil
-        open(bookmark.scene, picturing: unpictured ? bookmark.id : nil)
-    }
-
-    /// The preset as it opens: every scene parameter dropped, the clock live.
-    func openDefaultView() {
-        open(SceneLink(path: here.path, query: [:]))
-    }
-
-    /// Saves the scene on screen, named after what it shows, with its picture.
-    func saveHere() async -> Bookmark {
-        let scene = here
-        let picture = await renderer?.snapshot(width: Self.pictureWidth)
-        return bookmarks.save(name: Bookmarks.defaultName(summary(scene)), scene: scene, picture: picture)
-    }
-
     /// The route's featured bookmarks' pictures as kept, then as the site has them:
     /// fetched once a launch, as the index and the route bring them, and kept for
     /// offline launches, as the star map is.
@@ -603,44 +519,6 @@ final class Session {
                 }
             }
         }
-    }
-
-    /// Pixels across a bookmark's picture: a card two columns wide at 3x, where
-    /// the web app's 320 would be soft.
-    private static let pictureWidth = 480
-
-    /// Keeps the link just opened among the opened ones, unless it shows the
-    /// preset as it opens or is among the featured and saved bookmarks, and pictures it.
-    private func recordOpened() async {
-        let opened = here
-        guard !opened.query.isEmpty, !(featured + bookmarks.saved).contains(where: { $0.scene == opened }) else {
-            return
-        }
-        let link = bookmarks.recordOpened(name: Bookmarks.defaultName(summary(opened)), scene: opened)
-        await picture(link.id)
-    }
-
-    /// Pictures the scene just opened for a bookmark once it has loaded: everything
-    /// active drawn, the sky view landed, and three seconds for the tiles. Not if the
-    /// user has moved on by then.
-    private func picture(_ bookmark: String) async {
-        let opened = here
-        let start = ContinuousClock.now
-        try? await Task.sleep(for: .seconds(3))
-        while ContinuousClock.now - start < .seconds(20) {
-            let drawn = renderer.map { drawsActive && (observer == nil || $0.isSkySettled) } ?? false
-            if drawn {
-                break
-            }
-            try? await Task.sleep(for: .milliseconds(250))
-        }
-        let now = here
-        guard now.path == opened.path, Bookmarks.withoutTime(now.query) == Bookmarks.withoutTime(opened.query),
-            let picture = await renderer?.snapshot(width: Self.pictureWidth)
-        else {
-            return
-        }
-        bookmarks.setPicture(bookmark, picture)
     }
 
     // MARK: Sky view
@@ -965,49 +843,4 @@ final class Session {
         }
     }
 
-    /// Keeps the passes of what is shown predicted around the clock, once a second:
-    /// the selected satellite's, and every active one's while a station is selected
-    /// or their links are drawn.
-    private func predictPasses() async {
-        while !Task.isCancelled {
-            let active = catalog.activeEntries
-            // Past its budget only when switched back on, as on the web.
-            let showsLinks = catalog.components.contains(.groundStationLink)
-            // A satellite's panel and the links are over every station; a
-            // station's panel over its own alone, which with thousands of
-            // satellites and several stations is most of the work saved.
-            var wanted: [String: CatalogEntry] = [:]
-            if passes.hasStations {
-                if case .satellite(let id) = selection, let entry = catalog.catalog.entries[id] {
-                    wanted[id] = entry
-                    await passes.refresh([entry], at: clock.now())
-                }
-                if case .station(let id) = selection, let station = passes.station(id) {
-                    for entry in active {
-                        wanted[entry.id] = entry
-                    }
-                    await passes.refresh(active, at: clock.now(), over: [station])
-                }
-                if showsLinks {
-                    for entry in active {
-                        wanted[entry.id] = entry
-                    }
-                    await passes.refresh(active, at: clock.now())
-                }
-            }
-            await passes.keep(only: Array(wanted.values))
-            // Rebuilt only when the passes or the satellites changed.
-            let links = LinksKey(revision: passes.revision, satellites: showsLinks ? active.map(\.id) : [])
-            if links != linksKey {
-                linksKey = links
-                globe.links = showsLinks ? passes.links(for: active) : []
-            }
-            try? await Task.sleep(for: .seconds(1))
-        }
-    }
-}
-
-private struct LinksKey: Equatable {
-    var revision: Int
-    var satellites: [String]
 }
