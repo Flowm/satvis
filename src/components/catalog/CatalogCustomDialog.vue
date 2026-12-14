@@ -38,7 +38,7 @@
             <span class="cs-mute">{{ row.orbitClass }} · epoch {{ row.epoch }}</span>
             <span v-if="!list.removable && storedNames.has(row.name)" class="cs-chip">replaces</span>
             <template v-if="list.removable">
-              <span v-if="!customNameFitsLink(row.name)" class="cs-mute">Reimport without commas or tildes to show on the globe</span>
+              <span v-if="!customNameFitsLink(row.name)" class="cs-mute">Reimport with a valid name without commas or tildes to show on the globe</span>
               <span class="catalogCustom__spacer" />
               <button type="button" class="cs-iconBtn" :aria-label="`Remove ${row.name}`" :title="`Remove ${row.name}`" @click="customStore.remove(row.name)">
                 <UIcon name="lucide:trash-2" />

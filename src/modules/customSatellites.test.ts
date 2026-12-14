@@ -73,7 +73,13 @@ describe("parseCustomElements", () => {
     const row = CSV.split("\n")[1]!;
     const parsed = parseCustomElements([CSV, row.replace("MY ISS", '"MY ISS, COPY"'), row.replace("MY ISS", "MY~ISS")].join("\n"));
     expect(parsed.records.map(recordName)).toEqual(["MY ISS"]);
-    expect(parsed.problems).toEqual(["MY ISS, COPY needs a name without commas or tildes", "MY~ISS needs a name without commas or tildes"]);
+    expect(parsed.problems).toEqual(["MY ISS, COPY needs a valid Unicode name without commas or tildes", "MY~ISS needs a valid Unicode name without commas or tildes"]);
+  });
+
+  test("names must survive URL encoding, including supplementary characters", () => {
+    expect(parseCustomElements(XML.replace("MY ISS", "MY ISS &#55296;")).records).toEqual([]);
+    expect(parseCustomElements(JSON.stringify({ ...OMM, OBJECT_NAME: "MY ISS \uDFFF" })).records).toEqual([]);
+    expect(parseCustomElements(XML.replace("MY ISS", "MY ISS 🚀")).records.map(recordName)).toEqual(["MY ISS 🚀"]);
   });
 
   test("an out-of-range numeric XML reference cannot interrupt a paste", () => {

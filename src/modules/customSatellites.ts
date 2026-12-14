@@ -84,7 +84,7 @@ function withDragDefaults(record: GpRecord): void {
 
 /** A comma separates names in sats and xsats. Older links use a tilde for a space. */
 export function customNameFitsLink(name: string): boolean {
-  return !/[,~]/.test(name);
+  return !/[,~\uD800-\uDFFF]/u.test(name);
 }
 
 /** Why the record cannot be added, or undefined when it can. */
@@ -93,7 +93,7 @@ function problemOf(record: GpRecord): string | undefined {
     return "has no name";
   }
   if (!customNameFitsLink(recordName(record))) {
-    return "needs a name without commas or tildes";
+    return "needs a valid Unicode name without commas or tildes";
   }
   if (record.kind === "omm") {
     const omm = record.omm as unknown as Record<string, unknown>;
