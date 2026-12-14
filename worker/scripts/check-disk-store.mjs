@@ -18,12 +18,14 @@ test("a failed refresh needs a complete fallback before publishing the index", a
   const store = diskGroupStore(dir, path.join(dir, "cache"));
   const index = { updated: "", groups: [{ name: "weather", count: 1, lastError: "offline" }] };
   await assert.rejects(store.writeIndex(index), /No usable snapshot for weather/);
-  for (const invalid of ["<html>", "[{}]", "[]"]) {
+  for (const invalid of ["<html>", "[{}]", "[]", '[{"TLE_LINE1":"","TLE_LINE2":""}]', '[{"OBJECT_NAME":1,"NORAD_CAT_ID":42}]']) {
     writeFileSync(path.join(dir, "weather.json"), invalid);
     // eslint-disable-next-line no-await-in-loop -- each case replaces the same file
     await assert.rejects(store.writeIndex(index), /No usable snapshot for weather/);
   }
   assert.deepEqual((await store.readIndex()).groups, []);
+  await store.writeGroup("weather", [{ TLE_LINE1: "1 25544U", TLE_LINE2: "2 25544" }]);
+  await store.writeIndex(index);
   await store.writeGroup("weather", [{ NORAD_CAT_ID: 1 }]);
   await store.writeIndex(index);
   assert.deepEqual(await store.readIndex(), index);

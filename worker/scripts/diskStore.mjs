@@ -17,11 +17,11 @@ function readJson(file) {
 }
 
 function isElementSet(row) {
-  return (
-    typeof row?.NORAD_CAT_ID === "number" ||
-    (typeof row?.NORAD_CAT_ID === "string" && row.NORAD_CAT_ID.trim() !== "") ||
-    (typeof row?.TLE_LINE1 === "string" && typeof row.TLE_LINE2 === "string")
-  );
+  if (row?.OBJECT_NAME != null && typeof row.OBJECT_NAME !== "string") return false;
+  if (typeof row?.TLE_LINE1 === "string" && typeof row.TLE_LINE2 === "string") {
+    return row.TLE_LINE1.startsWith("1 ") && row.TLE_LINE1.slice(2, 7).trim() !== "" && row.TLE_LINE2.startsWith("2 ");
+  }
+  return typeof row?.NORAD_CAT_ID === "number" || (typeof row?.NORAD_CAT_ID === "string" && row.NORAD_CAT_ID.trim() !== "");
 }
 
 const STATUS_SUFFIX = ".status.json";
