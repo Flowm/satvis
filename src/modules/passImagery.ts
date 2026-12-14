@@ -123,7 +123,7 @@ export function replaySteps(recorded: readonly RecordedOverpass[], started: Reco
   const steps = new Map<string, RecordedOverpass>();
   for (const entry of recorded) {
     if (!entry.day) continue;
-    const key = `${entry.satellite}|${entry.station}|${entry.overpass.start}`;
+    const key = `${entry.satellite}|${entry.station}|${entry.point.latitude}|${entry.point.longitude}|${entry.overpass.start}`;
     const held = steps.get(key);
     if (held === undefined || (entry.layer.token === started.layer.token && held.layer.token !== started.layer.token)) steps.set(key, entry);
   }

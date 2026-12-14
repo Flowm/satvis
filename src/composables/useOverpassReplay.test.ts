@@ -98,4 +98,18 @@ test("only an explicit replay step switches layers, and removing the layer or st
   expect(replay.value).toBeUndefined();
   expect(store.replayStation).toBe("");
   expect(endReplayCamera).toHaveBeenCalledTimes(5);
+
+  const namesake = { ...munich, lon: 12 };
+  const second = { ...c, point: { latitude: 48, longitude: 12 } };
+  stations.setGroundStations([munich, namesake]);
+  start(second, [c, second]);
+  await nextTick();
+  expect(replay.value?.station.point).toEqual(second.point);
+  stations.setGroundStations([namesake, munich]);
+  await nextTick();
+  expect(replay.value?.station.point).toEqual(second.point);
+  expect(replay.value?.steps).toHaveLength(2);
+  stepTo(c);
+  await nextTick();
+  expect(replay.value?.station.point).toEqual(c.point);
 });

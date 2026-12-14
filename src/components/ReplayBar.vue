@@ -65,7 +65,16 @@ function plan({ entry }: PlacedStep) {
 }
 
 /** The replay's own step is of the layer and station on. */
-const isOn = ({ entry }: PlacedStep) => entry.layer.token === active.value?.layer.token && entry.station === active.value?.station.name;
+const isOn = ({ entry }: PlacedStep) => {
+  const on = active.value;
+  return (
+    on !== undefined &&
+    entry.layer.token === on.layer.token &&
+    entry.station === on.station.name &&
+    entry.point.latitude === on.station.point.latitude &&
+    entry.point.longitude === on.station.point.longitude
+  );
+};
 
 /** Where the clock is among the steps. */
 const place = computed(() => replayPlace(placedSteps.value, now.value.getTime(), plan, isOn));

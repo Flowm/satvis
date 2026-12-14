@@ -97,6 +97,12 @@ describe("replaySteps", () => {
     expect(replaySteps(steps, steps[1]!).map((step) => step.overpass.start / MINUTE)).toEqual([100, 200, 300]);
   });
 
+  test("keeps separate steps over stations with the same label", () => {
+    const first = recorded(100, 110);
+    const second = { ...first, point: { latitude: 47, longitude: 10 } };
+    expect(replaySteps([first, second], second)).toEqual([first, second]);
+  });
+
   test("keeps the started layer where a satellite has two over one station", () => {
     const started = recorded(100, 110);
     const twin = { ...started, layer: other };
