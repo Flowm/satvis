@@ -1,9 +1,10 @@
 // Not VueUse's `useGeolocation`: its `watchPosition` keeps the location indicator lit for a
 // value read once. Needs a secure context, so `pnpm dev:host` over http cannot exercise it.
 
-import { readonly, type Ref, ref } from "vue";
+import { readonly, type Ref, ref, watch } from "vue";
 
 import type { Observer } from "@/modules/skyGeometry";
+import { useCesiumStore } from "@/stores/cesium";
 import { useSatStore } from "@/stores/sat";
 
 import { useToastProxy } from "./useToastProxy";
@@ -35,7 +36,21 @@ const pending = ref(false);
  * observer there (`placeGeolocation`, `observeGeolocation`). Whether a fix came back.
  */
 async function placeStation({ observe = false }: { observe?: boolean } = {}): Promise<boolean> {
-  const fix = await currentPosition();
+  const satStore = useSatStore();
+  const view = useCesiumStore();
+  // A Sky request belongs to this view and observer. Locations adds a station in any view.
+  let superseded = false;
+  const stop = observe
+    ? watch(
+        [() => view.sceneMode, () => satStore.groundStations[satStore.observerStation]],
+        () => {
+          superseded = true;
+        },
+        { flush: "sync" },
+      )
+    : undefined;
+  const fix = await currentPosition().finally(stop);
+  if (superseded) return false;
   if (!fix) {
     useToastProxy().add({
       title: "Location unavailable",
@@ -44,7 +59,6 @@ async function placeStation({ observe = false }: { observe?: boolean } = {}): Pr
     });
     return false;
   }
-  const satStore = useSatStore();
   if (observe) {
     satStore.observeGeolocation(fix.lat, fix.lon);
   } else {

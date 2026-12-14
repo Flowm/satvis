@@ -5,6 +5,7 @@ import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { nextTick } from "vue";
 
+import { useGeolocation } from "@/composables/useGeolocation";
 import { BUILTIN_STAR_MAP } from "@/config/starMaps";
 import { SKY_MODE } from "@/config/viewModes";
 import { useCesiumStore } from "@/stores/cesium";
@@ -311,6 +312,20 @@ describe("startSceneSync", () => {
     expect(satStore.groundStations).toEqual([{ lat: 47.2692, lon: 11.4041, name: "Geolocation" }]);
     expect(satStore.observerStation).toBe(0);
     expect(calls.entered).toEqual([{ lat: 47.2692, lon: 11.4041 }]);
+    vi.unstubAllGlobals();
+  });
+
+  test.each([true, false])("leaving Sky supersedes only a Sky location request (observe=%s)", async (observe) => {
+    const getCurrentPosition = vi.fn();
+    vi.stubGlobal("navigator", { geolocation: { getCurrentPosition } });
+    const view = useCesiumStore();
+    view.sceneMode = "Sky";
+    const pending = useGeolocation().locate({ observe });
+    view.sceneMode = "3D";
+    getCurrentPosition.mock.calls[0]![0]({ coords: { latitude: 47, longitude: 12 } });
+
+    expect(await pending).toBe(!observe);
+    expect(useSatStore().groundStations).toHaveLength(observe ? 0 : 1);
     vi.unstubAllGlobals();
   });
 
