@@ -93,6 +93,14 @@ describe("parseGpPayload", () => {
     expect(recordSatnum(records[0] as GpRecord)).toBe("25544");
   });
 
+  test("skips invalid names in a mixed OMM and TLE batch", () => {
+    const issues: string[] = [];
+    const payload = [{ OBJECT_NAME: 123 }, { OBJECT_NAME: {}, TLE_LINE1: "1 12345", TLE_LINE2: "2 12345" }, { OBJECT_NAME: "VALID", NORAD_CAT_ID: 1 }];
+    const records = parseGpPayload(JSON.stringify(payload), (warning) => issues.push(warning));
+    expect(records.map(recordName)).toEqual(["VALID"]);
+    expect(issues).toHaveLength(2);
+  });
+
   test("returns [] on invalid JSON without throwing", () => {
     expect(parseGpPayload("[not valid json")).toEqual([]);
   });
