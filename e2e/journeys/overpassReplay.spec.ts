@@ -25,8 +25,9 @@ async function recordedPasses(page: Page) {
     window: "P90D",
     granules: ["C2208781576-LANCEMODIS"],
   };
-  const group = weather.map((sat) => (sat.OBJECT_NAME === SATELLITE ? { ...sat, metadata: { ...sat.metadata, imagery: [layer] } } : sat));
-  await page.route("**/api/gp/weather.json", (route) => route.fulfill({ json: group }));
+  const noaa = weather.find((sat) => sat.OBJECT_NAME === SATELLITE)!;
+  const record = { ...noaa, metadata: { ...noaa.metadata, imagery: [layer] } };
+  await page.route("**/api/gp/weather.json", (route) => route.fulfill({ json: [record] }));
   await page.route("https://cmr.earthdata.nasa.gov/**", (route) => {
     const entry = ["2026-10-04", "2026-10-05"].map((day) => ({
       time_start: `${day}T10:00:00Z`,
