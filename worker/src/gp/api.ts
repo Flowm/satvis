@@ -1,7 +1,7 @@
 import type { FetchImpl } from "./download.ts";
 import { groupsConfig } from "./groupsConfig.ts";
 import { withConfig } from "./groupsIndex.ts";
-import { bundleFetch, parseIngestBundle, readReport } from "./pushProtocol.ts";
+import { parseIngestBundle, readReport } from "./pushProtocol.ts";
 import { refreshGroups, type RefreshReport, refreshUpstreams } from "./refresh.ts";
 import { type GroupStore, kvGroupStore, upstreamStatuses } from "./store.ts";
 import { recordFailure, recordUnchanged, storeUpstream } from "./upstream.ts";
@@ -148,7 +148,7 @@ async function handleIngest({ request, store }: RouteContext): Promise<Response>
     return badRequest(sources);
   }
   console.log(`gp ingest: ${sources.length} source(s) posted`);
-  return jsonResponse({ ingested: true, ...reportBody(await refreshGroups(groupsConfig, store, bundleFetch(sources))) }, { headers: NO_STORE });
+  return jsonResponse({ ingested: true, ...reportBody(await refreshGroups(groupsConfig, store, sources)) }, { headers: NO_STORE });
 }
 
 /**

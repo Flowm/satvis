@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { evaluateGroups, type GroupResult } from "../src/gp/evaluate.ts";
 import { buildStatuses, coerceIndex } from "../src/gp/groupsIndex.ts";
@@ -284,6 +284,25 @@ describe("fetchSources validation", () => {
   async function records(fetchImpl: Parameters<typeof fetchSources>[1]): Promise<OmmRecord[] | Error | undefined> {
     return toRecordsBySource(await fetchSources(defs, fetchImpl)).get("celestrak:active");
   }
+
+  it("spaces only live downloads, never local payloads", async () => {
+    const sources = [{ celestrak: "active" }, { celestrak: "stations" }];
+    const groups = [{ name: "g", sources }];
+    const body = JSON.stringify([omm("ISS", 25544)]);
+    const timers = vi.spyOn(globalThis, "setTimeout");
+    try {
+      const fetched = await fetchSources(
+        groups,
+        sources.map((spec) => ({ key: sourceKey(spec), url: sourceUrl(spec), status: 200, body })),
+      );
+      expect(fetched.map((source) => source.records?.length)).toEqual([1, 1]);
+      expect(timers).not.toHaveBeenCalledWith(expect.any(Function), 250);
+      await fetchSources(groups, async () => ({ status: 200, text: async () => body }));
+      expect(timers).toHaveBeenCalledWith(expect.any(Function), 250);
+    } finally {
+      timers.mockRestore();
+    }
+  });
 
   it("accepts a valid OMM JSON array", async () => {
     expect(Array.isArray(await records(async () => ({ status: 200, text: async () => JSON.stringify([{ OBJECT_NAME: "X", NORAD_CAT_ID: 1 }]) })))).toBe(true);

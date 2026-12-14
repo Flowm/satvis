@@ -2,6 +2,7 @@
 // push-gp imports this file through node type stripping.
 
 import { download, type FetchImpl } from "./download.ts";
+import { bundleFetch, type IngestSource } from "./pushProtocol.ts";
 import type { GroupDefinition, OmmRecord, SourceSpec } from "./types.ts";
 
 const CELESTRAK_BASE = "https://celestrak.org/NORAD/elements/";
@@ -106,13 +107,18 @@ async function fetchSource(spec: SourceSpec, fetchImpl: FetchImpl): Promise<Sour
   }
 }
 
+/** A live downloader or an already downloaded ingest bundle. */
+export type SourceInput = FetchImpl | IngestSource[];
+
 /** Never throws. It logs before each fetch, so the last line printed names a stalled source. */
-export async function fetchSources(defs: GroupDefinition[], fetchImpl: FetchImpl): Promise<SourceFetch[]> {
+export async function fetchSources(defs: GroupDefinition[], input: SourceInput): Promise<SourceFetch[]> {
+  const live = typeof input === "function";
+  const fetchImpl = live ? input : bundleFetch(input);
   const specs = collectSources(defs);
   const results: SourceFetch[] = [];
   for (let i = 0; i < specs.length; i++) {
     const spec = specs[i]!;
-    if (i > 0) {
+    if (live && i > 0) {
       // Sequential on purpose, to spare CelesTrak; do not parallelize.
       // eslint-disable-next-line no-await-in-loop
       await delay(REQUEST_SPACING_MS);
