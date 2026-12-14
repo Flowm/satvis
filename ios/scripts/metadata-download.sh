@@ -1,39 +1,40 @@
-#!/bin/sh
-# Replaces ios/metadata/ with the App Store listing's text, one JSON file per
-# language: the app's name, subtitle and privacy policy (app-info/), which every
-# platform shares, and per platform the description, keywords, URLs and release
-# notes (ios/<version>/, macos/<version>/) of the version being prepared, else of
-# the live one, or of the version VERSION names. PLATFORM=ios or macos replaces
-# that platform's text alone.
-set -eu
+#!/bin/bash
+set -euo pipefail
 cd "$(dirname "$0")/.."
 . scripts/asc.sh
 
-download=build/metadata-download
-rm -rf $download
+found=
 for platform in $platforms; do
-  name=$(folder $platform)
-  # A version on one platform alone, as 2.1 is on iOS, is no failure.
-  if [ -n "${VERSION:-}" ] && [ -z "$(value "$(asc versions list --platform $platform --version "$VERSION" --output json)" data.0.id)" ]; then
-    echo "No $name version $VERSION" >&2
+  download_version "$platform"
+  [[ -n "$version" ]] || continue
+  found=1
+  pull="$stage/$name"
+  asc metadata pull --platform "$platform" --version "$version" --dir "$pull" >/dev/null
+  files=("$pull/version/$version/"*.json)
+  if (( ${#files[@]} == 0 )); then
+    empty=$(mktemp -d build/empty-listing.XXXXXX)
+    [[ ! -d "$pull" ]] || mv "$pull" "$empty/"
+    echo "No $name $version text. Kept the local draft and saved the pull in $empty/"
     continue
   fi
-  asc metadata pull --platform $platform ${VERSION:+--version "$VERSION"} --dir $download/$name >/dev/null
+  info=("$pull/app-info/"*.json)
+  (( ${#info[@]} )) || fail "Missing shared app info for $name $version"
+  for file in "${files[@]}" "${info[@]}"; do
+    jq -e 'select(type == "object" and length > 0)' "$file" >"$stage/formatted"
+    mv "$stage/formatted" "$file"
+  done
+  if [[ ! -d "$stage/next" ]]; then
+    mkdir "$stage/next"
+    if [[ -d metadata ]]; then cp -Rp metadata/. "$stage/next/"; fi
+    rm -rf "$stage/next/app-info"
+    mv "$pull/app-info" "$stage/next/"
+  else
+    diff -qr "$stage/next/app-info" "$pull/app-info" || fail "The platforms returned different shared app info"
+  fi
+  mkdir -p "$stage/next/$name"
+  rm -rf "$stage/next/$name/$version"
+  mv "$pull/version/$version" "$stage/next/$name/"
+  echo "Downloaded $name $version"
 done
-ls -d $download/*/app-info >/dev/null 2>&1 || fail "No version ${VERSION:-} to download"
-# asc writes each file on one line; indented, a changed field is a changed line.
-find $download -name '*.json' | while read -r file; do
-  jq . "$file" >"$file.indented"
-  mv "$file.indented" "$file"
-done
-
-[ -n "${PLATFORM:-}" ] || rm -rf metadata
-mkdir -p metadata
-for pulled in $download/*; do
-  name=$(basename "$pulled")
-  rm -rf metadata/app-info "metadata/$name"
-  mv "$pulled/app-info" metadata/app-info
-  mv "$pulled/version" "metadata/$name"
-done
-rm -r $download
-find metadata -name '*.json' | sort
+[[ -n "$found" ]] || fail "No matching version to download"
+if [[ -d "$stage/next" ]]; then install_download metadata; fi

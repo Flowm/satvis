@@ -10,7 +10,9 @@
 ## PLATFORM  ios or macos: the screenshots and listing tasks do that platform alone (default both)
 ## BASE_URL  The site screenshots opens its views on (default https://satvis.space)
 ## DRY_RUN   The uploads say what they would change, and change nothing
-## VERSION   The App Store version the downloads fetch (default the one being prepared)
+## VERSION   Listing version (downloads default to draft then live, other tasks to MARKETING_VERSION)
+## IOS_VERSION    Override VERSION for iOS
+## MACOS_VERSION  Override VERSION for macOS
 ## BASE      The commit compare holds the working tree to (default its merge base with main)
 ## WAIT      Seconds compare lets each view load before shooting it (default 45)
 ## ASC_*     asc's own settings for the uploads and downloads, e.g. ASC_PROFILE, ASC_READ_ONLY=1
@@ -34,7 +36,7 @@ SOURCES = satvis satvisUITests SatvisKit
 
 .DEFAULT_GOAL := help
 
-.PHONY: build test test-kit run compare build-mac run-mac fold unfold logs format lint screenshots screenshots-upload screenshots-download metadata-download metadata-upload clean help
+.PHONY: build test test-kit run compare build-mac run-mac fold unfold logs format lint screenshots screenshots-upload screenshots-download metadata-download metadata-upload metadata-validate screenshots-validate release-check clean help
 
 build: ## Build the app for the simulator | DEVICE RUNTIME UDID
 	$(XCODEBUILD) build
@@ -78,17 +80,26 @@ lint: ## Check the Swift sources' format, as CI does
 screenshots: ## Take the App Store screenshots | SHOTS BASE_URL PLATFORM
 	scripts/screenshots.sh $(SHOTS)
 
-screenshots-upload: ## Replace the prepared versions' screenshots | DRY_RUN PLATFORM
+screenshots-validate: ## Check all captioned screenshots offline | PLATFORM
+	scripts/screenshots-upload.sh --validate
+
+screenshots-upload: ## Replace the selected versions' screenshots | DRY_RUN PLATFORM VERSION IOS_VERSION MACOS_VERSION
 	scripts/screenshots-upload.sh
 
-screenshots-download: ## Download a version's screenshots | VERSION PLATFORM
+screenshots-download: ## Download a version's screenshots | PLATFORM VERSION IOS_VERSION MACOS_VERSION
 	scripts/screenshots-download.sh
 
-metadata-download: ## Download the listing's text to metadata/ | VERSION PLATFORM
+metadata-download: ## Download the listing's text to metadata/ | PLATFORM VERSION IOS_VERSION MACOS_VERSION
 	scripts/metadata-download.sh
 
-metadata-upload: ## Update the listing's text from metadata/ | DRY_RUN PLATFORM
+metadata-validate: ## Check local listing text offline | PLATFORM VERSION IOS_VERSION MACOS_VERSION
+	scripts/metadata-upload.sh --validate
+
+metadata-upload: ## Update the listing's text from metadata/ | DRY_RUN PLATFORM VERSION IOS_VERSION MACOS_VERSION
 	scripts/metadata-upload.sh
+
+release-check: ## Check Store readiness and URLs read-only | PLATFORM VERSION IOS_VERSION MACOS_VERSION
+	scripts/release-check.sh
 
 clean: ## Delete the build and the screenshots
 	rm -rf build screenshots SatvisKit/.build
