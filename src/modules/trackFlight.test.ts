@@ -3,7 +3,7 @@ import { Entity } from "@cesium/engine";
 import type { Viewer } from "@cesium/widgets";
 import { describe, expect, test } from "vitest";
 
-import { cancelPendingTrack, returnAfterTracking, trackEntity, trackWhenReady, type CameraPose } from "./trackFlight";
+import { cancelPendingTrack, cancelTrackingRequest, returnAfterTracking, trackEntity, trackWhenReady, type CameraPose } from "./trackFlight";
 
 const POSE: CameraPose = { destination: new Cartesian3(1, 0, 0), direction: Cartesian3.UNIT_X, up: Cartesian3.UNIT_Z };
 
@@ -75,6 +75,49 @@ function fakeViewer() {
 }
 
 describe("trackEntity", () => {
+  test("navigation drops a flight and its waiting replacement, restoring the clock", () => {
+    const { viewer, render, land, flying } = fakeViewer();
+    const sat = new Entity();
+    let ready = false;
+    trackEntity(viewer, () => sat, POSE);
+    trackWhenReady(
+      viewer,
+      sat,
+      () => ready,
+      () => trackEntity(viewer, () => sat),
+    );
+    cancelTrackingRequest(viewer);
+    expect(flying()).toBe(false);
+    expect(viewer.clock.shouldAnimate).toBe(true);
+    ready = true;
+    render();
+    land();
+    expect(viewer.trackedEntity).toBeUndefined();
+  });
+
+  test("navigation leaves other camera flights alone", () => {
+    const { viewer, flying } = fakeViewer();
+    viewer.camera.flyTo(POSE);
+    cancelTrackingRequest(viewer);
+    expect(flying()).toBe(true);
+  });
+
+  test("Back to the same target keeps the wait for its model", () => {
+    const { viewer, render } = fakeViewer();
+    const sat = new Entity();
+    let ready = false;
+    trackWhenReady(
+      viewer,
+      sat,
+      () => ready,
+      () => trackEntity(viewer, () => sat),
+    );
+    cancelTrackingRequest(viewer, sat);
+    ready = true;
+    render();
+    expect(viewer.trackedEntity).toBe(sat);
+  });
+
   test("holds the clock for the flight and tracks on arrival", () => {
     const { viewer, land } = fakeViewer();
     const a = new Entity();

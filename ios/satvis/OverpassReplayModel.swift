@@ -53,9 +53,8 @@ final class OverpassReplayModel {
         var steps: [RecordedOverpass]
     }
 
-    /// The station the replay is over, by its label, as a link carries it as `replay`;
-    /// empty with none on.
-    var station: String { stationID.flatMap(session.passes.station)?.displayName ?? "" }
+    var target: GroundStation? { stationID.flatMap(session.passes.station) }
+    var station: String { target?.displayName ?? "" }
     private var stationID: UUID? {
         didSet { originalPoint = point }
     }
@@ -77,10 +76,15 @@ final class OverpassReplayModel {
         self.session = session
     }
 
-    func open(station: String, layer: String) {
+    func open(_ scene: SceneState) {
         if stationID != nil { session.endReplayCamera(returnView: false) }
-        stationID = session.passes.stations.first { $0.displayName == station }?.id
-        replayToken = stationID != nil && !layer.isEmpty ? layer : nil
+        let linked = scene.replayTarget
+        stationID =
+            session.passes.stations.first { station in
+                if let linked { return LinkStation(station) == linked }
+                return station.displayName == scene.replayStation
+            }?.id
+        replayToken = stationID != nil && !scene.replayLayer.isEmpty ? scene.replayLayer : nil
         steps = nil
     }
 

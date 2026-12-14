@@ -60,26 +60,47 @@ export function useOverpassReplay() {
   shared ??= effectScope(true).run(() => {
     const { catalogRevision, groundStations } = storeToRefs(satStore);
     const { replayStation, replayLayer } = storeToRefs(cesiumStore);
-    const target = shallowRef<{ station: string; token: string; point: GroundPoint }>();
-    const points = computed(() => {
-      const byName = new Map<string, GroundPoint[]>();
+    const target = shallowRef<{ station: string; token: string; point: GroundPoint; reference: string }>();
+    const stationKey = (name: string, point: GroundPoint) => `${name}|${point.latitude}|${point.longitude}`;
+    // The second Munich is Munich_2. Station names cannot contain the gs separator.
+    const stations = computed(() => {
+      const counts = new Map<string, number>();
+      const byReference = new Map<string, { name: string; point: GroundPoint }>();
+      const byPoint = new Map<string, string>();
       for (const gs of groundStations.value) {
         const name = stationLabel(gs.name, gs.lat, gs.lon);
-        const named = byName.get(name) ?? [];
-        named.push({ latitude: gs.lat, longitude: gs.lon });
-        byName.set(name, named);
+        const point = { latitude: gs.lat, longitude: gs.lon };
+        const occurrence = (counts.get(name) ?? 0) + 1;
+        counts.set(name, occurrence);
+        const reference = occurrence === 1 ? name : `${name}_${occurrence}`;
+        byReference.set(reference, { name, point });
+        byPoint.set(stationKey(name, point), reference);
       }
-      return byName;
+      return { byReference, byPoint };
     });
-    function stationStillAtPoint(entry: { station: string; point: GroundPoint }): boolean {
-      return points.value.get(entry.station)?.some((at) => at.latitude === entry.point.latitude && at.longitude === entry.point.longitude) ?? false;
+    function referenceOf({ station, point }: { station: string; point: GroundPoint }): string | undefined {
+      return stations.value.byPoint.get(stationKey(station, point));
     }
+    const stationStillAtPoint = (entry: RecordedOverpass) => referenceOf(entry) !== undefined;
 
     function setTarget(station: string, token: string, point?: GroundPoint): void {
-      target.value = point ? { station, token, point } : undefined;
-      replayStation.value = station;
+      const reference = point ? referenceOf({ station, point }) : undefined;
+      target.value = point && reference ? { station, token, point, reference } : undefined;
+      replayStation.value = reference ?? "";
       replayLayer.value = token;
     }
+
+    // Keep a local reorder and its new occurrence number in the same history entry.
+    watch(
+      groundStations,
+      () => {
+        const active = target.value;
+        if (!active || satStore.stationSource !== "edit") return;
+        const reference = referenceOf(active);
+        if (reference && reference !== active.reference) setTarget(active.station, active.token, active.point);
+      },
+      { flush: "sync" },
+    );
 
     const layerOn = computed((): GranuleLayerOn | undefined => {
       void catalogRevision.value;
@@ -92,30 +113,25 @@ export function useOverpassReplay() {
       }
       return undefined;
     });
-    // A table row knows the exact station. A link names only its label.
-    const point = computed(() => {
-      const active = target.value;
-      if (active && active.station === replayStation.value && active.token === replayLayer.value && stationStillAtPoint(active)) return active.point;
-      return points.value.get(replayStation.value)?.[0];
-    });
+    const selected = computed(() => stations.value.byReference.get(replayStation.value));
     const steps = shallowRef<RecordedOverpass[]>();
     const available = computed(() => steps.value?.filter(stationStillAtPoint));
     const camera = ref<ReplayCamera>("nadir");
     /** Whether the steps a replay was started with hold the layer and station on. */
-    const stepped = computed(() => available.value?.some((entry) => entry.layer.token === layerOn.value?.layer.token && entry.station === replayStation.value) ?? false);
+    const stepped = computed(() => available.value?.some((entry) => entry.layer.token === layerOn.value?.layer.token && referenceOf(entry) === replayStation.value) ?? false);
 
-    const key = computed(() => layerOn.value && point.value && `${layerOn.value.layer.token}|${replayStation.value}|${point.value.latitude}|${point.value.longitude}`);
+    const key = computed(() => layerOn.value && selected.value && `${layerOn.value.layer.token}|${stationKey(selected.value.name, selected.value.point)}`);
     const listed = shallowRef<Listed>();
     let asking: AbortController | undefined;
     watch(
       [key, replayStation, replayLayer],
-      ([now, station, token]) => {
+      ([now, reference, token]) => {
         asking?.abort();
         // A bookmark can replace just the coordinates. A local move ends the replay.
         const active = target.value;
-        const replaced = active && (active.station !== station || active.token !== token);
-        const moved = active && !stationStillAtPoint(active);
-        const removed = !point.value || !cesiumStore.instrumentImagery.includes(token);
+        const replaced = active && (active.reference !== reference || active.token !== token);
+        const moved = active && referenceOf(active) !== reference;
+        const removed = !selected.value || !cesiumStore.instrumentImagery.includes(token);
         if (active && (replaced || removed || moved)) {
           target.value = undefined;
           steps.value = undefined;
@@ -125,13 +141,13 @@ export function useOverpassReplay() {
             return;
           }
         }
-        if (now === undefined || !station) return;
+        if (now === undefined || !selected.value) return;
+        const { name: station, point: centre } = selected.value;
         const { layer, satellite } = layerOn.value!;
-        if (!target.value) setTarget(station, layer.token, point.value);
+        if (!target.value) setTarget(station, layer.token, centre);
         if (!token || stepped.value || listed.value?.key === now) return;
         const controller = new AbortController();
         asking = controller;
-        const centre = point.value!;
         void stationOverpasses(layer, centre, controller.signal).then((overpasses) => {
           if (controller.signal.aborted) return;
           const entries = (overpasses ?? []).filter(isDayOverpass).map((overpass) => ({ pair: now, satellite, station, point: centre, layer, overpass, day: true }));
@@ -142,8 +158,8 @@ export function useOverpassReplay() {
     );
     const replay = computed((): OverpassReplay | undefined => {
       const on = layerOn.value;
-      if (on === undefined || point.value === undefined || replayStation.value === "") return undefined;
-      const station = { name: replayStation.value, point: point.value };
+      const station = selected.value;
+      if (!on || !station) return undefined;
       if (stepped.value) return { ...on, station, steps: available.value! };
       if (listed.value?.key === key.value) return { ...on, station, steps: listed.value!.steps };
       return undefined;
@@ -160,7 +176,10 @@ export function useOverpassReplay() {
     satStore.activateSatellite(to.satellite, cc.sats.catalog);
     cesiumStore.toggleInstrumentImagery(to.layer.token, true);
     shared!.setTarget(to.station, to.layer.token, to.point);
-    cc.replay({ ...stationReplay(to.overpass, to.point, to.satellite), multiplier }, shared!.camera.value);
+    const plan = stationReplay(to.overpass, to.point, to.satellite);
+    // A link copied before the clock's next throttled write needs the pass time too.
+    cesiumStore.setTime(new Date(plan.time).toISOString());
+    cc.replay({ ...plan, multiplier }, shared!.camera.value);
   }
 
   /** Starts a replay of `first`, in place of the one on, its bar stepping through `steps` (replaySteps). */

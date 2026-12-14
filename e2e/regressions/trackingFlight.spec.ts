@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test";
 
 import { BLOCKED_TERRAIN, openApp, selectSatellite, waitForSky, waitTicks } from "../support/app";
 import { expect, test } from "../support/test";
-import { openMenu, skyPlace } from "../support/ui";
+import { menuSwitch, openMenu, skyPlace } from "../support/ui";
 
 const ISS = "ISS (ZARYA)";
 const CSS = "CSS (TIANHE)";
@@ -106,6 +106,25 @@ test("a running clock holds for the flight and runs again on landing", async ({ 
   expect(await page.evaluate(() => window.cc!.viewer.clock.shouldAnimate)).toBe(false);
   await expect.poll(() => tracked(page)).toBe(ISS);
   expect(await page.evaluate(() => window.cc!.viewer.clock.shouldAnimate)).toBe(true);
+});
+
+test("Back during a tracking flight leaves the restored entry untracked", async ({ page }) => {
+  await openApp(page, `${QUERY}&scene=Columbus`);
+  await openMenu(page, "Globe");
+  await menuSwitch(page, "3D").click();
+  await expect.poll(() => page.evaluate(() => window.cc!.viewer.scene.mode)).toBe(3);
+  await selectSatellite(page, ISS);
+  await recordTracking(page);
+  await stretchNextFlight(page);
+  await page.getByRole("button", { name: "Track entity" }).click();
+  await expect.poll(() => page.evaluate(() => window.cc!.viewer.clock.shouldAnimate)).toBe(false);
+
+  await page.goBack();
+  await expect(page).toHaveURL(/scene=Columbus/);
+  await expect.poll(() => page.evaluate(() => window.cc!.viewer.clock.shouldAnimate)).toBe(true);
+  await waitTicks(page, 5);
+  expect(await trackingChanges(page)).toEqual([]);
+  expect(new URL(page.url()).searchParams.has("track")).toBe(false);
 });
 
 test("the sky view takes the camera from a flight: nothing tracked, the clock running", async ({ page }) => {

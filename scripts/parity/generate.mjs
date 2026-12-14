@@ -423,7 +423,7 @@ try {
   const PARSE_CASES = {
     pixelRatio: ["native", "1", "1.3", "4", "2.0", "01.50", "0.5", "4.01", "", " 2", "+2", "1e0", ".5", "2.", "Infinity", "Native", "١"],
     plainString: ["", "ISS (ZARYA)", "a,b~c"],
-    replayLabel: ["Munich", "Station −1", "−33,92°, −70,60°", "48.14°, -11.58°"],
+    replayLabel: ["Munich", "Munich_2", "Station −1", "−33,92°, −70,60°", "48.14°, -11.58°", "−33,92°, −70,60°_2"],
     stringList: ["", ",", "Weather", "GNSS,,Weather,", "Space Station,OT"],
     tildeEscapedStringList: ["", "NOAA~19", "ISS (ZARYA),NOAA 19", "A~B~C,,D"],
     components: ["", "Point", "Point,Label,Orbit", "Sensor-cone,Ground-track", "Bogus", "Point,Bogus", "Bogus,Nonsense", "3D model,Label", "Orbit track"],
@@ -484,7 +484,7 @@ try {
   const FORMAT_CASES = {
     pixelRatio: ["native", "2", "2.0", "1.75", "9", "bogus"],
     plainString: ["", "ISS (ZARYA)"],
-    replayLabel: ["Station −1", "−33,92°, −70,60°", "48,14°, -11,58°"],
+    replayLabel: ["Station −1", "−33,92°, −70,60°", "48,14°, -11,58°", "48,14°, -11,58°_2"],
     stringList: [[], ["Weather"], ["GNSS", "Space Station"], ["a,b"]],
     tildeEscapedStringList: [[], ["NOAA 19"], ["A~B"], ["a,b"]],
     components: [[], ["Point", "Label"], ["Sensor cone"], ["Bogus"]],

@@ -163,7 +163,11 @@ Older links use the topmost satellite granule layer. The camera is not in it: ho
 Moving or deleting the station during playback ends its replay on both clients.
 The imagery layer stays on and the clock keeps running. Opening a link or going
 Back loads the linked station's overpasses, even when only its coordinates
-changed. A shared label alone cannot identify the original point.
+changed. For stations with the same label, the first keeps the label and later
+ones append their occurrence in the link's `gs` list, as in `Munich_2`. A station
+name cannot contain `_` (ADR 0001). Reordering stations updates the reference
+without changing the point being replayed. Saved stations outside the link do
+not count toward the occurrence.
 
 **The replay bar picks the camera** (`ReplayCamera.ts`), and it stays picked for the next
 replay. Chosen from five prototyped (branch `prototype/satellite-tracking-angles`):

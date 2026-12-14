@@ -113,6 +113,12 @@ per-frame `globe.getHeight` is a fallback of last resort, because _following_ it
 enabling OSM Buildings in the sky view lurch: it answers from whichever tile is
 loaded, so the eye rose in steps as terrain refined.
 
+There is one exception for a visible globe. A coarse tile can bridge a narrow
+valley such as Lauterbrunnen, leaving the measured eye underground until the
+tile refines. While that happens, the camera clears the loaded terrain by at
+least two metres. The measured height stays in place and takes over again as
+soon as the tile clears the eye.
+
 The flip had a different cause. Imposing World Terrain replaces the ground under the
 observer, and a height that arrives a beat after the terrain leaves the eye _under_
 the new surface for that beat (570 m under it in Munich). From inside the terrain you

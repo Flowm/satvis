@@ -44,7 +44,7 @@ export function plainString(): FieldKind<string> {
 
 /** Unnamed stations use decimal points in links. Older links used the sender's separators. */
 export function replayLabel(): FieldKind<string> {
-  const coordinates = /^([-−]?\d{1,3}[.,]\d{2})°, ([-−]?\d{1,3}[.,]\d{2})°$/;
+  const coordinates = /^([-−]?\d{1,3}[.,]\d{2})°, ([-−]?\d{1,3}[.,]\d{2})°(?=_\d+$|$)/;
   function label(value: string, local: boolean): string {
     return value.replace(coordinates, (_, lat: string, lon: string) => {
       const decimal = (part: string) => {

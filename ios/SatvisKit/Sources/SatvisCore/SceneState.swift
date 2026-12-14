@@ -32,9 +32,23 @@ public struct SceneState: Sendable, Equatable {
     public var layers: [String]
     /// The instrument imagery drawn on the globe, each `provider:layer` (ADR 0020).
     public var imagery: [String]
-    /// The ground station whose overpasses the replay bar steps through, by its label;
-    /// empty with no replay on (ADR 0023).
+    /// The replay station's label and optional occurrence number (ADR 0023).
     public var replayStation: String
+    /// Resolve against the link before the device's saved stations join the list.
+    public var replayTarget: LinkStation? {
+        guard !replayStation.isEmpty else { return nil }
+        return Self.replayReferences(stations).first { $0.reference == replayStation }?.station
+    }
+
+    private static func replayReferences(_ stations: [LinkStation]) -> [(station: LinkStation, reference: String)] {
+        var counts: [String: Int] = [:]
+        return stations.map { station in
+            let label = station.name ?? Formats.coordinates(station.latitude, station.longitude)
+            let occurrence = counts[label, default: 0] + 1
+            counts[label] = occurrence
+            return (station, occurrence == 1 ? label : "\(label)_\(occurrence)")
+        }
+    }
     public var replayLayer: String
     /// Whether the globe follows Re:Earth's terrain.
     public var terrain: Bool
@@ -200,7 +214,7 @@ public struct SceneState: Sendable, Equatable {
     /// it, writing only what differs from `presetDefaults`. Past a budget
     /// (`overBudget`) the default lacks the component, so a view showing it anyway
     /// says so (ADR 0001). The selected station goes in only `sharing`.
-    public func link(preset: String?, presetDefaults: [String: String], overBudget: SatelliteComponents, sharing: Bool) -> Link {
+    public func link(preset: String?, presetDefaults: [String: String], overBudget: SatelliteComponents, sharing: Bool, replayTarget: LinkStation? = nil) -> Link {
         var defaults = LinkCodec.defaults(preset: presetDefaults)
         let over = Set(overBudget.names)
         defaults.elements.removeAll { over.contains($0) }
@@ -212,6 +226,16 @@ public struct SceneState: Sendable, Equatable {
         if let observer {
             stations = [observer] + stations.filter { $0 != observer }
         }
+        // Only stations already going into the link count. A saved station can be private.
+        var reference = replayStation
+        if let target = replayTarget ?? self.replayTarget {
+            let references = Self.replayReferences(stations)
+            if let match = references.first(where: { $0.station == target }) {
+                reference = match.reference
+            } else if references.contains(where: { $0.reference == replayStation }) {
+                reference = ""
+            }
+        }
         let state = LinkState(
             elements: components.names,
             sats: Self.ordered(activation.enabledSatellites, like: defaults.sats),
@@ -222,8 +246,8 @@ public struct SceneState: Sendable, Equatable {
             overpass: overpassMode,
             layers: layers,
             imagery: imagery,
-            replay: replayStation,
-            replayLayer: replayLayer,
+            replay: reference,
+            replayLayer: reference.isEmpty && !replayStation.isEmpty ? "" : replayLayer,
             terrain: terrain ? "ReEarth" : "None",
             stars: starMap,
             scene: sky ? "Sky" : projection.rawValue,

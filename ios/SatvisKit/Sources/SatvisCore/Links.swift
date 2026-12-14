@@ -260,12 +260,12 @@ extension FieldKind where Value == String {
     /// Older links used the sender's decimal separator and minus sign for unnamed stations.
     static var replayLabel: Self {
         @Sendable func label(_ value: String, local: Bool) -> String {
-            guard let match = value.wholeMatch(of: /([-−]?[0-9]{1,3}[.,][0-9]{2})°, ([-−]?[0-9]{1,3}[.,][0-9]{2})°/) else { return value }
+            guard let match = value.wholeMatch(of: /([-−]?[0-9]{1,3}[.,][0-9]{2})°, ([-−]?[0-9]{1,3}[.,][0-9]{2})°(_[0-9]+)?/) else { return value }
             func decimal(_ part: Substring) -> String {
                 let text = part.replacingOccurrences(of: "−", with: "-").replacingOccurrences(of: ",", with: ".")
                 return local ? Formats.decimal(text) : text
             }
-            return "\(decimal(match.1))°, \(decimal(match.2))°"
+            return "\(decimal(match.1))°, \(decimal(match.2))°\(match.3 ?? "")"
         }
         return Self(parse: { label($0, local: true) }, format: { label($0, local: false) })
     }

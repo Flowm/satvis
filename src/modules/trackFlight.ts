@@ -59,6 +59,12 @@ export function cancelPendingTrack(viewer: Viewer, owner?: unknown): void {
   }
 }
 
+/** A restored track waiting for its model will not be requested again if its name stays the same. */
+export function cancelTrackingRequest(viewer: Viewer, restoredTarget?: object): void {
+  if (!restoredTarget || pendingTracks.get(viewer)?.owner !== restoredTarget) cancelPendingTrack(viewer);
+  if (flights.has(viewer)) viewer.camera.cancelFlight();
+}
+
 /** Run `track` once `ready()` holds after a render. A newer request or a tracking change drops it. */
 export function trackWhenReady(viewer: Viewer, owner: unknown, ready: () => boolean, track: () => void): void {
   cancelPendingTrack(viewer);
