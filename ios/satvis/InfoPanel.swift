@@ -651,7 +651,7 @@ private struct AlertButton: View {
         let isOn = alerts.isOn(subject, in: catalog)
         Button(isOn ? "Stop notifying" : "Notify for upcoming passes", systemImage: isOn ? "bell.fill" : "bell") {
             // Notifications are predicted over the saved stations alone.
-            guard !session.passes.saved.isEmpty else {
+            guard isOn || !session.passes.saved.isEmpty else {
                 needsStation = true
                 return
             }
