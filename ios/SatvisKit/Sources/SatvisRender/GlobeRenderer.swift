@@ -150,6 +150,7 @@ public final class GlobeRenderer: NSObject, MTKViewDelegate {
     let surface: Surface
     private var imagery: MTLTexture?
     private var stars: MTLTexture?
+    private var decodingStars: Task<Void, Never>?
     private var hdr: MTLTexture?
     private var depth: MTLTexture?
     /// Setting the names of satellites prepared unlabelled (`labelIfShown`).
@@ -307,9 +308,11 @@ public final class GlobeRenderer: NSObject, MTKViewDelegate {
     /// +X, −X, +Y, −Y, +Z, −Z, oriented as a CesiumJS sky box is. The sky is black
     /// until it is set.
     func setStarMap(faces: [Data]) {
-        Task.detached(priority: .utility) {
+        decodingStars?.cancel()
+        decodingStars = Task.detached(priority: .utility) {
             let bitmaps = Textures.cubeFaces(faces)
             await MainActor.run {
+                guard !Task.isCancelled else { return }
                 self.stars = bitmaps.flatMap { Textures.textureCube($0, device: self.device, queue: self.queue) }
                 self.pacer.needsDraw = true
             }
