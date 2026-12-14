@@ -68,6 +68,11 @@ describe("GpSource probe", () => {
     expect((await fetchGpIndex()).groups).toEqual([{ name: "weather", count: 1 }]);
   });
 
+  test("falls back when the API returns JSON without an index", async () => {
+    installFetch({ ...STATIC_ROUTES, "/api/groups.json": json({ error: "offline" }) });
+    expect((await fetchGpIndex()).groups).toEqual([{ name: "weather", count: 1 }]);
+  });
+
   test("reads each group's tags and the presets", async () => {
     installFetch({
       "/api/groups.json": json({
@@ -132,7 +137,22 @@ describe("fetchGpGroup", () => {
       "data/gp/weather.json": () => new Response('[{"OBJECT_NAME":"METEO-1","NORAD_CAT_ID":1}]'),
     });
     const payload = await fetchGpGroup("weather");
-    expect(JSON.parse(payload)).toHaveLength(1);
+    expect(payload).toHaveLength(1);
+  });
+
+  test.each(["<html>Not found", "[{", '{"error":"offline"}'])("falls back on a 200 response containing %s", async (body) => {
+    installFetch({
+      ...WORKER_ROUTES,
+      "/api/gp/weather.json": () => new Response(body),
+      "data/gp/weather.json": json([{ OBJECT_NAME: "METEO-1", NORAD_CAT_ID: 1 }]),
+    });
+    expect(await fetchGpGroup("weather")).toHaveLength(1);
+  });
+
+  test("accepts an empty group without falling back", async () => {
+    const calls = installFetch({ ...WORKER_ROUTES, "/api/gp/weather.json": json([]) });
+    expect(await fetchGpGroup("weather")).toEqual([]);
+    expect(calls).not.toContain("data/gp/weather.json");
   });
 
   test("rethrows when both the API and the static snapshot fail", async () => {

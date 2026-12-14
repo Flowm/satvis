@@ -4,7 +4,7 @@
 import { type OrbitClass, type OrbitKind, resolveOrbitKind } from "@/config/orbitClass";
 import type { ElementsEntry } from "@/config/presets";
 import type { SatelliteMetadata } from "@/config/satelliteMetadata";
-import { computedOrbitKindOf, epochMsOf, orbitClassOf, parseGpPayload, recordName, recordSatnum, type GpRecord } from "@/modules/util/gp";
+import { computedOrbitKindOf, epochMsOf, orbitClassOf, recordName, recordSatnum, type GpRecord } from "@/modules/util/gp";
 import { fetchGpGroup, fetchGpIndex } from "@/modules/util/gpSource";
 
 export class CatalogEntry {
@@ -159,8 +159,7 @@ export class SatelliteCatalog {
 
   async #loadRegisteredGroup(group: RegisteredGroup): Promise<void> {
     try {
-      const text = await fetchGpGroup(group.source);
-      const records = parseGpPayload(text);
+      const records = await fetchGpGroup(group.source);
       const changed = this.addRecords(records, group.tags);
       group.loaded = true;
       if (changed.length > 0) {

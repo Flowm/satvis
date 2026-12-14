@@ -1,6 +1,8 @@
 // Where GP data comes from: the worker API if `/api/groups.json` answers JSON
 // (probed once per session), else the static `data/gp/` snapshot from `pnpm update-gp`.
 
+import { type GpRecord, parseGpPayload, recordSatnum } from "./gp";
+
 const API_BASE = "/api/gp/";
 const STATIC_BASE = "data/gp/";
 const PROBE_URL = "/api/groups.json";
@@ -89,9 +91,9 @@ function parsePreset(raw: unknown): GpPreset | undefined {
   };
 }
 
-function parseIndex(payload: unknown): GpIndex {
+function parseIndex(payload: unknown): GpIndex | undefined {
   if (!isObject(payload) || !Array.isArray(payload.groups)) {
-    return EMPTY_INDEX;
+    return undefined;
   }
   const groups: GpIndexEntry[] = [];
   for (const raw of payload.groups) {
@@ -119,7 +121,7 @@ async function fetchStaticIndex(): Promise<GpIndex> {
     if (!response.ok) {
       return EMPTY_INDEX;
     }
-    return parseIndex(await response.json());
+    return parseIndex(await response.json()) ?? EMPTY_INDEX;
   } catch {
     return EMPTY_INDEX;
   }
@@ -130,17 +132,14 @@ async function probeGpSource(): Promise<GpSourceInfo> {
   const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
   try {
     const response = await fetch(PROBE_URL, { signal: controller.signal });
-    if (!response.ok) {
-      return { base: STATIC_BASE, index: await fetchStaticIndex() };
-    }
-    // A worker-less deployment answers with index.html and a 200, so require a JSON body.
-    const payload = (await response.json()) as unknown;
-    return { base: API_BASE, index: parseIndex(payload) };
+    const index = response.ok && parseIndex(await response.json());
+    if (index) return { base: API_BASE, index };
   } catch {
-    return { base: STATIC_BASE, index: await fetchStaticIndex() };
+    // A static host can answer the probe with index.html.
   } finally {
     clearTimeout(timer);
   }
+  return { base: STATIC_BASE, index: await fetchStaticIndex() };
 }
 
 function resolveGpSource(): Promise<GpSourceInfo> {
@@ -153,28 +152,31 @@ export async function fetchGpIndex(): Promise<GpIndex> {
   return (await resolveGpSource()).index;
 }
 
+async function readGroup(url: string): Promise<GpRecord[]> {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(response.statusText);
+  const text = await response.text();
+  const records = parseGpPayload(text);
+  // A filtered group can be empty. An HTML fallback or a broken download must stay retryable.
+  if ((!records.length && !/^\s*\[\s*\]\s*$/.test(text)) || records.some((record) => !recordSatnum(record))) {
+    throw new Error(`Invalid GP group at ${url}`);
+  }
+  return records;
+}
+
 /** A group that fails against the worker is retried once against the static snapshot. */
-export async function fetchGpGroup(group: string): Promise<string> {
+export async function fetchGpGroup(group: string): Promise<GpRecord[]> {
   const { base } = await resolveGpSource();
   const url = `${base}${group}.json`;
   try {
-    // Not mode:"no-cors": an opaque response has an unreadable body.
-    const response = await fetch(url);
-    if (!response.ok) {
-      throw new Error(response.statusText);
-    }
-    return await response.text();
+    return await readGroup(url);
   } catch (error) {
     if (base !== API_BASE) {
       throw error;
     }
     const fallback = `${STATIC_BASE}${group}.json`;
     console.log(`GP fetch failed for ${url}, retrying static snapshot ${fallback}`, error);
-    const response = await fetch(fallback);
-    if (!response.ok) {
-      throw new Error(response.statusText, { cause: error });
-    }
-    return await response.text();
+    return readGroup(fallback);
   }
 }
 
