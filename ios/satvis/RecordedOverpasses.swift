@@ -14,10 +14,11 @@ final class RecordedOverpasses {
     struct Pair: Hashable {
         var satellite: String
         var station: String
+        var stationID: UUID
         var layer: SatelliteDetails.GranuleLayer
         var point: GroundPoint
 
-        var key: String { "\(satellite)|\(station)|\(layer.token)|\(point.latitude)|\(point.longitude)" }
+        var key: String { "\(satellite)|\(stationID)|\(station)|\(layer.token)|\(point.latitude)|\(point.longitude)" }
     }
 
     /// By pair key, as each answers.
@@ -53,7 +54,7 @@ final class RecordedOverpasses {
         satellites.flatMap { entry in
             SatelliteDetails.ownGranuleLayers(entry.record).flatMap { layer in
                 stations.map {
-                    Pair(satellite: entry.name, station: $0.displayName, layer: layer, point: GroundPoint(latitude: $0.latitude, longitude: $0.longitude))
+                    Pair(satellite: entry.name, station: $0.displayName, stationID: $0.id, layer: layer, point: GroundPoint(latitude: $0.latitude, longitude: $0.longitude))
                 }
             }
         }
@@ -73,7 +74,7 @@ final class RecordedOverpasses {
                 for await (pair, overpasses) in group where !Task.isCancelled {
                     // Not kept when it failed, so it is asked again; none for now, so the rest settle.
                     let entries = (overpasses ?? []).map {
-                        RecordedOverpass(pair: pair.key, satellite: pair.satellite, station: pair.station, layer: pair.layer, overpass: $0)
+                        RecordedOverpass(pair: pair.key, satellite: pair.satellite, station: pair.station, stationID: pair.stationID, layer: pair.layer, overpass: $0)
                     }
                     if overpasses != nil {
                         Self.listed[pair.key] = (Date(), entries)

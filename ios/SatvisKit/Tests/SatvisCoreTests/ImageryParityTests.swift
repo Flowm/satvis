@@ -491,9 +491,19 @@ import Testing
             let layer = SatelliteDetails.GranuleLayer(
                 token: "gibs:L", provider: .gibs, layer: "L", granules: ["C1-X"], pictures: item.pictured ? .init(provider: .gibs, layer: "L", frame: .granule) : nil)
             let granule = Granule(start: 0, end: 1, isDay: item.day, outline: [])
-            let entry = RecordedOverpass(pair: "p", satellite: "S", station: "T", layer: layer, overpass: Overpass(start: 0, end: 1, granules: [granule]))
+            let entry = RecordedOverpass(pair: "p", satellite: "S", station: "T", stationID: UUID(), layer: layer, overpass: Overpass(start: 0, end: 1, granules: [granule]))
             #expect(entry.imagery(pixels: item.pixels).rawValue == item.imagery)
         }
+    }
+
+    @Test func keepsRecordingsOfNamesakeStationsApart() {
+        let layer = SatelliteDetails.GranuleLayer(token: "gibs:L", provider: .gibs, layer: "L", granules: ["C1-X"], pictures: nil)
+        let overpass = Overpass(start: 0, end: 1, granules: [Granule(start: 0, end: 1, isDay: true, outline: [])])
+        let entries = ["first", "second"].map {
+            RecordedOverpass(pair: $0, satellite: "S", station: "Home", stationID: UUID(), layer: layer, overpass: overpass)
+        }
+        #expect(RecordedOverpass.matching(satellite: "S", stationID: entries[1].stationID, start: 0, end: 1, in: entries) == entries[1])
+        #expect(RecordedOverpass.replaySteps(entries, started: entries[1]) == entries)
     }
 
     struct PassTable: Decodable {
@@ -535,16 +545,17 @@ import Testing
 
     @Test func listsThePassesTableAsTheWebAppDoes() throws {
         let fixture = try Parity.section("passTable", as: PassTable.self)
-        let station = UUID()
+        let names = Set(fixture.passes.map(\.groundStationName) + fixture.recorded.map(\.station))
+        let stations = Dictionary(uniqueKeysWithValues: names.map { ($0, UUID()) })
         let passes = fixture.passes.map {
             Pass(
-                satellite: $0.name, satelliteName: $0.name, station: $0.groundStationName, stationID: station, start: $0.start, end: $0.end,
+                satellite: $0.name, satelliteName: $0.name, station: $0.groundStationName, stationID: stations[$0.groundStationName]!, start: $0.start, end: $0.end,
                 measure: .swath(minDistance: 0, minDistanceTime: $0.start, swathWidth: 0))
         }
         let layer = SatelliteDetails.GranuleLayer(token: "gibs:L", provider: .gibs, layer: "L", granules: ["C1-X"], pictures: nil)
         let recorded = fixture.recorded.map { item in
             RecordedOverpass(
-                pair: item.pair, satellite: item.satellite, station: item.station, layer: layer,
+                pair: item.pair, satellite: item.satellite, station: item.station, stationID: stations[item.station]!, layer: layer,
                 overpass: Overpass(
                     start: item.overpass.start, end: item.overpass.end,
                     granules: [Granule(start: item.overpass.start, end: item.overpass.end, isDay: item.day, outline: [])]))
