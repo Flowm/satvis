@@ -579,7 +579,7 @@ function commitRename(): void {
   nextTick(() => cc.sats.groundStations[index]?.select());
 }
 
-function notifyForPasses(): void {
+async function notifyForPasses(): Promise<void> {
   if (!cc.sats.groundStationAvailable) {
     toast.add({
       color: "warning",
@@ -595,22 +595,14 @@ function notifyForPasses(): void {
   } else if (selection.value?.kind === "groundstation") {
     upcoming = cc.sats.stationPasses(selection.value.gs.name, cc.viewer.clock.currentTime);
   }
-  if (upcoming.length === 0) {
-    toast.add({
-      color: "info",
-      title: "Info",
-      description: "No passes available",
-      duration: 3000,
-    });
-    return;
+  const count = await notifyPasses(upcoming);
+  if (count === undefined) {
+    toast.add({ color: "warning", title: "Notifications unavailable", description: "Check notification permissions for this site." });
+  } else if (count === 0) {
+    toast.add({ color: "info", title: "No new upcoming passes to notify you about" });
+  } else {
+    toast.add({ color: "success", title: `Reminders set for ${formatInteger(count)} ${count === 1 ? "pass" : "passes"}` });
   }
-  notifyPasses(upcoming);
-  toast.add({
-    color: "success",
-    title: "Success",
-    description: `Notifying for ${formatInteger(upcoming.length)} passes`,
-    duration: 3000,
-  });
 }
 </script>
 
