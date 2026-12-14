@@ -19,9 +19,9 @@ function sanitizeGroundStationParameter(_match: string, prefix: string, value: s
   return `${prefix}${value.replace(DECIMAL_NUMBER, stripDecimalPlaces)}`;
 }
 
-/** Remove sub-degree precision from ground stations without changing the browser URL. */
+/** An unnamed station’s replay label is its coordinates in the device’s locale. */
 export function sanitizePostHogUrl(url: string): string {
-  return url.replace(GROUND_STATION_PARAMETER, sanitizeGroundStationParameter);
+  return url.replace(GROUND_STATION_PARAMETER, sanitizeGroundStationParameter).replace(/([?&]replay=)[^&#]*/g, "$1redacted");
 }
 
 function sanitizePropertyBag(bag: PropertyBag | undefined): void {
@@ -29,14 +29,13 @@ function sanitizePropertyBag(bag: PropertyBag | undefined): void {
     return;
   }
   for (const [key, value] of Object.entries(bag)) {
-    if (typeof value === "string" && GROUND_STATION_PARAMETER.test(value)) {
+    if (typeof value === "string") {
       bag[key] = sanitizePostHogUrl(value);
     }
-    GROUND_STATION_PARAMETER.lastIndex = 0;
   }
 }
 
-/** PostHog `before_send` hook: truncates `?gs=` coordinates to whole degrees in every property. */
+/** PostHog `before_send` hook: limits station locations to whole degrees in every property. */
 export function sanitizePostHogEvent<T extends PostHogEventLike>(event: T): T {
   sanitizePropertyBag(event.properties);
   sanitizePropertyBag(event.$set);

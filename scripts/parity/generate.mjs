@@ -597,6 +597,8 @@ try {
   const sanitized = [
     "https://satvis.space/",
     "https://satvis.space/?gs=48.1351,11.5820",
+    "https://satvis.space/?gs=48.1351,11.5820&replay=48.14%C2%B0,+11.58%C2%B0",
+    "https://satvis.space/?replay=48,14%C2%B0,+11,58%C2%B0&replay=Munich#map",
     "https://satvis.space/ot?tags=OT&gs=-33.9249,-0.5,Cape+Town_46.5935,7.9091&time=2026-10-04T08:52Z",
     "https://satvis.space/?sats=NOAA+19&gs=.5,1e1#gs=1.5,2.5",
     "https://satvis.space/?xgs=48.1351,11.5820",
