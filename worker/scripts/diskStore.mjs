@@ -16,6 +16,14 @@ function readJson(file) {
   }
 }
 
+function isElementSet(row) {
+  return (
+    typeof row?.NORAD_CAT_ID === "number" ||
+    (typeof row?.NORAD_CAT_ID === "string" && row.NORAD_CAT_ID.trim() !== "") ||
+    (typeof row?.TLE_LINE1 === "string" && typeof row.TLE_LINE2 === "string")
+  );
+}
+
 const STATUS_SUFFIX = ".status.json";
 const ROWS_SUFFIX = ".rows.json";
 
@@ -43,6 +51,14 @@ export function diskGroupStore(dir, upstreamDir) {
       fs.writeFileSync(groupPath(name), `${JSON.stringify(records)}\n`);
     },
     async writeIndex(index) {
+      // A failed refresh can reuse only a complete snapshot from an earlier run.
+      for (const { name, count, lastError } of index.groups) {
+        if (!lastError) continue;
+        const records = readJson(groupPath(name));
+        if (!Array.isArray(records) || records.length !== count || !records.every(isElementSet)) {
+          throw new Error(`No usable snapshot for ${name} after refresh failed: ${lastError}`);
+        }
+      }
       fs.mkdirSync(dir, { recursive: true });
       fs.writeFileSync(indexPath, `${JSON.stringify(index, null, 2)}\n`);
     },

@@ -2,7 +2,7 @@
 // not @cloudflare/vitest-plugin: it writes files, which workerd cannot.
 
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
@@ -12,6 +12,22 @@ import { diskGroupStore } from "./diskStore.mjs";
 
 const scratch = mkdtempSync(path.join(tmpdir(), "satvis-disk-store-"));
 after(() => rmSync(scratch, { recursive: true, force: true }));
+
+test("a failed refresh needs a complete fallback before publishing the index", async () => {
+  const dir = mkdtempSync(path.join(scratch, "snapshot-"));
+  const store = diskGroupStore(dir, path.join(dir, "cache"));
+  const index = { updated: "", groups: [{ name: "weather", count: 1, lastError: "offline" }] };
+  await assert.rejects(store.writeIndex(index), /No usable snapshot for weather/);
+  for (const invalid of ["<html>", "[{}]", "[]"]) {
+    writeFileSync(path.join(dir, "weather.json"), invalid);
+    // eslint-disable-next-line no-await-in-loop -- each case replaces the same file
+    await assert.rejects(store.writeIndex(index), /No usable snapshot for weather/);
+  }
+  assert.deepEqual((await store.readIndex()).groups, []);
+  await store.writeGroup("weather", [{ NORAD_CAT_ID: 1 }]);
+  await store.writeIndex(index);
+  assert.deepEqual(await store.readIndex(), index);
+});
 
 for (const [title, check] of Object.entries(STORE_CONTRACT)) {
   test(`the disk group store ${title}`, async () => {
