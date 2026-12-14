@@ -59,6 +59,12 @@ export function cancelPendingTrack(viewer: Viewer, owner?: unknown): void {
   }
 }
 
+/** Abandon a track before it lands, leaving unrelated camera flights alone. */
+export function cancelTrackingRequest(viewer: Viewer): void {
+  cancelPendingTrack(viewer);
+  if (flights.has(viewer)) viewer.camera.cancelFlight();
+}
+
 /** Run `track` once `ready()` holds after a render. A newer request or a tracking change drops it. */
 export function trackWhenReady(viewer: Viewer, owner: unknown, ready: () => boolean, track: () => void): void {
   cancelPendingTrack(viewer);

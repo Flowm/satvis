@@ -11,6 +11,7 @@ import { resolvePreset, updateMetadata } from "@/config/presets";
 import { CesiumController } from "@/modules/CesiumController";
 import { createViewer } from "@/modules/createViewer";
 import { startSceneSync } from "@/modules/sceneSync";
+import { cancelTrackingRequest } from "@/modules/trackFlight";
 import piniaUrlSync from "@/modules/util/urlSync";
 
 import App from "./App.vue";
@@ -53,6 +54,9 @@ app.use(pinia);
 // Not a component: it must outlive every panel and not depend on mount order.
 startSceneSync(cc);
 
+// Back and Forward can restore the same empty track while the camera is still flying.
+// The router's history listener skips the app's own pushes and clock updates.
+router.options.history.listen(() => cancelTrackingRequest(viewer));
 app.use(router);
 
 void recordOpenedLink(cc, router);
