@@ -68,6 +68,7 @@ export class SampledTrajectory {
   /** Not `!this.#data`: the whole-window fill runs while `#data` is undefined anyway. */
   #stopped = false;
 
+  #onRefill: (() => void) | undefined;
   #unfollow: (() => void) | undefined;
 
   constructor(orbit: Orbit, sampler: TrajectorySampler) {
@@ -360,6 +361,7 @@ export class SampledTrajectory {
       this.#init(request.start);
       this.#applyChunk(chunk);
       this.#setInterval(request);
+      this.#onRefill?.();
       return;
     }
 
@@ -379,6 +381,7 @@ export class SampledTrajectory {
     }
     this.#evict(request);
     this.#data.interval = request;
+    this.#onRefill?.();
   }
 
   /**
@@ -526,11 +529,9 @@ export class SampledTrajectory {
       return;
     }
     const samplingRefreshRate = (this.#orbit.orbitalPeriod * 60) / 4;
+    this.#onRefill = onRefill;
     this.#unfollow = CesiumCallbackHelper.createPeriodicTimeCallback(viewer, samplingRefreshRate, (time) => {
-      void this.ensure(time).then(() => {
-        // Stopped while the top-up was in flight.
-        if (this.#data) onRefill();
-      });
+      void this.ensure(time);
     });
   }
 
@@ -538,6 +539,7 @@ export class SampledTrajectory {
   stop(): void {
     this.#unfollow?.();
     this.#unfollow = undefined;
+    this.#onRefill = undefined;
     this.#stopped = true;
     this.#data = undefined;
     this.#pendingTime = undefined;
