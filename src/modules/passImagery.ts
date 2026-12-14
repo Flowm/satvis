@@ -44,13 +44,15 @@ interface PassTimes {
 }
 
 /** The recorded overpass of the pass's satellite over its station that overlaps it most, give or take the slack. */
-export function recordedFor(pass: PassTimes, recorded: readonly RecordedOverpass[]): RecordedOverpass | undefined {
+export function recordedFor(pass: PassTimes, recorded: readonly RecordedOverpass[], covered?: Set<RecordedOverpass>): RecordedOverpass | undefined {
   let best: RecordedOverpass | undefined;
   let bestOverlap = Number.NEGATIVE_INFINITY;
   for (const entry of recorded) {
     if (entry.satellite !== pass.name || entry.station !== pass.groundStationName) continue;
     const overlap = Math.min(pass.end, entry.overpass.end) - Math.max(pass.start, entry.overpass.start);
-    if (overlap > -MATCH_SLACK_MS && overlap > bestOverlap) {
+    if (overlap <= -MATCH_SLACK_MS) continue;
+    covered?.add(entry);
+    if (overlap > bestOverlap) {
       best = entry;
       bestOverlap = overlap;
     }
@@ -70,20 +72,20 @@ export function passTable(
   recorded: readonly RecordedOverpass[],
   { nowMs, showPast, subject }: { nowMs: number; showPast: boolean; subject: "satellite" | "station" },
 ): PassTableRow[] {
-  const used = new Set<RecordedOverpass>();
+  const bySatellite = Map.groupBy(recorded, (entry) => entry.satellite);
+  const covered = new Set<RecordedOverpass>();
   const table: PassTableRow[] = rows.map((row, index) => {
     const pass = passes[index]!;
     // Not only passes before the clock: a replay sets the clock back before the pass it replays.
-    const match = recordedFor(pass, recorded);
-    if (match === undefined) return row;
-    used.add(match);
-    return { ...row, recorded: match };
+    const candidates = bySatellite.get(pass.name);
+    const match = candidates && recordedFor(pass, candidates, covered);
+    return match ? { ...row, recorded: match } : row;
   });
   if (!showPast) return table;
   for (const entry of recorded) {
     const { start, end } = entry.overpass;
     // One a pass overlaps is that pass, even where the pass took a closer one.
-    if (used.has(entry) || !entry.day || start > nowMs || passes.some((pass) => recordedFor(pass, [entry]) !== undefined)) continue;
+    if (covered.has(entry) || !entry.day || start > nowMs) continue;
     const name = subject === "satellite" ? entry.satellite : entry.station;
     table.push({
       key: `recorded-${name}-${start}`,
