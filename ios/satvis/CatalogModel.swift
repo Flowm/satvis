@@ -38,6 +38,8 @@ final class CatalogModel {
     /// the catalog can hold tens of thousands.
     private(set) var activeEntries: [CatalogEntry] = []
     @ObservationIgnored private let loader: GroupLoader
+    /// Clear all or a new link supersedes edits still waiting for a group.
+    @ObservationIgnored private var pendingTags: [String: UUID] = [:]
 
     init(loader: GroupLoader) {
         self.loader = loader
@@ -76,6 +78,7 @@ final class CatalogModel {
     /// `named` is what the link names in `elements`, which a budget crossed on
     /// the way does not switch off.
     func open(preset: String?, activation: Activation, components: SatelliteComponents, named: SatelliteComponents = []) async {
+        pendingTags.removeAll()
         presetName = preset
         if let index {
             apply(index)
@@ -162,7 +165,11 @@ final class CatalogModel {
     }
 
     func setTag(_ tag: String, enabled: Bool) async {
+        let request = UUID()
+        pendingTags[tag] = request
         let members = await entries(tagged: tag)
+        guard pendingTags[tag] == request else { return }
+        pendingTags[tag] = nil
         activation.setTag(tag, enabled: enabled, members: members)
         changed()
     }
@@ -181,6 +188,7 @@ final class CatalogModel {
     }
 
     func clearAll() {
+        pendingTags.removeAll()
         activation.clear()
         changed()
     }
