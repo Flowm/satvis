@@ -2,7 +2,9 @@ import { describe, expect, test } from "vitest";
 
 import { SATELLITE_COMPONENTS } from "@/config/components";
 
+import { setFormatLocale } from "./formats";
 import {
+  replayLabel,
   boolean,
   closedStringList,
   decode,
@@ -17,6 +19,22 @@ import {
   timestamp,
   type FieldSpec,
 } from "./urlCodec";
+
+test("unnamed replay links have stable coordinates across regions", () => {
+  const kind = replayLabel();
+  const dots = "48.14°, -11.58°";
+  const commas = "48,14°, -11,58°";
+  try {
+    setFormatLocale("en-DE");
+    expect(kind.parse(dots)).toEqual({ ok: true, value: commas });
+    expect(kind.format(commas)).toEqual({ ok: true, value: dots });
+    expect(kind.format("Station 1.25")).toEqual({ ok: true, value: "Station 1.25" });
+    setFormatLocale("en-US");
+    expect(kind.parse(commas)).toEqual({ ok: true, value: dots });
+  } finally {
+    setFormatLocale("en-US");
+  }
+});
 
 const components = () => SATELLITE_COMPONENTS as readonly string[];
 

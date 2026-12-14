@@ -35,6 +35,21 @@ import Testing
         }
     }
 
+    @Test func unnamedReplayLinksSurviveAChangeOfRegion() {
+        let dots = "48.14°, -11.58°"
+        let commas = "48,14°, -11,58°"
+        Formats.$locale.withValue(Locale(identifier: "en_DE")) {
+            let query = LinkQuery(parsing: "replay=48.14%C2%B0,+-11.58%C2%B0")
+            let scene = SceneState.read(query, presetDefaults: [:]).scene
+            #expect(scene.replayStation == commas)
+            #expect(written(scene) == query.string)
+        }
+        Formats.$locale.withValue(Locale(identifier: "en_US")) {
+            let legacy = LinkQuery(parsing: "replay=48,14%C2%B0,+-11,58%C2%B0")
+            #expect(SceneState.read(legacy, presetDefaults: [:]).scene.replayStation == dots)
+        }
+    }
+
     @Test func keepsForeignParametersAsTheyCame() {
         let query = LinkQuery(parsing: "embed&tags=GNSS&surface=OsmBuildings&utm_source=x+y&fps=false")
         let (scene, _) = SceneState.read(query, presetDefaults: [:])

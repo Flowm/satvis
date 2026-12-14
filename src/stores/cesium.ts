@@ -19,7 +19,7 @@ import { SURFACE_MODELS } from "@/config/surfaceModels";
 import { CAMERA_MODES, SCENE_MODES, SKY_MODE } from "@/config/viewModes";
 import { baseLayerNames, imageryProviderNames, terrainProviderNames } from "@/modules/CesiumLayerProviders";
 import { sameValue } from "@/modules/util/equality";
-import { boolean, enumString, layerList, plainString, ratioOrNative, stringList, timestamp, toMinuteIso } from "@/modules/util/urlCodec";
+import { boolean, enumString, layerList, plainString, ratioOrNative, replayLabel, stringList, timestamp, toMinuteIso } from "@/modules/util/urlCodec";
 import { UNSEEN_MODES, type UnseenMode } from "@/modules/util/visibility";
 
 export const useCesiumStore = defineStore(
@@ -195,7 +195,7 @@ export const useCesiumStore = defineStore(
       config: [
         { name: "layers", url: "layers", kind: layerList(imageryProviderNames) },
         { name: "instrumentImagery", url: "imagery", kind: stringList() },
-        { name: "replayStation", url: "replay", kind: plainString() },
+        { name: "replayStation", url: "replay", kind: replayLabel() },
         { name: "replayLayer", url: "replaylayer", kind: plainString() },
         { name: "terrainProvider", url: "terrain", kind: enumString(terrainProviderNames()) },
         { name: "surfaceModel", url: "surface", kind: enumString(SURFACE_MODELS) },
