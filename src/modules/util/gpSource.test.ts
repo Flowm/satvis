@@ -149,6 +149,15 @@ describe("fetchGpGroup", () => {
     expect(await fetchGpGroup("weather")).toHaveLength(1);
   });
 
+  test("a partially parsed group stays retryable", async () => {
+    installFetch({
+      ...WORKER_ROUTES,
+      "/api/gp/weather.json": json([{ NORAD_CAT_ID: 1 }, { NORAD_CAT_ID: 2, OBJECT_NAME: 3 }]),
+      "data/gp/weather.json": json([{ TLE_LINE1: "", TLE_LINE2: "" }]),
+    });
+    await expect(fetchGpGroup("weather")).rejects.toThrow("Invalid GP group");
+  });
+
   test("accepts an empty group without falling back", async () => {
     const calls = installFetch({ ...WORKER_ROUTES, "/api/gp/weather.json": json([]) });
     expect(await fetchGpGroup("weather")).toEqual([]);

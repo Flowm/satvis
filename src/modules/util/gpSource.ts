@@ -156,9 +156,15 @@ async function readGroup(url: string): Promise<GpRecord[]> {
   const response = await fetch(url);
   if (!response.ok) throw new Error(response.statusText);
   const text = await response.text();
-  const records = parseGpPayload(text);
+  // A partial import is useful for a paste, but would mark a damaged group as loaded.
+  const records = parseGpPayload(text, (message) => {
+    throw new Error(`Invalid GP group at ${url}: ${message}`);
+  });
   // A filtered group can be empty. An HTML fallback or a broken download must stay retryable.
-  if ((!records.length && !/^\s*\[\s*\]\s*$/.test(text)) || records.some((record) => !recordSatnum(record))) {
+  if (
+    (!records.length && !/^\s*\[\s*\]\s*$/.test(text)) ||
+    records.some((record) => !recordSatnum(record) || (record.kind === "tle" && (!record.line1.startsWith("1 ") || !record.line2.startsWith("2 "))))
+  ) {
     throw new Error(`Invalid GP group at ${url}`);
   }
   return records;
