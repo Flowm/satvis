@@ -56,6 +56,8 @@ jobs:
           pnpm update-parity-fixtures
           git diff --exit-code -- ios/SatvisKit
           test -z "$(git status --porcelain -- ios/SatvisKit)"
+      - name: Test listing scripts offline
+        run: make -C ios test-listing
       - name: Test SatvisKit
         run: swift test --package-path ios/SatvisKit
       - name: Lint the Swift sources

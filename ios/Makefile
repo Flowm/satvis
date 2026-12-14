@@ -36,7 +36,7 @@ SOURCES = satvis satvisUITests SatvisKit
 
 .DEFAULT_GOAL := help
 
-.PHONY: build test test-kit run compare build-mac run-mac fold unfold logs format lint screenshots screenshots-upload screenshots-download metadata-download metadata-upload metadata-validate screenshots-validate release-check clean help
+.PHONY: build test test-kit run compare build-mac run-mac fold unfold logs format lint screenshots screenshots-upload screenshots-download metadata-download metadata-upload metadata-validate screenshots-validate release-check test-listing clean help
 
 build: ## Build the app for the simulator | DEVICE RUNTIME UDID
 	$(XCODEBUILD) build
@@ -100,6 +100,9 @@ metadata-upload: ## Update the listing's text from metadata/ | DRY_RUN PLATFORM 
 
 release-check: ## Check Store readiness and URLs read-only | PLATFORM VERSION IOS_VERSION MACOS_VERSION
 	scripts/release-check.sh
+
+test-listing: ## Test listing scripts with a local asc stub
+	scripts/test-listing.sh
 
 clean: ## Delete the build and the screenshots
 	rm -rf build screenshots SatvisKit/.build
