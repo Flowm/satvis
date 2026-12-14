@@ -49,7 +49,7 @@ import type { Observer } from "./skyGeometry";
 import { SkyInteraction } from "./SkyInteraction";
 import { SkyView } from "./SkyView";
 import { SurfaceModel } from "./SurfaceModel";
-import { type CameraPose, currentView, trackWhenReady } from "./trackFlight";
+import { type CameraPose, cancelPendingTrack, currentView, trackWhenReady } from "./trackFlight";
 
 dayjs.extend(utc);
 
@@ -748,6 +748,7 @@ export class CesiumController {
    * started from none, so the camera stays.
    */
   endReplayCamera({ returnView }: { returnView: boolean }): void {
+    cancelPendingTrack(this.viewer, this);
     this.#broadcast.stop();
     const view = this.#viewBeforeReplay;
     this.#viewBeforeReplay = undefined;

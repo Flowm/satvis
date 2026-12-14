@@ -201,6 +201,25 @@ describe("returnAfterTracking", () => {
 });
 
 describe("trackWhenReady", () => {
+  test("an ended replay cannot start broadcasting when its samples arrive", () => {
+    const { viewer, render } = fakeViewer();
+    let ready = false;
+    let broadcasting = false;
+    const replay = {};
+    trackWhenReady(
+      viewer,
+      replay,
+      () => ready,
+      () => {
+        broadcasting = true;
+      },
+    );
+    cancelPendingTrack(viewer, replay);
+    ready = true;
+    render();
+    expect(broadcasting).toBe(false);
+  });
+
   test("tracks once ready, after a render", () => {
     const { viewer, render } = fakeViewer();
     const a = new Entity();
