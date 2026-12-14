@@ -73,7 +73,12 @@ export function passTable(
   recorded: readonly RecordedOverpass[],
   { nowMs, showPast, subject }: { nowMs: number; showPast: boolean; subject: "satellite" | "station" },
 ): PassTableRow[] {
-  const bySatellite = Map.groupBy(recorded, (entry) => entry.satellite);
+  const bySatellite = new Map<string, RecordedOverpass[]>();
+  for (const entry of recorded) {
+    const group = bySatellite.get(entry.satellite);
+    if (group) group.push(entry);
+    else bySatellite.set(entry.satellite, [entry]);
+  }
   const covered = new Set<RecordedOverpass>();
   const table: PassTableRow[] = rows.map((row, index) => {
     const pass = passes[index]!;

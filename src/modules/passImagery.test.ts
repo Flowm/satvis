@@ -45,6 +45,18 @@ describe("recordedFor", () => {
 describe("passTable", () => {
   const options = { nowMs: 1000 * MINUTE, showPast: true, subject: "satellite" as const };
 
+  test("matches passes on browsers without Map.groupBy", () => {
+    const descriptor = Object.getOwnPropertyDescriptor(Map, "groupBy");
+    const predicted = pass(100, 110);
+    const match = recorded(100, 110);
+    try {
+      Reflect.deleteProperty(Map, "groupBy");
+      expect(passTable([row(predicted)], [predicted], [match], options)[0]?.recorded).toBe(match);
+    } finally {
+      if (descriptor) Object.defineProperty(Map, "groupBy", descriptor);
+    }
+  });
+
   test("gives each pass its recorded overpass, after the clock too, as in a replay", () => {
     const passes = [pass(100, 110), pass(1003, 1010), pass(2000, 2010)];
     const overpasses = [recorded(101, 109), recorded(1004, 1009)];
