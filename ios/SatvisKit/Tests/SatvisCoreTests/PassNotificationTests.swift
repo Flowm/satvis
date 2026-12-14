@@ -106,6 +106,19 @@ import Testing
         #expect(plan.notices.allSatisfy { $0.pass.satellite == "25544|ISS (ZARYA)" })
     }
 
+    @Test func controlsTheAlertUnderTheNameUsedForPrediction() throws {
+        var catalog = try catalog()
+        let current = "25544|ISS (ZARYA)"
+        let alert = PassAlert(subject: .satellite("25544|OBJECT A"), satellites: ["25544|OBJECT A"], groups: ["parity"])
+        #expect(alert.matches(.satellite(current), in: catalog))
+        #expect(!alert.matches(.station(home.id), in: catalog))
+        var original = try #require(catalog.entries[current]?.record)
+        original.name = "OBJECT A"
+        catalog.add([original], tags: [], group: "other")
+        #expect(!alert.matches(.satellite(current), in: catalog))
+        #expect(alert.matches(alert.subject, in: catalog))
+    }
+
     @Test func leavesOutSatellitesOfAGroupNotLoaded() async throws {
         let alerts = [
             PassAlert(subject: .satellite("99999|GONE"), satellites: ["99999|GONE"], groups: ["missing"]),

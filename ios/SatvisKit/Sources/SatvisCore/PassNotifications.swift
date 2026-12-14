@@ -28,6 +28,15 @@ public struct PassAlert: Codable, Hashable, Sendable {
         self.init(subject: subject, satellites: satellites.map(\.id), groups: Array(Set(satellites.flatMap(\.groups))).sorted())
     }
 
+    /// An alert follows a rename under the same rules as its notifications.
+    public func matches(_ requested: Subject, in catalog: Catalog) -> Bool {
+        if subject == requested { return true }
+        guard case .satellite(let old) = subject, case .satellite(let current) = requested,
+            Catalog.satnum(of: old) == Catalog.satnum(of: current)
+        else { return false }
+        return catalog.entry(orSuccessorOf: old)?.id == current
+    }
+
     /// Alerts as saved, read one at a time, so an alert saved in an older shape
     /// drops alone.
     public static func decodeAll(from data: Data) -> [PassAlert] {

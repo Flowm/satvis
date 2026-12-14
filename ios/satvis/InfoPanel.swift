@@ -119,7 +119,7 @@ struct InfoPanel: View {
                 .cardHeader {
                     title(propagator)
                 } actions: {
-                    AlertButton(subject: .satellite(entry.id), satellites: [entry], passes: session.passes, alerts: session.alerts)
+                    AlertButton(subject: .satellite(entry.id), satellites: [entry], session: session)
                     ReplayLatestButton(session: session, recorded: recorded)
                     TrackButton(session: session, target: .satellite(entry.id))
                     Button("Close", systemImage: "xmark") { session.select(nil) }
@@ -133,7 +133,7 @@ struct InfoPanel: View {
                         title(propagator)
                     }
                     ToolbarItem(placement: .primaryAction) {
-                        AlertButton(subject: .satellite(entry.id), satellites: [entry], passes: session.passes, alerts: session.alerts)
+                        AlertButton(subject: .satellite(entry.id), satellites: [entry], session: session)
                     }
                     // The spacer goes with Track, which the sky view lacks.
                     if session.observer == nil {
@@ -628,7 +628,7 @@ struct StationPanel: View {
     }
 
     private var alertButton: some View {
-        AlertButton(subject: .station(station.id), satellites: session.catalog.activeEntries, passes: session.passes, alerts: session.alerts)
+        AlertButton(subject: .station(station.id), satellites: session.catalog.activeEntries, session: session)
     }
 
     /// Where to look from.
@@ -642,23 +642,24 @@ struct StationPanel: View {
 private struct AlertButton: View {
     let subject: PassAlert.Subject
     let satellites: [CatalogEntry]
-    let passes: PassModel
-    let alerts: PassAlerts
+    let session: Session
     @State private var needsStation = false
 
     var body: some View {
-        let isOn = alerts.isOn(subject)
+        let alerts = session.alerts
+        let catalog = session.catalog.catalog
+        let isOn = alerts.isOn(subject, in: catalog)
         Button(isOn ? "Stop notifying" : "Notify for upcoming passes", systemImage: isOn ? "bell.fill" : "bell") {
             // Notifications are predicted over the saved stations alone.
-            guard !passes.saved.isEmpty else {
+            guard !session.passes.saved.isEmpty else {
                 needsStation = true
                 return
             }
             Task {
                 if isOn {
-                    await alerts.turnOff(subject)
+                    await alerts.turnOff(subject, in: catalog)
                 } else {
-                    await alerts.turnOn(subject, satellites: satellites)
+                    await alerts.turnOn(subject, satellites: satellites, in: catalog)
                 }
             }
         }
