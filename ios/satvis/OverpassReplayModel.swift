@@ -149,7 +149,7 @@ final class OverpassReplayModel {
             }
             let station = station
             asking = Task {
-                let overpasses = await GranuleService.shared.stationOverpasses(on.layer, point: point, now: Date().timeIntervalSince1970 * 1000)
+                let overpasses = await GranuleService.shared.stationOverpasses(on.layer, point: point)
                 guard !Task.isCancelled else {
                     return
                 }

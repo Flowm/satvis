@@ -18,8 +18,6 @@ final class RecordedOverpasses {
         var layer: SatelliteDetails.GranuleLayer
         var point: GroundPoint
 
-        var listing: Listing { Listing(layer: layer, point: point) }
-
         func entries(_ overpasses: [Overpass]) -> [RecordedOverpass] {
             overpasses.map {
                 RecordedOverpass(pair: key, satellite: satellite, station: station, stationID: stationID, point: point, layer: layer, overpass: $0)
@@ -29,24 +27,12 @@ final class RecordedOverpasses {
         var key: String { "\(satellite)|\(stationID)|\(station)|\(layer.token)|\(point.latitude)|\(point.longitude)" }
     }
 
-    /// A bookmark gives visiting stations fresh ids each time. CMR only sees the layer and point.
-    struct Listing: Hashable {
-        var layer: SatelliteDetails.GranuleLayer
-        var point: GroundPoint
-    }
-
     /// By pair key, as each answers.
     private var byPair: [String: [RecordedOverpass]] = [:]
     private var asked: [String] = []
     /// The pictures' answer for each day granule of an overpass, by its id.
     private var pixels: [String: [Bool]] = [:]
     @ObservationIgnored private var askedPixels: Set<String> = []
-
-    /// Every pair's overpasses as last listed, and when, shared by every table: a panel
-    /// opened again within `relist` asks nothing.
-    private static var listed: [Listing: (time: Date, overpasses: [Overpass])] = [:]
-    /// Seconds a listing is kept: CMR lists a granule hours after it is sensed.
-    private static let relist: TimeInterval = 600
 
     /// Every overpass listed, of every pair asked about.
     var recorded: [RecordedOverpass] {
@@ -74,34 +60,25 @@ final class RecordedOverpasses {
         }
     }
 
-    /// Lists each pair's overpasses, those not listed within `relist`, and again each
-    /// `relist`, until cancelled.
+    /// Refreshes the table when the catalogue listings expire, until cancelled.
     func follow(_ pairs: [Pair]) async {
         asked = pairs.map(\.key)
         byPair = [:]
         while !Task.isCancelled {
-            let date = Date()
-            Self.listed = Self.listed.filter { date.timeIntervalSince($0.value.time) < Self.relist }
-            let now = date.timeIntervalSince1970 * 1000
             await withTaskGroup(of: (Pair, [Overpass]?).self) { group in
                 for pair in pairs {
-                    if let cached = Self.listed[pair.listing] {
-                        byPair[pair.key] = pair.entries(cached.overpasses)
-                        continue
-                    }
-                    group.addTask { (pair, await GranuleService.shared.stationOverpasses(pair.layer, point: pair.point, now: now)) }
+                    group.addTask { (pair, await GranuleService.shared.stationOverpasses(pair.layer, point: pair.point)) }
                 }
                 for await (pair, overpasses) in group where !Task.isCancelled {
                     // Not kept when it failed, so it is asked again; none for now, so the rest settle.
                     if let overpasses {
-                        Self.listed[pair.listing] = (Date(), overpasses)
                         byPair[pair.key] = pair.entries(overpasses)
                     } else if byPair[pair.key] == nil {
                         byPair[pair.key] = []
                     }
                 }
             }
-            try? await Task.sleep(for: .seconds(Self.relist))
+            try? await Task.sleep(for: .seconds(GranuleService.stationTTL))
         }
     }
 
