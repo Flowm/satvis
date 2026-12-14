@@ -2,11 +2,23 @@
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
+import { parseGpPayload, recordName } from "@/modules/util/gp";
+
 import { useCesiumStore } from "./cesium";
+import { useCustomSatelliteStore } from "./customSatellites";
 import { useSatStore } from "./sat";
 
 beforeEach(() => {
   setActivePinia(createPinia());
+});
+
+test("old custom names that break links stay removable but out of the catalog", () => {
+  const store = useCustomSatelliteStore();
+  store.add(parseGpPayload('[{"OBJECT_NAME":"A,B"},{"OBJECT_NAME":"C"}]'));
+  expect(store.records.map(recordName)).toEqual(["A,B", "C"]);
+  expect(store.usable.map(recordName)).toEqual(["C"]);
+  store.remove("A,B");
+  expect(store.records.map(recordName)).toEqual(["C"]);
 });
 
 describe("setActivation", () => {

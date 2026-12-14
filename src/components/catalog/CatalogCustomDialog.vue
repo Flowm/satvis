@@ -38,6 +38,7 @@
             <span class="cs-mute">{{ row.orbitClass }} · epoch {{ row.epoch }}</span>
             <span v-if="!list.removable && storedNames.has(row.name)" class="cs-chip">replaces</span>
             <template v-if="list.removable">
+              <span v-if="!customNameFitsLink(row.name)" class="cs-mute">Reimport without commas or tildes to show on the globe</span>
               <span class="catalogCustom__spacer" />
               <button type="button" class="cs-iconBtn" :aria-label="`Remove ${row.name}`" :title="`Remove ${row.name}`" @click="customStore.remove(row.name)">
                 <UIcon name="lucide:trash-2" />
@@ -61,7 +62,7 @@ import { computed, ref } from "vue";
 import { SHOW_CAP } from "@/composables/useCatalogFilters";
 import { useController } from "@/composables/useController";
 import { type OrbitClass, orbitColor } from "@/config/orbitClass";
-import { isCustom, parseCustomElements } from "@/modules/customSatellites";
+import { customNameFitsLink, isCustom, parseCustomElements } from "@/modules/customSatellites";
 import { formatInteger } from "@/modules/util/formats";
 import { computedOrbitKindOf, epochMsOf, type GpRecord, orbitClassOf, recordName, recordSatnum } from "@/modules/util/gp";
 import { useCustomSatelliteStore } from "@/stores/customSatellites";
