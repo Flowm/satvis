@@ -314,6 +314,34 @@ describe("startSceneSync", () => {
     vi.unstubAllGlobals();
   });
 
+  test.each(["exit", "station"])("a late device fix respects a subsequent %s", async (action) => {
+    let locate!: (position: unknown) => void;
+    vi.stubGlobal("navigator", {
+      geolocation: {
+        getCurrentPosition: (ok: typeof locate) => {
+          locate = ok;
+        },
+      },
+    });
+    const { target, calls } = fakeTarget();
+    startSceneSync(target);
+    const store = useCesiumStore();
+    const stations = useSatStore();
+    store.sceneMode = "Sky";
+    await settle();
+
+    const chosen = action === "station" ? [{ lat: 48, lon: 11 }] : [];
+    if (action === "exit") store.sceneMode = "3D";
+    else stations.setGroundStations(chosen);
+    await settle();
+    locate({ coords: { latitude: 47, longitude: 12 } });
+    await settle();
+
+    expect(stations.groundStations).toEqual(chosen);
+    expect(calls.entered).toEqual(chosen);
+    vi.unstubAllGlobals();
+  });
+
   test("with no observer available the sky view is refused and the mode goes back", async () => {
     vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: (_ok: unknown, fail: (e: unknown) => void) => fail(new Error("denied")) } });
     const { target, calls } = fakeTarget();

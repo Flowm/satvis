@@ -200,22 +200,18 @@ export function startSceneSync(cc: SceneTarget): void {
   const REFUSAL_ECHO_MS = 500;
   let refusedAt = Number.NEGATIVE_INFINITY;
 
-  async function resolveObserver(): Promise<Observer | undefined> {
+  async function resolveObserver(generation: number): Promise<Observer | undefined> {
     // The stores hydrate independently: `?gs=` can land a tick after `?scene=`.
     await nextTick();
-    const existing = satStore.groundStations[satStore.observerStation];
-    if (existing) {
-      return { lat: existing.lat, lon: existing.lon };
+    if (generation !== viewModeGeneration) return undefined;
+    if (!satStore.groundStations.length) {
+      const fix = await currentPosition();
+      // A permission prompt can outlive the view or a station chosen meanwhile.
+      if (generation !== viewModeGeneration) return undefined;
+      if (fix && !satStore.groundStations.length) satStore.observeGeolocation(fix.lat, fix.lon);
     }
-
-    const fix = await currentPosition();
-    if (!fix) {
-      return undefined;
-    }
-    // Read it back rather than reuse `fix`, so the observer is the rounded value the url holds.
-    satStore.observeGeolocation(fix.lat, fix.lon);
-    const created = satStore.groundStations[satStore.observerStation];
-    return created ? { lat: created.lat, lon: created.lon } : undefined;
+    const station = satStore.groundStations[satStore.observerStation];
+    return station && { lat: station.lat, lon: station.lon };
   }
 
   async function applyViewMode(mode: string, previous: string): Promise<void> {
@@ -233,7 +229,7 @@ export function startSceneSync(cc: SceneTarget): void {
       return;
     }
 
-    const observer = await resolveObserver();
+    const observer = await resolveObserver(generation);
     if (generation !== viewModeGeneration) {
       return;
     }
