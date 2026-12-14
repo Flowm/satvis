@@ -93,10 +93,13 @@ test("only an explicit replay step switches layers, and removing the layer or st
   store.$patch({ instrumentImagery: ["cmr:A", "cmr:C"], replayStation: "Munich" });
   await nextTick();
   expect(replay.value?.satellite).toBe("C");
+  // Another bookmark can use the same label and layer at a different location.
   stations.setGroundStations([{ ...munich, lon: 12 }]);
   await nextTick();
-  expect(replay.value).toBeUndefined();
-  expect(store.replayStation).toBe("");
+  expect(store.replayStation).toBe("Munich");
+  expect(store.replayLayer).toBe("cmr:C");
+  expect(replay.value?.station.point).toEqual({ latitude: 48, longitude: 12 });
+  expect(replay.value?.steps).toEqual([]);
   expect(endReplayCamera).toHaveBeenCalledTimes(5);
 
   const namesake = { ...munich, lon: 12 };
