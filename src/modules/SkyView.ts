@@ -164,13 +164,12 @@ export class SkyView {
 
   #groundHeight = 0;
 
-  /**
-   * Once a surface model answers, `#groundMeasured` stops the globe being read
-   * too: under OSM Buildings the two would fight every frame.
-   */
   #groundSource: GroundHeightSource | undefined;
 
   #groundMeasured = false;
+
+  /** While lifted, Cesium stops reporting the eye as underground even before the tile refines. */
+  #lifted = false;
 
   /** Invalidates a measurement in flight when the observer moves. */
   #groundGeneration = 0;
@@ -252,8 +251,6 @@ export class SkyView {
       return;
     }
     this.#eyeHeight = height;
-    // The frame is built at eye level.
-    this.#frame = undefined;
     this.#apply();
   }
 
@@ -275,7 +272,6 @@ export class SkyView {
     }
     this.#observer = observer;
     Cartographic.fromDegrees(observer.lon, observer.lat, 0, this.#observerCartographic);
-    this.#frame = undefined;
     if (performance.now() - this.#measuredAt >= WALK_MEASURE_MS) {
       this.#measureGround();
     }
@@ -305,10 +301,7 @@ export class SkyView {
     // Counted as a measurement so the per-frame globe reads, which refine as tiles load, cannot override it.
     this.#groundGeneration += 1;
     this.#groundMeasured = true;
-    if (height !== this.#groundHeight) {
-      this.#groundHeight = height;
-      this.#frame = undefined;
-    }
+    this.#groundHeight = height;
     this.#apply();
     // A settled sky view renders on demand, so nothing else would move the camera.
     this.#scene.requestRender();
@@ -399,7 +392,6 @@ export class SkyView {
     // Keep the old ground height until the new one is measured. Resetting to sea
     // level puts the eye under the ground while the observer is dragged, and the
     // underside of the surface reads as the world inverted.
-    this.#frame = undefined;
     this.#measureGround();
   }
 
@@ -526,19 +518,17 @@ export class SkyView {
   #skyPose(observer: Observer): Pose {
     const pose = this.#sky;
 
-    // Stand on the ground, not the ellipsoid. An implausible height (a missing
-    // tile) keeps the last one. Skipped once a surface model has answered, or the
-    // globe under it (OSM Buildings) would pull the eye to the street each frame.
-    if (!this.#groundMeasured) {
-      const measured = this.#scene.globe.getHeight(this.#observerCartographic);
-      if (isPlausibleGroundHeight(measured) && measured !== this.#groundHeight) {
-        this.#groundHeight = measured;
-        this.#frame = undefined;
-      }
-    }
-    Cartesian3.fromDegrees(observer.lon, observer.lat, this.#groundHeight + this.#eyeHeight, undefined, pose.position);
+    // A coarse tile can cover a valley floor already measured at full detail.
+    // Clear that tile without replacing the measurement or following a roof down to the street.
+    const { globe, cameraUnderground } = this.#scene;
+    const tile = globe.show && (!this.#groundMeasured || cameraUnderground || this.#lifted) ? globe.getHeight(this.#observerCartographic) : undefined;
+    if (!this.#groundMeasured && isPlausibleGroundHeight(tile)) this.#groundHeight = tile;
+    const eye = this.#groundHeight + this.#eyeHeight;
+    const altitude = isPlausibleGroundHeight(tile) ? Math.max(eye, tile + MIN_EYE_HEIGHT) : eye;
+    this.#lifted = altitude > eye;
+    Cartesian3.fromDegrees(observer.lon, observer.lat, altitude, undefined, pose.position);
     // From the observer, never `camera.position`, which is elsewhere mid-flight.
-    this.#frame ??= observerFrame(pose.position);
+    if (!this.#frame || !Cartesian3.equals(this.#frame.position, pose.position)) this.#frame = observerFrame(pose.position);
 
     const enu = FixedFrameTransforms.eastNorthUpToFixedFrame(pose.position, undefined, new Matrix4());
     const rotation = Matrix4.getMatrix3(enu, new Matrix3());

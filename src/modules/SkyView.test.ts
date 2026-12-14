@@ -229,7 +229,8 @@ describe("the scene state the view borrows", () => {
   const stubScene = (depthTestAgainstTerrain: boolean) => ({
     mode: SceneMode.SCENE3D,
     requestRenderMode: true,
-    globe: { depthTestAgainstTerrain, getHeight: () => 800 },
+    globe: { show: true, depthTestAgainstTerrain, getHeight: () => 800 },
+    cameraUnderground: false,
     fog: { renderable: true },
     canvas: { clientWidth: 1280, clientHeight: 720 },
     camera: {
@@ -326,6 +327,40 @@ describe("the scene state the view borrows", () => {
       const { scene, answer } = await measuredView();
       answer(500);
       await flush();
+      expect(eyeAltitude(scene)).toBeCloseTo(500 + MIN_EYE_HEIGHT, 3);
+    });
+
+    test("clears coarse terrain over a valley until it refines, keeping the measured floor", async () => {
+      const { scene, view, answer } = await measuredView();
+      answer(500);
+      await flush();
+      scene.cameraUnderground = true;
+      view.look({});
+      expect(eyeAltitude(scene)).toBeCloseTo(800 + MIN_EYE_HEIGHT, 3);
+      expect(view.frame?.position).toEqual(scene.camera.position);
+
+      // Once lifted, Cesium no longer reports the camera as underground.
+      scene.cameraUnderground = false;
+      scene.globe.getHeight = () => 600;
+      view.look({});
+      expect(eyeAltitude(scene)).toBeCloseTo(600 + MIN_EYE_HEIGHT, 3);
+      scene.globe.getHeight = () => 490;
+      view.look({});
+      expect(eyeAltitude(scene)).toBeCloseTo(500 + MIN_EYE_HEIGHT, 3);
+      expect(view.frame?.position).toEqual(scene.camera.position);
+    });
+
+    test("a hidden globe or an implausible tile cannot move the eye off a measured surface", async () => {
+      const { scene, view, answer } = await measuredView();
+      answer(500);
+      await flush();
+      scene.cameraUnderground = true;
+      scene.globe.show = false;
+      view.look({});
+      expect(eyeAltitude(scene)).toBeCloseTo(500 + MIN_EYE_HEIGHT, 3);
+      scene.globe.show = true;
+      scene.globe.getHeight = () => 99999;
+      view.look({});
       expect(eyeAltitude(scene)).toBeCloseTo(500 + MIN_EYE_HEIGHT, 3);
     });
 
