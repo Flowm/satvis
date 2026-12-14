@@ -139,13 +139,10 @@ final class CatalogModel {
     }
 
     /// An estimate until its groups load: the index's counts.
-    func count(tagged tag: String) -> Int {
-        let members = catalog.entries(tagged: tag).count
-        return members > 0 ? members : groups.filter { $0.tags.contains(tag) }.map(\.count).reduce(0, +)
-    }
-
-    func activeCount(tagged tag: String) -> Int {
-        catalog.entries(tagged: tag).filter { activation.isActive($0) }.count
+    func counts(tagged tag: String) -> (active: Int, total: Int) {
+        let counts = activation.counts(tagged: tag, in: catalog)
+        guard counts.total == 0 else { return counts }
+        return (0, groups.filter { $0.tags.contains(tag) }.map(\.count).reduce(0, +))
     }
 
     /// Searching looks through everything, so it loads everything.

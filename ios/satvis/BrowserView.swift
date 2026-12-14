@@ -275,8 +275,7 @@ private struct TagRow: View {
     let catalog: CatalogModel
 
     var body: some View {
-        let total = catalog.count(tagged: tag)
-        let active = catalog.activeCount(tagged: tag)
+        let (active, total) = catalog.counts(tagged: tag)
         let enabled = catalog.activation.enabledTags.contains(tag)
         HStack {
             Button {
