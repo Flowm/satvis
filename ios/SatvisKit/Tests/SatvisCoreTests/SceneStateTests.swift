@@ -13,6 +13,21 @@ import Testing
         scene.link(preset: nil, presetDefaults: presetDefaults, overBudget: overBudget, sharing: sharing).query.string
     }
 
+    @Test func replayCountsNamesakesInTheStationsActuallyShared() {
+        let other = LinkStation(latitude: 52.52, longitude: 13.405, name: "Munich")
+        let scene = SceneState(stations: [munich, home], selectedStation: other, replayStation: "Munich", replayLayer: "cmr:B")
+        let shared = scene.link(preset: nil, presetDefaults: [:], overBudget: [], sharing: true, replayTarget: other)
+        let opened = SceneState.read(shared.query, presetDefaults: [:]).scene
+        #expect(opened.replayStation == "Munich_2")
+        #expect(opened.replayTarget == other)
+        #expect(written(opened) == shared.query.string)
+        #expect(scene.replayTarget == munich)
+
+        let kept = scene.link(preset: nil, presetDefaults: [:], overBudget: [], sharing: false, replayTarget: other)
+        #expect(!kept.query.string.contains("52.52"))
+        #expect(!kept.query.string.contains("replay"))
+    }
+
     @Test func aViewRoundTripsThroughALinkOntoTheSameScene() throws {
         let time = try #require(date(minuteISO: "2026-10-04T19:22Z"))
         let views = [

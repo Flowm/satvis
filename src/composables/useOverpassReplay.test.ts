@@ -108,13 +108,16 @@ test("only an explicit replay step switches layers, and removing the layer or st
   start(second, [c, second]);
   await nextTick();
   expect(replay.value?.station.point).toEqual(second.point);
-  stations.setGroundStations([namesake, munich]);
+  expect(store.replayStation).toBe("Munich_2");
+  stations.moveGroundStation(1, -1);
   await nextTick();
+  expect(store.replayStation).toBe("Munich");
   expect(replay.value?.station.point).toEqual(second.point);
   expect(replay.value?.steps).toHaveLength(2);
   stepTo(c);
   await nextTick();
   expect(replay.value?.station.point).toEqual(c.point);
+  expect(store.replayStation).toBe("Munich_2");
 
   // Editing the current station ends the replay, even with a namesake still present.
   stations.relocateGroundStation(1, "lon", 13);

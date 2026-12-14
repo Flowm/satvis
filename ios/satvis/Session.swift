@@ -432,7 +432,8 @@ final class Session {
             pixelRatio: pixelRatio,
             time: withTime ? SceneState.pinnedTime(of: clock.clock, at: ViewerClock.real()) : nil,
             foreign: foreign)
-        return scene.link(preset: catalog.presetName, presetDefaults: catalog.presetDefaults, overBudget: catalog.overBudget, sharing: sharing)
+        return scene.link(
+            preset: catalog.presetName, presetDefaults: catalog.presetDefaults, overBudget: catalog.overBudget, sharing: sharing, replayTarget: replay.target.map(LinkStation.init))
     }
 
     /// Shows what a link says, over its preset's defaults.
@@ -503,7 +504,7 @@ final class Session {
         // A link cuts, as its camera does.
         setProjection(scene.projection, animated: false)
         passes.setVisiting(scene.stations.map { GroundStation($0) })
-        replay.open(station: scene.replayStation, layer: scene.replayLayer)
+        replay.open(scene)
         await catalog.open(preset: preset, activation: scene.activation, components: scene.components, named: named)
         guard generation == linkGeneration else {
             return

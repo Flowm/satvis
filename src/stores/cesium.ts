@@ -150,7 +150,7 @@ export const useCesiumStore = defineStore(
       instrumentImagery.value = shown ? [...without, token] : without;
     }
 
-    /** The ground station whose overpasses the replay bar steps through, by name; empty with no replay on (ADR 0023). */
+    /** The replay station's label and optional occurrence number (ADR 0023). */
     const replayStation = ref("");
     /** The replay's granule layer, which may have other layers above it. */
     const replayLayer = ref("");

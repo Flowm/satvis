@@ -86,3 +86,16 @@ test("moving a station ends its linked replay and keeps the imagery on", async (
   expect(param(page, "replaylayer")).toBeNull();
   expect(param(page, "imagery")).toBe(`gibs:${LAYER}`);
 });
+
+test("the second of two stations with the same label survives a replay reload", async ({ page }) => {
+  await openApp(page, `${QUERY}_52.52,13.405,Munich`, { setup: recordedPasses, live: true });
+  await openMenu(page, "Locations");
+  await page.getByRole("button", { name: "Show passes" }).nth(1).click();
+  await page.getByRole("button", { name: "Replay the last imaged overpass" }).click();
+  await expect.poll(() => param(page, "replay")).toBe("Munich_2");
+  await expect.poll(() => param(page, "time")).toMatch(/^2026-10-05T/);
+  const point = page.waitForRequest((request) => new URL(request.url()).searchParams.has("point"));
+  await page.reload();
+  expect(new URL((await point).url()).searchParams.get("point")).toBe("13.405,52.52");
+  await expect(bar(page)).toContainText("Munich · 10-05 10:00 UTC");
+});
