@@ -1,8 +1,11 @@
 import { JulianDate, Matrix3 } from "@cesium/core";
 import { Entity, SceneMode, Transforms } from "@cesium/engine";
 import type { Viewer } from "@cesium/widgets";
+import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
+import { useSelectedEntity } from "@/composables/useSelectedEntity";
+import type { CesiumController } from "@/modules/CesiumController";
 import { parseGpPayload } from "@/modules/util/gp";
 import { InlinePassSource } from "@/modules/util/passSource";
 import { InlineSampleSource } from "@/modules/util/sampleSource";
@@ -193,6 +196,26 @@ describe("SatelliteManager", () => {
     expect(reported).toEqual([]);
     expect(track.mock.contexts).toEqual([sats.getSatellite("ISS (ZARYA)")]);
     track.mockRestore();
+  });
+
+  test("a selected station receives predictions while the clock is paused", async () => {
+    setActivePinia(createPinia());
+    const viewer = fakeViewer();
+    const sats = new SatelliteManager(viewer, { samples: new InlineSampleSource(), passes: new InlinePassSource() });
+    sats.addRecords(parseGpPayload(TLES), ["Test"]);
+    sats.reconcile(scene({ enabledTags: ["Test"], groundStations: [{ lat: 48.14, lon: 11.58, name: "Munich" }] }));
+    await sats.buildSettled();
+    sats.groundStations[0]!.select();
+    vi.useFakeTimers();
+    try {
+      const selected = useSelectedEntity({ viewer, sats } as CesiumController);
+      expect(selected.passesPending.value).toBe(true);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(selected.passesPending.value).toBe(false);
+      expect(selected.passes.value.length).toBeGreaterThan(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test("lists the drawn satellites' passes over a station once their prediction answers", async () => {

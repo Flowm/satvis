@@ -72,6 +72,10 @@ export class SatelliteManager {
 
   #stations: GroundStationEntity[] = [];
 
+  #onStationPassesChanged: (() => void) | undefined;
+
+  #stationPassesChanged = () => this.#onStationPassesChanged?.();
+
   #onTrackedChange: ((name: string) => void) | undefined;
 
   viewer: Viewer;
@@ -178,6 +182,11 @@ export class SatelliteManager {
 
   onCatalogChange(callback: () => void): void {
     this.#onCatalogChange = callback;
+  }
+
+  /** A prediction arrived or the set of satellites contributing to a station's table changed. */
+  onStationPassesChanged(callback: () => void): void {
+    this.#onStationPassesChanged = callback;
   }
 
   onTrackedChange(callback: (name: string) => void): void {
@@ -452,6 +461,7 @@ export class SatelliteManager {
     this.#buildHandle = undefined;
     this.viewer.scene.requestRender();
     this.#resolveSettledIfDone();
+    this.#stationPassesChanged();
   }
 
   #resolveSettledIfDone(): void {
@@ -508,6 +518,7 @@ export class SatelliteManager {
       chunk,
     );
     sat.props.passPredictor.mode = this.#desired.overpassMode;
+    sat.props.passPredictor.onChanged(this.#stationPassesChanged);
     sat.recordedSwathShown = () => this.#recordedSwathShown(entry.name);
     sat.show(this.#effectiveComponents());
     // After show(): `defaultEntity` is the first entity created, and it must not
