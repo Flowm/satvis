@@ -876,6 +876,17 @@ nonisolated class SatvisUITests: XCTestCase {
         XCTAssertFalse(app.navigationBars["METOP-C"].exists)
     }
 
+    // The test catalog carries METEOSAT-11 in Weather. The manual check's Active group is absent.
+    @MainActor
+    func testLooksUpFromTheLinkedObserver() {
+        let app = launch(
+            link: "/?scene=Sky&gs=46.5935,7.9091,Lauterbrunnen&terrain=ReEarth&layers=VersaTiles&stars=DeepStar2K&tags=Weather",
+            time: "2026-10-04T19:22:00Z")
+        let card = app.buttons["METEOSAT-11 (MSG-4)"]
+        XCTAssertTrue(card.waitForExistence(timeout: 20))
+        XCTAssertTrue((card.value as? String)?.contains("Azimuth 178° S, elevation 33°") == true, "\(String(describing: card.value))")
+    }
+
     // A station's panel closes on the way into its sky view: as a card it covered
     // the corner's buttons and the compass tape.
     @MainActor
