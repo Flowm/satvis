@@ -61,9 +61,14 @@ function parseOmmArray(status: number, body: string): OmmRecord[] {
   if (parsed.length === 0) {
     throw new Error("response array is empty");
   }
-  const first = parsed[0] as Record<string, unknown>;
-  if (first === null || typeof first !== "object" || !("NORAD_CAT_ID" in first)) {
-    throw new Error("first element is missing NORAD_CAT_ID");
+  for (const [index, row] of parsed.entries()) {
+    const id = row?.NORAD_CAT_ID;
+    if (typeof id === "string" ? !id.trim() : !Number.isSafeInteger(id) || id < 0) {
+      throw new Error(`element ${index} has an invalid NORAD_CAT_ID`);
+    }
+    if (row.OBJECT_NAME !== undefined && typeof row.OBJECT_NAME !== "string") {
+      throw new Error(`element ${index} has an invalid OBJECT_NAME`);
+    }
   }
   return parsed as OmmRecord[];
 }
