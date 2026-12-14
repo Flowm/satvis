@@ -84,7 +84,7 @@ describe("recordUnchanged and recordFailure", () => {
     await storeUpstream(SATCAT, store, SATCAT_CSV, '"abc"', NOW);
     const newParser = { ...SATCAT, parse: (body: string) => ({ ...SATCAT.parse(body), "99999": { launchSite: "NEW" } }) };
 
-    await recordUnchanged(newParser, store, LATER);
+    expect(await recordUnchanged(newParser, store, LATER)).toMatchObject({ rows: 2, checked: LATER, updated: NOW });
     expect(await loadUpstream(newParser, store)).toHaveProperty("99999");
   });
 
@@ -93,7 +93,8 @@ describe("recordUnchanged and recordFailure", () => {
     await storeUpstream(SATCAT, store, SATCAT_CSV, '"abc"', NOW);
     const status = await recordUnchanged({ ...SATCAT, parse: parseGcatCatalog }, store, LATER);
 
-    expect(status).toMatchObject({ checked: LATER, lastErrorAt: LATER });
+    expect(status).toMatchObject({ checked: LATER, lastErrorAt: LATER, rows: 1 });
+    expect(await storedEtag("satcat", store)).toBeUndefined();
     expect(status.lastError).toMatch(/^stored file unreadable: /);
     expect(await loadUpstream(SATCAT, store)).toHaveProperty("25544");
   });

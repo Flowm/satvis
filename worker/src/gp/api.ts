@@ -168,7 +168,8 @@ async function handleUpstreamPut({ request, store, param: name }: RouteContext):
     return jsonResponse({ name, ...(await recordFailure(spec.name, store, report.error, now)) }, { headers: NO_STORE });
   }
   if ("notModified" in report) {
-    return jsonResponse({ name, ...(await recordUnchanged(spec, store, now)) }, { headers: NO_STORE });
+    const status = await recordUnchanged(spec, store, now);
+    return jsonResponse({ name, ...status }, { status: status.lastError ? 422 : 200, headers: NO_STORE });
   }
   const body = await request.text();
   if (body === "") {
