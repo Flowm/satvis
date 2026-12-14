@@ -1,7 +1,7 @@
 // What reaches the router's query, given store state. Foreign parameters are
 // tested here because only LocationQuery can express a valueless or repeated one.
 import { createPinia, setActivePinia } from "pinia";
-import { beforeEach, describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { createApp } from "vue";
 import { createMemoryHistory, createRouter, type Router } from "vue-router";
 
@@ -34,6 +34,15 @@ async function mount(initial: string, presetDefaults: Query = {}): Promise<{ rou
 
 beforeEach(() => {
   setActivePinia(createPinia());
+});
+
+test("resolving a legacy replay layer preserves the order and history entry", async () => {
+  const { router } = await mount("/?imagery=cmr:A,cmr:B&replay=Munich");
+  const push = vi.spyOn(router, "push");
+  useCesiumStore().replayLayer = "cmr:B";
+  await flush();
+  expect(router.currentRoute.value.query).toMatchObject({ imagery: "cmr:A,cmr:B", replay: "Munich", replaylayer: "cmr:B" });
+  expect(push).not.toHaveBeenCalled();
 });
 
 describe("foreign parameters", () => {

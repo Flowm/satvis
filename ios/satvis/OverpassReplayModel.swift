@@ -56,7 +56,7 @@ final class OverpassReplayModel {
     /// empty with none on.
     var station: String { stationID.flatMap(session.passes.station)?.displayName ?? "" }
     private var stationID: UUID?
-    private var replayToken: String?
+    private(set) var replayToken: String?
     /// A station whose newest overpass imaged by day the globe menu asked to replay: its
     /// panel replays it once its Passes table has listed what it records.
     var latestRequest: UUID?
@@ -73,9 +73,10 @@ final class OverpassReplayModel {
         self.session = session
     }
 
-    func open(station: String) {
+    func open(station: String, layer: String) {
+        if stationID != nil { session.endReplayCamera(returnView: false) }
         stationID = session.passes.stations.first { $0.displayName == station }?.id
-        replayToken = nil
+        replayToken = stationID != nil && !layer.isEmpty ? layer : nil
         steps = nil
     }
 
@@ -127,9 +128,7 @@ final class OverpassReplayModel {
         for await (key, on, tokens) in Observations({ (self.key, self.layerOn, self.session.instrumentImagery.tokens) }) {
             asking?.cancel()
             if let replayToken, !tokens.contains(replayToken) || point == nil {
-                open(station: "")
-                // Ended elsewhere, not by Exit: the camera stays where it is.
-                session.endReplayCamera(returnView: false)
+                end(returnView: false)
                 continue
             }
             guard let key, let on, let point, let stationID, tokens.contains(on.layer.token) else { continue }
@@ -237,7 +236,13 @@ final class OverpassReplayModel {
         if let token = replayToken {
             session.instrumentImagery.show(token, false)
         }
-        open(station: "")
+        end(returnView: returnView)
+    }
+
+    private func end(returnView: Bool) {
+        stationID = nil
+        replayToken = nil
+        steps = nil
         session.endReplayCamera(returnView: returnView)
     }
 

@@ -523,6 +523,7 @@ try {
     { name: "layers", kind: kinds.layers },
     { name: "imagery", kind: kinds.stringList },
     { name: "replay", kind: kinds.plainString },
+    { name: "replaylayer", kind: kinds.plainString },
     { name: "terrain", kind: codec.enumString(vocabulary.terrain) },
     { name: "stars", kind: codec.enumString(vocabulary.stars) },
     { name: "scene", kind: codec.enumString(vocabulary.scenes) },
@@ -543,6 +544,7 @@ try {
     layers: ["NaturalEarth"],
     imagery: [],
     replay: "",
+    replaylayer: "",
     terrain: "None",
     stars: "Tycho1K",
     scene: "3D",
@@ -558,6 +560,7 @@ try {
   const LINK_CASES = [
     ["default", ""],
     ["default", "tags=Weather"],
+    ["default", "imagery=cmr:B,cmr:A&replay=Munich&replaylayer=cmr:B"],
     ["default", "tags="],
     ["default", "tags=&sats=ISS+(ZARYA)&track=ISS+(ZARYA)&elements=Point,Label,Orbit,3D+model&layers=VersaTiles"],
     ["default", "scene=Sky&gs=46.5935,7.9091&terrain=ReEarth&layers=VersaTiles&stars=DeepStar2K&time=2026-10-04T19:22Z&tags=GNSS,Weather,OneWeb&elements=Point,Label"],

@@ -156,8 +156,9 @@ to be checked against it when Cesium is upgraded.
 **A replay is the layer, the clock and the camera, and nothing else**: the satellite on,
 its granule layer on, the clock set back and playing, and the camera on the pass
 (`CesiumController.replay`). The url holds the first three (`sats`, `imagery`, `time`)
-and `replay` the station, which nothing else says, so a replay is a link that opens with
-its bar. The camera is not in it: how to watch is the viewer's, as the free camera is.
+and `replay` the station, so a replay is a link that opens with its bar. The optional
+`replaylayer` names its layer in `imagery`, since another layer can be drawn above it.
+Older links use the topmost satellite granule layer. The camera is not in it: how to watch is the viewer's, as the free camera is.
 
 **The replay bar picks the camera** (`ReplayCamera.ts`), and it stays picked for the next
 replay. Chosen from five prototyped (branch `prototype/satellite-tracking-angles`):

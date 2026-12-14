@@ -122,6 +122,7 @@ struct LinkState: Sendable, Hashable {
     var imagery: [String]
     /// The ground station, by name, whose overpasses the replay bar steps through (ADR 0023).
     var replay: String
+    var replayLayer: String
     var terrain: String
     /// In the web app's whole vocabulary, Tycho1K included, which the app draws as
     /// DeepStar1K (`StarMapName.drawn`): a link keeps what it asked for.
@@ -138,7 +139,8 @@ struct LinkState: Sendable, Hashable {
 
     /// The web app's defaults before any preset (src/stores).
     static let global = LinkState(
-        elements: ["Point", "Label"], sats: [], xsats: [], tags: [], gs: [], track: "", overpass: .elevation, layers: ["NaturalEarth"], imagery: [], replay: "", terrain: "None",
+        elements: ["Point", "Label"], sats: [], xsats: [], tags: [], gs: [], track: "", overpass: .elevation, layers: ["NaturalEarth"], imagery: [], replay: "", replayLayer: "",
+        terrain: "None",
         stars: .tycho1K, scene: "3D", unseen: .dim, camera: .fixed, pixelRatio: "native", time: nil)
 }
 
@@ -189,6 +191,7 @@ enum LinkCodec {
         Field("layers", \.layers, .layerList(layers)),
         Field("imagery", \.imagery, .list),
         Field("replay", \.replay, .plain),
+        Field("replaylayer", \.replayLayer, .plain),
         Field("terrain", \.terrain, .oneOf(terrains)),
         Field("stars", \.stars, .enumeration),
         Field("scene", \.scene, .oneOf(scenes)),
