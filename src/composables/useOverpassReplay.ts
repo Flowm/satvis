@@ -18,7 +18,7 @@ interface GranuleLayerOn {
   instrument: string;
 }
 
-/** An overpass replay: the newest granule layer on, over the station the url names, and the overpasses its bar steps through. */
+/** An overpass replay: its granule layer, over the station the url names, and the overpasses its bar steps through. */
 interface OverpassReplay extends GranuleLayerOn {
   station: { name: string; point: GroundPoint };
   /**
@@ -40,6 +40,7 @@ let shared:
   | {
       layerOn: ComputedRef<GranuleLayerOn | undefined>;
       replay: ComputedRef<OverpassReplay | undefined>;
+      token: Ref<string | undefined>;
       steps: ShallowRef<RecordedOverpass[] | undefined>;
       camera: Ref<ReplayCamera>;
     }
@@ -58,10 +59,12 @@ export function useOverpassReplay() {
   shared ??= effectScope(true).run(() => {
     const { catalogRevision, groundStations } = storeToRefs(satStore);
     const { replayStation } = storeToRefs(cesiumStore);
+    const token = ref<string>();
     const layerOn = computed((): GranuleLayerOn | undefined => {
       void catalogRevision.value;
-      for (const token of cesiumStore.instrumentImagery.toReversed()) {
-        const owner = granuleLayerOwner(cc.sats.catalog.entries, token);
+      for (const candidate of cesiumStore.instrumentImagery.toReversed()) {
+        if (token.value && candidate !== token.value) continue;
+        const owner = granuleLayerOwner(cc.sats.catalog.entries, candidate);
         if (owner !== undefined) {
           return { layer: owner.layer, satellite: owner.entry.name, instrument: owner.instrument };
         }
@@ -84,6 +87,20 @@ export function useOverpassReplay() {
       key,
       (now) => {
         asking?.abort();
+        if (replayStation.value === "") {
+          token.value = undefined;
+          steps.value = undefined;
+          return;
+        }
+        // Removing the replay layer may uncover another granule layer.
+        if (token.value && (!cesiumStore.instrumentImagery.includes(token.value) || !point.value)) {
+          token.value = undefined;
+          steps.value = undefined;
+          replayStation.value = "";
+          cc.endReplayCamera({ returnView: false });
+          return;
+        }
+        if (now !== undefined) token.value ??= layerOn.value?.layer.token;
         if (now === undefined || stepped.value || listed.value?.key === now) return;
         const { layer, satellite } = layerOn.value!;
         const station = replayStation.value;
@@ -97,14 +114,6 @@ export function useOverpassReplay() {
       },
       { immediate: true },
     );
-    watch(layerOn, (on) => {
-      if (on === undefined && replayStation.value !== "") {
-        replayStation.value = "";
-        steps.value = undefined;
-        // Ended elsewhere, not by Exit: the camera stays where it is.
-        cc.endReplayCamera({ returnView: false });
-      }
-    });
     const replay = computed((): OverpassReplay | undefined => {
       const on = layerOn.value;
       if (on === undefined || point.value === undefined || replayStation.value === "") return undefined;
@@ -113,12 +122,13 @@ export function useOverpassReplay() {
       if (listed.value?.key === key.value) return { ...on, station, steps: listed.value!.steps };
       return undefined;
     });
-    return { layerOn, replay, steps, camera };
+    return { layerOn, replay, steps, camera, token };
   })!;
 
   /** Turns `to`'s satellite and layer on in place of the replay's, and replays it at `multiplier`. */
   function replayStep(to: RecordedOverpass, multiplier: number): void {
-    const before = shared!.layerOn.value?.layer.token;
+    const before = shared!.token.value;
+    shared!.token.value = to.layer.token;
     if (cesiumStore.replayStation !== "" && before !== undefined && before !== to.layer.token) {
       cesiumStore.toggleInstrumentImagery(before, false);
     }
@@ -153,7 +163,8 @@ export function useOverpassReplay() {
    * where it was when the replay started, else it stays. The clock is the caller's to put back.
    */
   function stop({ returnView }: { returnView: boolean }): void {
-    const token = shared!.replay.value?.layer.token;
+    const token = shared!.token.value;
+    shared!.token.value = undefined;
     if (token !== undefined) cesiumStore.toggleInstrumentImagery(token, false);
     cesiumStore.replayStation = "";
     shared!.steps.value = undefined;

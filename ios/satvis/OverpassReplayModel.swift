@@ -53,7 +53,8 @@ final class OverpassReplayModel {
 
     /// The station the replay is over, by its label, as a link carries it as `replay`;
     /// empty with none on.
-    var station = ""
+    private(set) var station = ""
+    private var replayToken: String?
     /// A station whose newest overpass imaged by day the globe menu asked to replay: its
     /// panel replays it once its Passes table has listed what it records.
     var latestRequest: UUID?
@@ -70,10 +71,18 @@ final class OverpassReplayModel {
         self.session = session
     }
 
-    /// The newest granule layer on that is a satellite's own.
+    func open(station: String) {
+        self.station = station
+        replayToken = nil
+        steps = nil
+    }
+
+    /// The replay's layer, otherwise the newest granule layer on.
     var layerOn: LayerOn? {
-        session.instrumentImagery.granuleLayers.reversed().lazy.compactMap { drawn in
-            drawn.satellite.flatMap { satellite in drawn.instrument.map { LayerOn(layer: drawn.layer, satellite: satellite, instrument: $0) } }
+        let token = replayToken
+        return session.instrumentImagery.granuleLayers.reversed().lazy.compactMap { drawn -> LayerOn? in
+            guard token == nil || drawn.layer.token == token else { return nil }
+            return drawn.satellite.flatMap { satellite in drawn.instrument.map { LayerOn(layer: drawn.layer, satellite: satellite, instrument: $0) } }
         }.first
     }
 
@@ -114,15 +123,20 @@ final class OverpassReplayModel {
 
     /// Keeps a replay opened from a link listed, and ends one whose layer went off, until cancelled.
     func watch() async {
-        for await (key, on) in Observations({ (self.key, self.layerOn) }) {
-            if on == nil, !station.isEmpty {
-                station = ""
-                steps = nil
+        for await (key, on, tokens) in Observations({ (self.key, self.layerOn, self.session.instrumentImagery.tokens) }) {
+            asking?.cancel()
+            if let replayToken, !tokens.contains(replayToken) || point == nil {
+                open(station: "")
                 // Ended elsewhere, not by Exit: the camera stays where it is.
                 session.endReplayCamera(returnView: false)
+                continue
             }
-            asking?.cancel()
-            guard let key, let on, let point, !isStepped, listed?.key != key else {
+            guard let key, let on, let point, tokens.contains(on.layer.token) else { continue }
+            if replayToken == nil {
+                replayToken = on.layer.token
+                continue
+            }
+            guard !isStepped, listed?.key != key else {
                 continue
             }
             let station = station
@@ -192,13 +206,14 @@ final class OverpassReplayModel {
 
     /// Turns `to`'s satellite and layer on in place of the replay's, and replays it at `multiplier`.
     private func replayStep(_ to: RecordedOverpass, multiplier: Double) {
-        if !station.isEmpty, let before = layerOn?.layer.token, before != to.layer.token {
+        if let before = replayToken, before != to.layer.token {
             session.instrumentImagery.show(before, false)
         }
         if let entry = session.catalog.loadedEntry(named: to.satellite) {
             session.catalog.activate(entry)
         }
         session.instrumentImagery.show(to.layer.token, true)
+        replayToken = to.layer.token
         station = to.station
         if let point = point(of: to.station) {
             var plan = OverpassReplay.stationReplay(start: to.overpass.start, station: point, satellite: to.satellite)
@@ -218,11 +233,10 @@ final class OverpassReplayModel {
     /// Takes the replay's layer off, and no other; with `returnView` the camera flies back
     /// to where it was when the replay started, else it stays. The clock is the caller's.
     func stop(returnView: Bool) {
-        if let token = active?.on.layer.token {
+        if let token = replayToken {
             session.instrumentImagery.show(token, false)
         }
-        station = ""
-        steps = nil
+        open(station: "")
         session.endReplayCamera(returnView: returnView)
     }
 

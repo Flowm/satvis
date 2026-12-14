@@ -482,7 +482,7 @@ final class Session {
             baseLayer = base
         }
         instrumentImagery.set(scene.imagery)
-        replay.station = scene.replayStation
+        replay.open(station: scene.replayStation)
         terrain = scene.terrain
         starMap = scene.starMap
         pixelRatio = scene.pixelRatio
