@@ -89,6 +89,20 @@ import simd
 }
 
 @Suite struct TrajectoryStoreReplaceTests {
+    @Test func resamplesCorrectedElementsAtTheSameEpoch() async throws {
+        var record = try Parity.records()[0]
+        let now = epochMilliseconds(julianDate: record.meanElements.epoch.julianDate)
+        let store = TrajectoryStore()
+        await store.replace(with: [record])
+        _ = await store.refresh(at: now)
+
+        record.meanElements.meanAnomaly += 10
+        await store.replace(with: [record])
+        let updated = try #require(await store.refresh(at: now)?.first)
+        let expected = try #require(SampledTrajectory(try SGP4Propagator(record.meanElements), around: now))
+        #expect(updated.trajectory.position(at: now) == expected.position(at: now))
+    }
+
     @Test func keepsTheWindowsOfSatellitesThatStay() async throws {
         let records = try Parity.records()
         let store = TrajectoryStore()

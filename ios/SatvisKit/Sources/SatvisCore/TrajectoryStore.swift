@@ -44,12 +44,14 @@ public actor TrajectoryStore {
     public func replace(with records: [GPRecord]) {
         var kept: [String: Slot] = [:]
         for slot in slots {
-            kept[Self.key(slot.record)] = slot
+            kept[Catalog.id(of: slot.record)] = slot
         }
         var seen = Set<String>()
         var next: [Slot] = []
-        for record in records where seen.insert(Catalog.id(of: record)).inserted {
-            if var slot = kept[Self.key(record)] {
+        for record in records {
+            let id = Catalog.id(of: record)
+            guard seen.insert(id).inserted else { continue }
+            if var slot = kept[id], slot.record.meanElements == record.meanElements {
                 slot.record = record
                 next.append(slot)
             } else if let propagator = try? SGP4Propagator(record.meanElements) {
@@ -77,11 +79,6 @@ public actor TrajectoryStore {
             }
         }
         return results
-    }
-
-    /// The same satellite with the same element set.
-    private static func key(_ record: GPRecord) -> String {
-        "\(Catalog.id(of: record))|\(record.meanElements.epoch.year)|\(record.meanElements.epoch.dayOfYear)"
     }
 
     /// Simulation milliseconds either side of the instant: once a window has gone
