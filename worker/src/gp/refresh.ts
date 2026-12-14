@@ -5,7 +5,7 @@ import type { FetchImpl } from "./download.ts";
 import { evaluateGroups } from "./evaluate.ts";
 import { buildStatuses, withConfig } from "./groupsIndex.ts";
 import { SatelliteTable } from "./satelliteTable.ts";
-import { collectSources, fetchSources, type SourceProbe, toProbe, toRecordsBySource } from "./sources.ts";
+import { collectSources, fetchSources, type SourceInput, type SourceProbe, toProbe, toRecordsBySource } from "./sources.ts";
 import type { GroupStore } from "./store.ts";
 import type { GroupsConfig, GroupsIndex, UpstreamName, UpstreamStatus } from "./types.ts";
 import { refreshUpstream } from "./upstream.ts";
@@ -20,13 +20,13 @@ export interface RefreshReport {
 }
 
 /** Failed groups get no write, so their last-known-good value stays in the store. */
-export async function refreshGroups(config: GroupsConfig, store: GroupStore, fetchImpl: FetchImpl): Promise<RefreshReport> {
+export async function refreshGroups(config: GroupsConfig, store: GroupStore, input: SourceInput): Promise<RefreshReport> {
   const defs = config.groups;
   const startedMs = Date.now();
   const now = new Date().toISOString();
   console.log(`gp refresh: start — ${defs.length} groups, ${collectSources(defs).length} sources`);
 
-  const fetched = await fetchSources(defs, fetchImpl);
+  const fetched = await fetchSources(defs, input);
   const evaluated = evaluateGroups(defs, toRecordsBySource(fetched));
   const previous = await store.readIndex();
   const statuses = buildStatuses(defs, evaluated, previous, now);

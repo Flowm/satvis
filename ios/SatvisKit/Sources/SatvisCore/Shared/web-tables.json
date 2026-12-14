@@ -199,6 +199,7 @@
       "layers",
       "imagery",
       "replay",
+      "replaylayer",
       "terrain",
       "surface",
       "stars",

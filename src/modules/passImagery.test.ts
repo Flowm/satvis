@@ -54,6 +54,12 @@ describe("passTable", () => {
     expect(passTable(passes.map(row), passes, [old], { ...options, showPast: false })).toHaveLength(1);
   });
 
+  test("overlapping times on other satellites or stations remain separate rows", () => {
+    const passes = [pass(100, 110)];
+    const entries = [recorded(100, 110), recorded(101, 109, { satellite: "NOAA 21" }), recorded(102, 108, { station: "Paris" })];
+    expect(passTable(passes.map(row), passes, entries, options).map((item) => item.recorded)).toEqual(entries);
+  });
+
   test("names an added row by its station where a satellite is selected", () => {
     expect(passTable([], [], [recorded(100, 110)], { ...options, subject: "station" })[0]).toMatchObject({ name: "Munich" });
   });

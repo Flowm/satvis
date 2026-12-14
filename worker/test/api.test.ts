@@ -534,6 +534,12 @@ describe("PUT /api/upstream/<name>", () => {
     expect(sources.satcat!.lastError).toMatch(/^refused: /);
   });
 
+  it("refuses an unchanged report without a readable stored file", async () => {
+    const response = await reportTable("satcat", { "X-Upstream-Status": "304" });
+    expect(response.status).toBe(422);
+    expect(await response.json()).toMatchObject({ lastError: "stored file unreadable: file missing" });
+  });
+
   it("records a 304 report as a check, and an error report as the last error", async () => {
     await putTable("satcat", SATCAT_CSV, { "X-Upstream-ETag": '"abc"' });
     const updated = (await status()).sources.satcat!.updated;

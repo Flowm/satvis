@@ -17,6 +17,7 @@ import Testing
         let time = try #require(date(minuteISO: "2026-10-04T19:22Z"))
         let views = [
             SceneState(),
+            SceneState(stations: [munich], imagery: ["cmr:B", "cmr:A"], replayStation: "Munich", replayLayer: "cmr:B"),
             SceneState(
                 activation: Activation(enabledTags: ["GNSS", "Weather"], enabledSatellites: ["ISS (ZARYA)"], disabledSatellites: ["GOES 19"]),
                 components: [.point, .orbit, .model], stations: [munich, field], tracked: "ISS (ZARYA)", overpassMode: .swath, layers: ["BlackMarble"],

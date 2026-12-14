@@ -174,6 +174,17 @@ public struct Activation: Sendable, Equatable {
         return byTag || enabledSatellites.contains(entry.name) || entry.name == tracked
     }
 
+    /// Tag rows need counts only. Avoid sorting or copying their members.
+    public func counts(tagged tag: String, in catalog: Catalog) -> (active: Int, total: Int) {
+        var active = 0
+        var total = 0
+        for entry in catalog.entries.values where entry.tags.contains(tag) {
+            total += 1
+            if isActive(entry) { active += 1 }
+        }
+        return (active, total)
+    }
+
     public func active(in catalog: Catalog, tracked: String? = nil) -> [CatalogEntry] {
         catalog.entries.values.filter { isActive($0, tracked: tracked) }.sorted { $0.name < $1.name }
     }

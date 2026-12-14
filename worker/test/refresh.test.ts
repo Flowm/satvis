@@ -91,6 +91,17 @@ describe("refreshGroups", () => {
     expect(status.lastError).toBeTruthy();
   });
 
+  it.each([null, {}, { NORAD_CAT_ID: "" }, { NORAD_CAT_ID: {} }, { NORAD_CAT_ID: 2, OBJECT_NAME: 42 }])("keeps the previous group when a later row is invalid: %j", async (row) => {
+    const { store, groups } = memoryStore();
+    await refreshGroups(CONFIG, store, okFetch([{ NORAD_CAT_ID: "25544" }]));
+    const previous = groups.get("stations");
+    const report = await refreshGroups(CONFIG, store, okFetch([{ NORAD_CAT_ID: 1 }, row]));
+
+    expect(report.skipped).toBe(1);
+    expect(report.sources[0]?.error).toMatch(/element 1/);
+    expect(groups.get("stations")).toBe(previous);
+  });
+
   it("attaches satellite-table metadata to the records it writes", async () => {
     const config: GroupsConfig = {
       ...CONFIG,

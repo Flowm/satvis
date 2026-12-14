@@ -152,6 +152,8 @@ export const useCesiumStore = defineStore(
 
     /** The ground station whose overpasses the replay bar steps through, by name; empty with no replay on (ADR 0023). */
     const replayStation = ref("");
+    /** The replay's granule layer, which may have other layers above it. */
+    const replayLayer = ref("");
 
     return {
       layers,
@@ -164,6 +166,7 @@ export const useCesiumStore = defineStore(
       instrumentImageryLabels,
       toggleInstrumentImagery,
       replayStation,
+      replayLayer,
       time,
       setTime,
       terrainProvider,
@@ -193,6 +196,7 @@ export const useCesiumStore = defineStore(
         { name: "layers", url: "layers", kind: layerList(imageryProviderNames) },
         { name: "instrumentImagery", url: "imagery", kind: stringList() },
         { name: "replayStation", url: "replay", kind: plainString() },
+        { name: "replayLayer", url: "replaylayer", kind: plainString() },
         { name: "terrainProvider", url: "terrain", kind: enumString(terrainProviderNames()) },
         { name: "surfaceModel", url: "surface", kind: enumString(SURFACE_MODELS) },
         { name: "starMap", url: "stars", kind: enumString([...STAR_MAPS]) },

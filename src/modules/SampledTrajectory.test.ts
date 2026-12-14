@@ -497,7 +497,39 @@ describe("SampledTrajectory", () => {
       expect(trajectory.position(jumped)).toBeDefined();
     });
 
-    test("follow only arranges the top-ups; it does not fill", async () => {
+    test("follow reports the window of the last jump even if the clock then stops", async () => {
+      const { trajectory, periodSeconds } = issTrajectory();
+      const viewer = fakeViewer();
+      let tick!: () => void;
+      viewer.clock.onTick.addEventListener = (listener: () => void) => {
+        tick = listener;
+        return () => {};
+      };
+      const starts: JulianDate[] = [];
+      trajectory.follow(viewer, () => starts.push(trajectory.interval!.start));
+      for (const n of [4, 8, 12]) {
+        viewer.clock.currentTime = JulianDate.addSeconds(T0, periodSeconds * n, new JulianDate());
+        tick();
+      }
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(starts.map((start) => Math.round(JulianDate.secondsDifference(start, T0) / periodSeconds + 0.5))).toEqual([4, 12]);
+      trajectory.stop();
+    });
+
+    test("follow catches up when the opening window missed a paused clock", async () => {
+      const { trajectory, periodSeconds } = issTrajectory();
+      await trajectory.ensure(T0);
+      const viewer = fakeViewer();
+      viewer.clock.currentTime = JulianDate.addSeconds(T0, periodSeconds * 4, new JulianDate());
+      const refreshed = vi.fn();
+      trajectory.follow(viewer, refreshed);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(refreshed).toHaveBeenCalledOnce();
+      expect(trajectory.position(viewer.clock.currentTime)).toBeDefined();
+      trajectory.stop();
+    });
+
+    test("follow without an opening window waits for a tick", async () => {
       const { trajectory, asked } = issTrajectory();
       let notified = 0;
 

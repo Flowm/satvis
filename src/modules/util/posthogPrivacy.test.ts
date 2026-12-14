@@ -22,6 +22,13 @@ describe("sanitizePostHogUrl", () => {
 });
 
 describe("sanitizePostHogEvent", () => {
+  test("redacts localized replay labels even without a ground station parameter", () => {
+    const url = "https://satvis.space/?replay=48,14%C2%B0,+11,58%C2%B0&replay=Munich#map";
+    const event = sanitizePostHogEvent({ properties: { $referrer: url }, $set: { url }, $set_once: { url } });
+    const sanitized = "https://satvis.space/?replay=redacted&replay=redacted#map";
+    expect(event).toEqual({ properties: { $referrer: sanitized }, $set: { url: sanitized }, $set_once: { url: sanitized } });
+  });
+
   test("sanitizes URL values in event and person properties", () => {
     const event = {
       event: "$pageview",

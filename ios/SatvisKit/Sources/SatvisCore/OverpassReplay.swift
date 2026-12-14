@@ -79,13 +79,15 @@ public struct RecordedOverpass: Sendable, Hashable, Identifiable {
     public var pair: String
     public var satellite: String
     public var station: String
+    public var stationID: UUID
     public var layer: SatelliteDetails.GranuleLayer
     public var overpass: Overpass
 
-    public init(pair: String, satellite: String, station: String, layer: SatelliteDetails.GranuleLayer, overpass: Overpass) {
+    public init(pair: String, satellite: String, station: String, stationID: UUID, layer: SatelliteDetails.GranuleLayer, overpass: Overpass) {
         self.pair = pair
         self.satellite = satellite
         self.station = station
+        self.stationID = stationID
         self.layer = layer
         self.overpass = overpass
     }
@@ -112,12 +114,16 @@ public struct RecordedOverpass: Sendable, Hashable, Identifiable {
 
     /// The one of `recorded` of a pass's satellite over its station, starting at `start`
     /// and ending at `end`, that overlaps it most, give or take the slack.
-    public static func matching(satellite: String, station: String?, start: Double, end: Double, in recorded: [RecordedOverpass]) -> RecordedOverpass? {
+    public static func matching(satellite: String, stationID: UUID, start: Double, end: Double, in recorded: [RecordedOverpass], onOverlap: (RecordedOverpass) -> Void = { _ in })
+        -> RecordedOverpass?
+    {
         var best: RecordedOverpass?
         var bestOverlap = -Double.infinity
-        for entry in recorded where entry.satellite == satellite && entry.station == station {
+        for entry in recorded where entry.satellite == satellite && entry.stationID == stationID {
             let overlap = min(end, entry.overpass.end) - max(start, entry.overpass.start)
-            if overlap > -OverpassReplay.matchSlackMs, overlap > bestOverlap {
+            guard overlap > -OverpassReplay.matchSlackMs else { continue }
+            onOverlap(entry)
+            if overlap > bestOverlap {
                 best = entry
                 bestOverlap = overlap
             }
@@ -133,7 +139,7 @@ public struct RecordedOverpass: Sendable, Hashable, Identifiable {
         var steps: [String: RecordedOverpass] = [:]
         var order: [String] = []
         for entry in recorded where entry.isDay {
-            let key = "\(entry.satellite)|\(entry.station)|\(jsNumberString(entry.overpass.start))"
+            let key = "\(entry.satellite)|\(entry.stationID)|\(jsNumberString(entry.overpass.start))"
             guard let held = steps[key] else {
                 steps[key] = entry
                 order.append(key)
@@ -209,25 +215,23 @@ public enum PassTableRow: Sendable, Hashable, Identifiable {
     /// day before `now` that no pass is, as the predictor looks back a day and the
     /// catalogue a month. By start.
     public static func table(_ passes: [Pass], recorded: [RecordedOverpass], now: Double, past: Bool) -> [PassTableRow] {
-        let match = { (pass: Pass, among: [RecordedOverpass]) in
-            RecordedOverpass.matching(satellite: pass.satelliteName, station: pass.station, start: pass.start, end: pass.end, in: among)
-        }
-        var used = Set<String>()
+        let bySatellite = Dictionary(grouping: recorded, by: \.satellite)
+        var covered = Set<String>()
         var table = passes.map { pass -> PassTableRow in
-            let found = match(pass, recorded)
-            if let found {
-                used.insert(found.id)
+            let found = RecordedOverpass.matching(
+                satellite: pass.satelliteName, stationID: pass.stationID, start: pass.start, end: pass.end,
+                in: bySatellite[pass.satelliteName] ?? []
+            ) { entry in
+                // One a pass overlaps is that pass, even where the pass took a closer one.
+                if past { covered.insert(entry.id) }
             }
             return .pass(pass, recorded: found)
         }
         guard past else {
             return table
         }
-        for entry in recorded where !used.contains(entry.id) && entry.isDay && entry.overpass.start <= now {
-            // One a pass overlaps is that pass, even where the pass took a closer one.
-            if !passes.contains(where: { match($0, [entry]) != nil }) {
-                table.append(.recorded(entry))
-            }
+        for entry in recorded where entry.isDay && entry.overpass.start <= now && !covered.contains(entry.id) {
+            table.append(.recorded(entry))
         }
         return stableSorted(table) { $0.start < $1.start }
     }

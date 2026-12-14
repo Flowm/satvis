@@ -14,6 +14,14 @@ describe("validateGroups", () => {
     expect(() => validateGroups([{ name: "a" }, { name: "a" }])).toThrow('duplicate group name "a"');
   });
 
+  it.each(["index", "Index"])("reserves the group index name %s", (name) => {
+    expect(() => validateGroups([{ name }])).toThrow("reserved group name");
+  });
+
+  it.each([null, {}, { namePattern: "" }, { namePattern: 42 }, { namePattern: "[" }])("refuses a broken selector %j", (select) => {
+    expect(() => validateGroups([{ name: "a", sources: SOURCES, select }])).toThrow("select.namePattern");
+  });
+
   it("refuses an unknown or self dependency", () => {
     expect(() => validateGroups([{ name: "a", include: ["b"] }])).toThrow('group "a" includes unknown group "b"');
     expect(() => validateGroups([{ name: "a", exclude: ["a"] }])).toThrow('group "a" excludes itself');

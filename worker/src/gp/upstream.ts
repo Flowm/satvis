@@ -142,12 +142,6 @@ export async function storeUpstream<T>(
   return { stored: true, status };
 }
 
-/** The stored file, decompressed and parsed; undefined when none is stored. Throws when it no longer parses. */
-async function parseStored<T>(spec: UpstreamSpec<T>, store: GroupStore): Promise<T | undefined> {
-  const bytes = await store.readUpstream(spec.name);
-  return bytes === undefined ? undefined : spec.parse(await gunzip(bytes));
-}
-
 /**
  * Upstream answered 304, or with the version an assembled table is stored under: it
  * still serves the file stored here, so the check is recorded and an earlier error is
@@ -157,18 +151,24 @@ async function parseStored<T>(spec: UpstreamSpec<T>, store: GroupStore): Promise
  */
 export async function recordUnchanged<T>(spec: UpstreamSpec<T>, store: GroupStore, now: string): Promise<UpstreamStatus> {
   const { lastError: _resolved, lastErrorAt: _resolvedAt, ...previous } = (await store.readStatus(spec.name)) ?? {};
-  let status: UpstreamStatus = { ...previous, checked: now };
-  let parsed: T | undefined;
+  const status: UpstreamStatus = { ...previous, checked: now };
+  let parsed: T;
   try {
-    parsed = await parseStored(spec, store);
+    const bytes = await store.readUpstream(spec.name);
+    if (!bytes) throw new Error("file missing");
+    parsed = spec.parse(await gunzip(bytes));
   } catch (err) {
     const message = `stored file unreadable: ${err instanceof Error ? err.message : String(err)}`;
     console.warn(`upstream ${spec.name}: ${message} (keeping the stored rows)`);
-    status = { ...status, lastError: message, lastErrorAt: now };
+    // Ask for a fresh file next time, even if upstream still serves this ETag.
+    delete status.etag;
+    status.lastError = message;
+    status.lastErrorAt = now;
+    await store.writeStatus(spec.name, status);
+    return status;
   }
-  if (parsed !== undefined) {
-    await store.writeUpstreamRows(spec.name, parsed);
-  }
+  await store.writeUpstreamRows(spec.name, parsed);
+  status.rows = Object.keys(parsed as object).length;
   await store.writeStatus(spec.name, status);
   return status;
 }

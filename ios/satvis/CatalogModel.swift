@@ -38,6 +38,8 @@ final class CatalogModel {
     /// the catalog can hold tens of thousands.
     private(set) var activeEntries: [CatalogEntry] = []
     @ObservationIgnored private let loader: GroupLoader
+    /// Clear all or a new link supersedes edits still waiting for a group.
+    @ObservationIgnored private var pendingTags: [String: UUID] = [:]
 
     init(loader: GroupLoader) {
         self.loader = loader
@@ -76,6 +78,7 @@ final class CatalogModel {
     /// `named` is what the link names in `elements`, which a budget crossed on
     /// the way does not switch off.
     func open(preset: String?, activation: Activation, components: SatelliteComponents, named: SatelliteComponents = []) async {
+        pendingTags.removeAll()
         presetName = preset
         if let index {
             apply(index)
@@ -136,13 +139,10 @@ final class CatalogModel {
     }
 
     /// An estimate until its groups load: the index's counts.
-    func count(tagged tag: String) -> Int {
-        let members = catalog.entries(tagged: tag).count
-        return members > 0 ? members : groups.filter { $0.tags.contains(tag) }.map(\.count).reduce(0, +)
-    }
-
-    func activeCount(tagged tag: String) -> Int {
-        catalog.entries(tagged: tag).filter { activation.isActive($0) }.count
+    func counts(tagged tag: String) -> (active: Int, total: Int) {
+        let counts = activation.counts(tagged: tag, in: catalog)
+        guard counts.total == 0 else { return counts }
+        return (0, groups.filter { $0.tags.contains(tag) }.map(\.count).reduce(0, +))
     }
 
     /// Searching looks through everything, so it loads everything.
@@ -162,7 +162,11 @@ final class CatalogModel {
     }
 
     func setTag(_ tag: String, enabled: Bool) async {
+        let request = UUID()
+        pendingTags[tag] = request
         let members = await entries(tagged: tag)
+        guard pendingTags[tag] == request else { return }
+        pendingTags[tag] = nil
         activation.setTag(tag, enabled: enabled, members: members)
         changed()
     }
@@ -181,6 +185,7 @@ final class CatalogModel {
     }
 
     func clearAll() {
+        pendingTags.removeAll()
         activation.clear()
         changed()
     }

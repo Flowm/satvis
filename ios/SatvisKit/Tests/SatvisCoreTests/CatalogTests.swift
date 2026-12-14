@@ -30,6 +30,8 @@ import Testing
 
         activation.setSatellite(metop, enabled: false)
         activation.setSatellite(goes, enabled: true)
+        #expect(activation.counts(tagged: "Weather", in: catalog) == (1, 2))
+        #expect(activation.counts(tagged: "Active", in: catalog) == (1, 3))
         #expect(activation.active(in: catalog).map(\.name) == ["GOES 19", "ISS (ZARYA)"])
         #expect(activation.active(in: catalog, tracked: "METOP-C").count == 3)
 

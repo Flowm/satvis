@@ -163,17 +163,17 @@ function writeQuery(router: Router, mode: "push" | "replace"): void {
     return;
   }
   const moved = [...new Set([...Object.keys(current), ...Object.keys(next)])].filter((param) => JSON.stringify(current[param]) !== JSON.stringify(next[param]));
-  // A pinned clock rewrites `time` every minute, so a clock-only change replaces
-  // rather than pushes. Pinning by scrubbing is then not separately undoable.
-  const clockOnly = moved.every((param) => param === CLOCK_PARAM);
+  // A pinned clock ticks every minute. An older replay link gains its layer once
+  // the catalog loads. Pushing either would trap Back on the same scene.
+  const replace = moved.every((param) => param === CLOCK_PARAM || param === "replaylayer");
   // Compared with `arrivedAt`, not `current`: hydration's own store writes push
   // the url it is still replacing to.
-  if (!clockOnly && mode === "push" && withoutClock(next) !== arrivedAt) {
+  if (!replace && mode === "push" && withoutClock(next) !== arrivedAt) {
     for (const entry of registry.values()) {
       entry.arrival = undefined;
     }
   }
-  void router[clockOnly ? "replace" : mode]({ query: next }).catch(() => {
+  void router[replace ? "replace" : mode]({ query: next }).catch(() => {
     // A redundant navigation is not an error.
   });
 }

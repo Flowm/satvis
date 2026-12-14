@@ -18,7 +18,7 @@ interface GranuleLayerOn {
   instrument: string;
 }
 
-/** An overpass replay: the newest granule layer on, over the station the url names, and the overpasses its bar steps through. */
+/** An overpass replay: its granule layer, over the station the url names, and the overpasses its bar steps through. */
 interface OverpassReplay extends GranuleLayerOn {
   station: { name: string; point: GroundPoint };
   /**
@@ -40,6 +40,7 @@ let shared:
   | {
       layerOn: ComputedRef<GranuleLayerOn | undefined>;
       replay: ComputedRef<OverpassReplay | undefined>;
+      setTarget: (station: string, token: string) => void;
       steps: ShallowRef<RecordedOverpass[] | undefined>;
       camera: Ref<ReplayCamera>;
     }
@@ -57,11 +58,20 @@ export function useOverpassReplay() {
 
   shared ??= effectScope(true).run(() => {
     const { catalogRevision, groundStations } = storeToRefs(satStore);
-    const { replayStation } = storeToRefs(cesiumStore);
+    const { replayStation, replayLayer } = storeToRefs(cesiumStore);
+    let active: { station: string; token: string } | undefined;
+
+    function setTarget(station: string, token: string): void {
+      active = station ? { station, token } : undefined;
+      replayStation.value = station;
+      replayLayer.value = token;
+    }
+
     const layerOn = computed((): GranuleLayerOn | undefined => {
       void catalogRevision.value;
-      for (const token of cesiumStore.instrumentImagery.toReversed()) {
-        const owner = granuleLayerOwner(cc.sats.catalog.entries, token);
+      for (const candidate of cesiumStore.instrumentImagery.toReversed()) {
+        if (replayStation.value && replayLayer.value && candidate !== replayLayer.value) continue;
+        const owner = granuleLayerOwner(cc.sats.catalog.entries, candidate);
         if (owner !== undefined) {
           return { layer: owner.layer, satellite: owner.entry.name, instrument: owner.instrument };
         }
@@ -81,12 +91,25 @@ export function useOverpassReplay() {
     const listed = shallowRef<Listed>();
     let asking: AbortController | undefined;
     watch(
-      key,
-      (now) => {
+      [key, replayStation, replayLayer],
+      ([now, station, token]) => {
         asking?.abort();
-        if (now === undefined || stepped.value || listed.value?.key === now) return;
+        // A bookmark or Back can replace the whole replay. Only a local removal
+        // clears the station, since a new link may still be loading its catalog.
+        const replaced = active && (active.station !== station || active.token !== token);
+        if (active && (replaced || !cesiumStore.instrumentImagery.includes(token) || !point.value)) {
+          active = undefined;
+          steps.value = undefined;
+          cc.endReplayCamera({ returnView: false });
+          if (!replaced) {
+            setTarget("", "");
+            return;
+          }
+        }
+        if (now === undefined || !station) return;
         const { layer, satellite } = layerOn.value!;
-        const station = replayStation.value;
+        if (!active) setTarget(station, layer.token);
+        if (!token || stepped.value || listed.value?.key === now) return;
         const controller = new AbortController();
         asking = controller;
         void stationOverpasses(layer, point.value!, controller.signal).then((overpasses) => {
@@ -97,14 +120,6 @@ export function useOverpassReplay() {
       },
       { immediate: true },
     );
-    watch(layerOn, (on) => {
-      if (on === undefined && replayStation.value !== "") {
-        replayStation.value = "";
-        steps.value = undefined;
-        // Ended elsewhere, not by Exit: the camera stays where it is.
-        cc.endReplayCamera({ returnView: false });
-      }
-    });
     const replay = computed((): OverpassReplay | undefined => {
       const on = layerOn.value;
       if (on === undefined || point.value === undefined || replayStation.value === "") return undefined;
@@ -113,18 +128,18 @@ export function useOverpassReplay() {
       if (listed.value?.key === key.value) return { ...on, station, steps: listed.value!.steps };
       return undefined;
     });
-    return { layerOn, replay, steps, camera };
+    return { layerOn, replay, steps, camera, setTarget };
   })!;
 
   /** Turns `to`'s satellite and layer on in place of the replay's, and replays it at `multiplier`. */
   function replayStep(to: RecordedOverpass, multiplier: number): void {
-    const before = shared!.layerOn.value?.layer.token;
-    if (cesiumStore.replayStation !== "" && before !== undefined && before !== to.layer.token) {
+    const before = cesiumStore.replayLayer;
+    if (cesiumStore.replayStation && before && before !== to.layer.token) {
       cesiumStore.toggleInstrumentImagery(before, false);
     }
     satStore.activateSatellite(to.satellite, cc.sats.catalog);
     cesiumStore.toggleInstrumentImagery(to.layer.token, true);
-    cesiumStore.replayStation = to.station;
+    shared!.setTarget(to.station, to.layer.token);
     const point = cc.sats.stationPoint(to.station);
     if (point !== undefined) cc.replay({ ...stationReplay(to.overpass, point, to.satellite), multiplier }, shared!.camera.value);
   }
@@ -153,9 +168,9 @@ export function useOverpassReplay() {
    * where it was when the replay started, else it stays. The clock is the caller's to put back.
    */
   function stop({ returnView }: { returnView: boolean }): void {
-    const token = shared!.replay.value?.layer.token;
-    if (token !== undefined) cesiumStore.toggleInstrumentImagery(token, false);
-    cesiumStore.replayStation = "";
+    const token = cesiumStore.replayLayer;
+    if (token) cesiumStore.toggleInstrumentImagery(token, false);
+    shared!.setTarget("", "");
     shared!.steps.value = undefined;
     cc.endReplayCamera({ returnView });
   }

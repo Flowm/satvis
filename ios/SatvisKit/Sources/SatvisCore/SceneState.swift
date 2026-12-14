@@ -35,6 +35,7 @@ public struct SceneState: Sendable, Equatable {
     /// The ground station whose overpasses the replay bar steps through, by its label;
     /// empty with no replay on (ADR 0023).
     public var replayStation: String
+    public var replayLayer: String
     /// Whether the globe follows Re:Earth's terrain.
     public var terrain: Bool
     /// The star map a link names; the app draws its `drawn`.
@@ -54,7 +55,8 @@ public struct SceneState: Sendable, Equatable {
     public init(
         activation: Activation = Activation(), components: SatelliteComponents = [.point, .label], stations: [LinkStation] = [],
         selectedStation: LinkStation? = nil, sky: Bool = false, projection: GlobeProjection = .threeD, observer: LinkStation? = nil, tracked: String? = nil,
-        overpassMode: OverpassMode = .elevation, layers: [String] = ["NaturalEarth"], imagery: [String] = [], replayStation: String = "", terrain: Bool = false,
+        overpassMode: OverpassMode = .elevation, layers: [String] = ["NaturalEarth"], imagery: [String] = [], replayStation: String = "", replayLayer: String = "",
+        terrain: Bool = false,
         starMap: StarMapName = .tycho1K,
         unseen: UnseenMode = .dim,
         cameraFrame: CameraFrame = .fixed,
@@ -73,6 +75,7 @@ public struct SceneState: Sendable, Equatable {
         self.layers = layers
         self.imagery = imagery
         self.replayStation = replayStation
+        self.replayLayer = replayLayer
         self.terrain = terrain
         self.starMap = starMap
         self.unseen = unseen
@@ -182,6 +185,7 @@ public struct SceneState: Sendable, Equatable {
             layers: state.layerProviders,
             imagery: state.imagery,
             replayStation: state.replay,
+            replayLayer: state.replayLayer,
             terrain: state.terrain == "ReEarth",
             starMap: state.stars,
             unseen: state.unseen,
@@ -219,6 +223,7 @@ public struct SceneState: Sendable, Equatable {
             layers: layers,
             imagery: imagery,
             replay: replayStation,
+            replayLayer: replayLayer,
             terrain: terrain ? "ReEarth" : "None",
             stars: starMap,
             scene: sky ? "Sky" : projection.rawValue,

@@ -151,7 +151,7 @@ function refreshData(sel: Selection, time: JulianDate): void {
     ];
     staleNotice.value = undefined;
     const allPasses = sats.stationPasses(gs.name, time);
-    passesPending.value = !sats.stationPassesSettled(time);
+    passesPending.value = sats.building || !sats.stationPassesSettled(time);
     hasAnyPasses.value = allPasses.length > 0;
     setPasses(filterPasses(allPasses, time, showPastPasses.value), time, "name", mode);
   }
@@ -200,6 +200,15 @@ function update(time?: JulianDate): void {
 
 function init(): void {
   const { viewer } = cc();
+  // A station can get thousands of replies while the simulation clock is paused.
+  let refresh: ReturnType<typeof setTimeout> | undefined;
+  cc().sats.onStationPassesChanged(() => {
+    if (selection.value?.kind !== "groundstation" || refresh !== undefined) return;
+    refresh = setTimeout(() => {
+      refresh = undefined;
+      if (selection.value?.kind === "groundstation") update();
+    }, 250);
+  });
   viewer.selectedEntityChanged.addEventListener(() => update());
   viewer.trackedEntityChanged.addEventListener(() => syncTracked());
   // sceneSync's watcher (started in app.ts) hands the manager the mode and the stations first, so

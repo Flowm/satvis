@@ -2,6 +2,7 @@
 // push-gp imports this file through node type stripping.
 
 import { download, type FetchImpl } from "./download.ts";
+import { bundleFetch, type IngestSource } from "./pushProtocol.ts";
 import type { GroupDefinition, OmmRecord, SourceSpec } from "./types.ts";
 
 const CELESTRAK_BASE = "https://celestrak.org/NORAD/elements/";
@@ -61,9 +62,14 @@ function parseOmmArray(status: number, body: string): OmmRecord[] {
   if (parsed.length === 0) {
     throw new Error("response array is empty");
   }
-  const first = parsed[0] as Record<string, unknown>;
-  if (first === null || typeof first !== "object" || !("NORAD_CAT_ID" in first)) {
-    throw new Error("first element is missing NORAD_CAT_ID");
+  for (const [index, row] of parsed.entries()) {
+    const id = row?.NORAD_CAT_ID;
+    if (typeof id === "string" ? !id.trim() : !Number.isSafeInteger(id) || id < 0) {
+      throw new Error(`element ${index} has an invalid NORAD_CAT_ID`);
+    }
+    if (row.OBJECT_NAME !== undefined && typeof row.OBJECT_NAME !== "string") {
+      throw new Error(`element ${index} has an invalid OBJECT_NAME`);
+    }
   }
   return parsed as OmmRecord[];
 }
@@ -101,13 +107,18 @@ async function fetchSource(spec: SourceSpec, fetchImpl: FetchImpl): Promise<Sour
   }
 }
 
+/** A live downloader or an already downloaded ingest bundle. */
+export type SourceInput = FetchImpl | IngestSource[];
+
 /** Never throws. It logs before each fetch, so the last line printed names a stalled source. */
-export async function fetchSources(defs: GroupDefinition[], fetchImpl: FetchImpl): Promise<SourceFetch[]> {
+export async function fetchSources(defs: GroupDefinition[], input: SourceInput): Promise<SourceFetch[]> {
+  const live = typeof input === "function";
+  const fetchImpl = live ? input : bundleFetch(input);
   const specs = collectSources(defs);
   const results: SourceFetch[] = [];
   for (let i = 0; i < specs.length; i++) {
     const spec = specs[i]!;
-    if (i > 0) {
+    if (live && i > 0) {
       // Sequential on purpose, to spare CelesTrak; do not parallelize.
       // eslint-disable-next-line no-await-in-loop
       await delay(REQUEST_SPACING_MS);

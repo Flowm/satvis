@@ -72,6 +72,10 @@ export class SatelliteManager {
 
   #stations: GroundStationEntity[] = [];
 
+  #onStationPassesChanged: (() => void) | undefined;
+
+  #stationPassesChanged = () => this.#onStationPassesChanged?.();
+
   #onTrackedChange: ((name: string) => void) | undefined;
 
   viewer: Viewer;
@@ -108,9 +112,6 @@ export class SatelliteManager {
 
   /** Opening windows still in flight. */
   #opening = 0;
-
-  /** Catalog entries waiting to be instantiated, in build order. */
-  #queue: [string, CatalogEntry][] = [];
 
   #buildHandle: number | undefined;
 
@@ -180,6 +181,11 @@ export class SatelliteManager {
     this.#onCatalogChange = callback;
   }
 
+  /** A prediction arrived or the set of satellites contributing to a station's table changed. */
+  onStationPassesChanged(callback: () => void): void {
+    this.#onStationPassesChanged = callback;
+  }
+
   onTrackedChange(callback: (name: string) => void): void {
     this.#onTrackedChange = callback;
   }
@@ -229,6 +235,10 @@ export class SatelliteManager {
     const previous = this.#desired;
     this.#desired = desired;
 
+    if (previous.trackedSatellite !== desired.trackedSatellite) {
+      this.#applyTracked(desired.trackedSatellite);
+    }
+
     if (
       !sameValue(previous.enabledTags, desired.enabledTags) ||
       !sameValue(previous.enabledSatellites, desired.enabledSatellites) ||
@@ -247,10 +257,6 @@ export class SatelliteManager {
 
     if (!sameValue(previous.components, desired.components)) {
       this.#components.choose(desired.components);
-    }
-
-    if (previous.trackedSatellite !== desired.trackedSatellite) {
-      this.#applyTracked(desired.trackedSatellite);
     }
 
     this.#reconcileActive();
@@ -399,12 +405,12 @@ export class SatelliteManager {
       disposed = true;
     }
 
-    this.#queue = buildOrder(
+    const queue = buildOrder(
       [...target].filter(([key]) => !this.#active.has(key)),
       this.pendingTrackedSatellite || this.#pendingSelection || this.trackedSatellite || undefined,
     );
     this.#ready = [];
-    this.#requestOpeningWindows();
+    this.#requestOpeningWindows(queue);
     this.#build();
 
     // On any shrink, not only to zero: Cesium leaves glyph billboards behind in
@@ -430,7 +436,6 @@ export class SatelliteManager {
     while (this.#ready.length > 0) {
       const next = this.#ready.shift();
       if (!next) break;
-      this.#queue = this.#queue.filter(([queued]) => queued !== next.key);
       this.#instantiate(next.key, next.entry, next.chunk);
       // After at least one satellite, so a tiny budget still makes progress.
       if (performance.now() >= deadline) break;
@@ -452,6 +457,7 @@ export class SatelliteManager {
     this.#buildHandle = undefined;
     this.viewer.scene.requestRender();
     this.#resolveSettledIfDone();
+    this.#stationPassesChanged();
   }
 
   #resolveSettledIfDone(): void {
@@ -467,9 +473,10 @@ export class SatelliteManager {
    * All at once: the source coalesces a synchronous burst into one message and
    * replies in order, so the build consumes the front while the tail propagates.
    */
-  #requestOpeningWindows(): void {
+  #requestOpeningWindows(queue: [string, CatalogEntry][]): void {
+    const ready = this.#ready;
     const nowMs = JulianDate.toDate(this.viewer.clock.currentTime).getTime();
-    for (const [key, entry] of this.#queue) {
+    for (const [key, entry] of queue) {
       // From the element set, not a satrec: `sgp4init` per satellite here would
       // freeze the page. The sampler answers on its own exact grid.
       const periodMs = approximatePeriodMinutes(entry.record) * 60_000;
@@ -481,9 +488,9 @@ export class SatelliteManager {
         .samplerFor(this.#propagationKey(entry), entry.record)
         .samples(nowMs - periodMs * WINDOW_ORBITS_BACK, nowMs + periodMs * WINDOW_ORBITS_FORWARD)
         .then((chunk) => {
-          // The queue says whether this satellite is still wanted, and not replaced under its key.
-          if (chunk && chunk.positionsFixed.length > 0 && this.#queue.some(([queued, wanted]) => queued === key && wanted === entry)) {
-            this.#ready.push({ key, entry, chunk });
+          // A newer build can request the same entry for a different clock time.
+          if (ready === this.#ready && chunk && chunk.positionsFixed.length > 0) {
+            ready.push({ key, entry, chunk });
           }
         })
         .finally(() => {
@@ -494,11 +501,6 @@ export class SatelliteManager {
   }
 
   #instantiate(key: string, entry: CatalogEntry, chunk: SampleChunk): void {
-    // A reconcile during opening windows re-requests every queued satellite
-    // without cancelling the requests already out, so two replies can arrive for one key.
-    if (this.#active.has(key)) {
-      return;
-    }
     const sat = new SatelliteComponentCollection(
       this.viewer,
       entry,
@@ -508,6 +510,7 @@ export class SatelliteManager {
       chunk,
     );
     sat.props.passPredictor.mode = this.#desired.overpassMode;
+    sat.props.passPredictor.onChanged(this.#stationPassesChanged);
     sat.recordedSwathShown = () => this.#recordedSwathShown(entry.name);
     sat.show(this.#effectiveComponents());
     // After show(): `defaultEntity` is the first entity created, and it must not

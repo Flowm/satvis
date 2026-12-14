@@ -423,6 +423,7 @@ final class Session {
             layers: [baseLayer.rawValue],
             imagery: instrumentImagery.tokens,
             replayStation: replay.station,
+            replayLayer: replay.replayToken ?? "",
             terrain: terrain,
             starMap: starMap,
             unseen: unseen,
@@ -482,7 +483,6 @@ final class Session {
             baseLayer = base
         }
         instrumentImagery.set(scene.imagery)
-        replay.station = scene.replayStation
         terrain = scene.terrain
         starMap = scene.starMap
         pixelRatio = scene.pixelRatio
@@ -501,6 +501,7 @@ final class Session {
         // A link cuts, as its camera does.
         setProjection(scene.projection, animated: false)
         passes.setVisiting(scene.stations.map { GroundStation($0) })
+        replay.open(station: scene.replayStation, layer: scene.replayLayer)
         await catalog.open(preset: preset, activation: scene.activation, components: scene.components, named: named)
         guard generation == linkGeneration else {
             return

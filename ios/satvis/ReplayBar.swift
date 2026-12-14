@@ -78,7 +78,7 @@ struct ReplayBar: View {
     private func place(_ active: OverpassReplayModel.Active, at time: Double) -> OverpassReplay.Place<RecordedOverpass> {
         OverpassReplay.place(
             active.steps, time: time, start: { $0.overpass.start - OverpassReplay.leadMs }, end: \.overpass.end,
-            on: { $0.layer.token == active.on.layer.token && $0.station == active.station })
+            on: { $0.layer.token == active.on.layer.token && $0.stationID == active.stationID })
     }
 
     /// A step button's help.

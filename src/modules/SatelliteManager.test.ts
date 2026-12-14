@@ -1,8 +1,11 @@
-import { JulianDate, Matrix3 } from "@cesium/core";
+import { JulianDate, Matrix3, TimeInterval } from "@cesium/core";
 import { Entity, SceneMode, Transforms } from "@cesium/engine";
 import type { Viewer } from "@cesium/widgets";
+import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
+import { useSelectedEntity } from "@/composables/useSelectedEntity";
+import type { CesiumController } from "@/modules/CesiumController";
 import { parseGpPayload } from "@/modules/util/gp";
 import { InlinePassSource } from "@/modules/util/passSource";
 import { InlineSampleSource } from "@/modules/util/sampleSource";
@@ -83,6 +86,26 @@ describe("SatelliteManager", () => {
     expect(sats.activeSatellites.every((sat) => sat.componentNames.join() === "Point,Label")).toBe(true);
     // db9f546: a reconcile while windows were in flight built a satellite twice and leaked the first.
     expect(entityCount()).toBe(4);
+  });
+
+  test("a second build after a clock jump uses its own opening windows", async () => {
+    const { sats } = setup();
+    sats.reconcile(scene({ enabledTags: ["Test"] }));
+    const now = JulianDate.fromIso8601("2018-12-10T00:00:00Z");
+    sats.viewer.clock.currentTime = now;
+    sats.reconcile(scene({ enabledTags: ["Test"], components: ["Point", "Label"] }));
+    await sats.buildSettled();
+
+    expect(TimeInterval.contains(sats.getSatellite("NOAA 20")!.props.trajectory.interval!, now)).toBe(true);
+  });
+
+  test("a track-only link looks for its target in unloaded groups", () => {
+    const { sats } = setup();
+    const load = vi.spyOn(sats.catalog, "ensureAll").mockResolvedValue();
+    sats.reconcile(scene({ trackedSatellite: "UNLOADED" }));
+    expect(load).toHaveBeenCalledOnce();
+    sats.reconcile(scene({ trackedSatellite: "" }));
+    expect(load).toHaveBeenCalledOnce();
   });
 
   test("drops a satellite whose tag is switched off, and builds it again when it comes back", async () => {
@@ -193,6 +216,26 @@ describe("SatelliteManager", () => {
     expect(reported).toEqual([]);
     expect(track.mock.contexts).toEqual([sats.getSatellite("ISS (ZARYA)")]);
     track.mockRestore();
+  });
+
+  test("a selected station receives predictions while the clock is paused", async () => {
+    setActivePinia(createPinia());
+    const viewer = fakeViewer();
+    const sats = new SatelliteManager(viewer, { samples: new InlineSampleSource(), passes: new InlinePassSource() });
+    sats.addRecords(parseGpPayload(TLES), ["Test"]);
+    sats.reconcile(scene({ enabledTags: ["Test"], groundStations: [{ lat: 48.14, lon: 11.58, name: "Munich" }] }));
+    await sats.buildSettled();
+    sats.groundStations[0]!.select();
+    vi.useFakeTimers();
+    try {
+      const selected = useSelectedEntity({ viewer, sats } as CesiumController);
+      expect(selected.passesPending.value).toBe(true);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(selected.passesPending.value).toBe(false);
+      expect(selected.passes.value.length).toBeGreaterThan(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test("lists the drawn satellites' passes over a station once their prediction answers", async () => {

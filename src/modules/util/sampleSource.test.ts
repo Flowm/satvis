@@ -157,10 +157,14 @@ describe("WorkerSampleSource pool", () => {
       const pending = ask(source, "25544");
       await Promise.resolve();
 
-      vi.advanceTimersByTime(4000);
+      vi.advanceTimersByTime(3000);
+      const later = ask(source, "25544");
+      await Promise.resolve();
+      vi.advanceTimersByTime(1000);
 
-      expect(await pending).toBeDefined();
       expect(errors).toHaveBeenCalledTimes(1);
+      expect(await pending).toBeDefined();
+      expect(await later).toBeDefined();
     } finally {
       vi.useRealTimers();
     }

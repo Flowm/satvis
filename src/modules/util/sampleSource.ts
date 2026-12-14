@@ -214,7 +214,7 @@ export class WorkerSampleSource implements SampleSource {
         // eslint-disable-next-line unicorn/require-post-message-target-origin
         lane.worker.postMessage(request);
       }
-      this.#armSilenceTimer(lane);
+      if (lane.silenceTimer === undefined) this.#armSilenceTimer(lane);
     }
   }
 
