@@ -1,4 +1,4 @@
-import { computed, onScopeDispose, reactive, type Ref, shallowRef, watch } from "vue";
+import { computed, onScopeDispose, reactive, type Ref, shallowReactive, watch } from "vue";
 
 import { useController } from "@/composables/useController";
 import { useOverpassReplay } from "@/composables/useOverpassReplay";
@@ -55,10 +55,10 @@ export function useRecordedOverpasses(selection: Ref<Selection | null>, passes: 
   const pairsKey = computed(() => [...pairs.value.keys()].toSorted().join("\n"));
 
   // By pair, as `pairs` keys them.
-  const byPair = shallowRef(new Map<string, RecordedOverpass[]>());
-  const recorded = computed(() => [...byPair.value.values()].flat());
+  const byPair = shallowReactive(new Map<string, RecordedOverpass[]>());
+  const recorded = computed(() => [...byPair.values()].flat());
   /** Every pair asked about has answered, or failed to. */
-  const settled = computed(() => [...pairs.value.keys()].every((key) => byPair.value.has(key)));
+  const settled = computed(() => [...pairs.value.keys()].every((key) => byPair.has(key)));
   // Every pair's overpasses once listed: the passes empty while they are computed, as after a replay's jump.
   const listed = new Map<string, RecordedOverpass[]>();
   // The pictures' answer for each day granule of an overpass, by overpass.
@@ -73,20 +73,24 @@ export function useRecordedOverpasses(selection: Ref<Selection | null>, passes: 
       asking?.abort();
       const controller = new AbortController();
       asking = controller;
-      byPair.value = new Map([...pairs.value.keys()].flatMap((key) => (listed.has(key) ? [[key, listed.get(key)!]] : [])));
+      byPair.clear();
       for (const [key, { satellite, station, layer, latitude, longitude }] of pairs.value) {
-        if (listed.has(key)) continue;
+        const cached = listed.get(key);
+        if (cached) {
+          byPair.set(key, cached);
+          continue;
+        }
         const point = { latitude, longitude };
         void stationOverpasses(layer, point, controller.signal).then((overpasses) => {
           if (controller.signal.aborted) return;
           if (overpasses === undefined) {
             // Not kept in `listed`, so it is asked again; none for now, so the rest settle.
-            byPair.value = new Map(byPair.value).set(key, []);
+            byPair.set(key, []);
             return;
           }
           const entries = overpasses.map((overpass) => ({ pair: key, satellite, station, point, layer, overpass, day: isDayOverpass(overpass) }));
           listed.set(key, entries);
-          byPair.value = new Map(byPair.value).set(key, entries);
+          byPair.set(key, entries);
         });
       }
     },
