@@ -927,6 +927,9 @@ final class Session {
         for await stations in Observations({ self.passes.stations }) {
             globe.stations = shownMarkers
             perform(focus.stationsChanged(to: Set(stations.map(\.id))))
+            if let observer, let station = passes.station(observer) {
+                globe.moveObserver(latitude: station.latitude, longitude: station.longitude)
+            }
             // Alerts are for the saved stations only.
             alerts.forgetStations(except: Set(passes.saved.map(\.id)))
             // Not awaited: the next edit's pin waited out this plan, seconds over a

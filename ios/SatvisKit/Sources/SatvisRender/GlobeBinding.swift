@@ -26,6 +26,7 @@ protocol Globe: AnyObject {
     func prepare(_ satellites: [PointSatellite], labelled: Bool) async -> Prepared
     func setSatellites(_ prepared: Prepared)
     func setStarMap(faces: [Data])
+    var skyCamera: SkyCamera? { get }
     func enterSky(_ camera: SkyCamera, animated: Bool)
     func leaveSky(animated: Bool)
     func track(_ id: String, animated: Bool)
@@ -254,6 +255,16 @@ public final class GlobeBinding {
     public func enterSky(_ sky: SkyCamera, animated: Bool) {
         camera = .sky(sky)
         globe?.enterSky(sky, animated: animated)
+    }
+
+    /// Moves with an edited station, keeping the direction and zoom the observer chose.
+    public func moveObserver(latitude: Double, longitude: Double) {
+        guard case .sky(let initial) = camera, initial.latitude != latitude || initial.longitude != longitude else { return }
+        var sky = globe?.skyCamera ?? initial
+        sky.latitude = latitude
+        sky.longitude = longitude
+        sky.groundHeight = 0
+        enterSky(sky, animated: false)
     }
 
     /// Back to the globe camera (`GlobeRenderer.leaveSky`).
