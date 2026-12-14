@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import SatvisCore
+import SatvisData
 
 /// How a replay's camera watches the overpass (ADR 0023): tracking the satellite chases its swath.
 enum ReplayCamera: String, CaseIterable, Identifiable {
@@ -149,7 +150,7 @@ final class OverpassReplayModel {
             }
             let station = station
             asking = Task {
-                let overpasses = await GranuleService.shared.stationOverpasses(on.layer, point: point)
+                let overpasses = await StationListings.shared.overpasses(on.layer, point: point)
                 guard !Task.isCancelled else {
                     return
                 }

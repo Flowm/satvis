@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import SatvisCore
+import SatvisData
 
 /// The overpasses the catalogues list for a panel's Passes table (ADR 0023): of every
 /// active satellite with a granule layer over a selected station, or of a selected
@@ -67,7 +68,7 @@ final class RecordedOverpasses {
         while !Task.isCancelled {
             await withTaskGroup(of: (Pair, [Overpass]?).self) { group in
                 for pair in pairs {
-                    group.addTask { (pair, await GranuleService.shared.stationOverpasses(pair.layer, point: pair.point)) }
+                    group.addTask { (pair, await StationListings.shared.overpasses(pair.layer, point: pair.point)) }
                 }
                 for await (pair, overpasses) in group where !Task.isCancelled {
                     // Not kept when it failed, so it is asked again; none for now, so the rest settle.
@@ -78,7 +79,7 @@ final class RecordedOverpasses {
                     }
                 }
             }
-            try? await Task.sleep(for: .seconds(GranuleService.stationTTL))
+            try? await Task.sleep(for: .seconds(StationListings.lifetime))
         }
     }
 

@@ -2,11 +2,16 @@ import CoreGraphics
 import Foundation
 import ImageIO
 import SatvisCore
+import SatvisData
 import SatvisRender
 import os
 import simd
 
 nonisolated private let log = Logger(subsystem: "org.frcy.app.satvis", category: "granules")
+
+extension StationListings {
+    static let shared = StationListings(load: GranuleService.stationOverpasses)
+}
 
 /// Asks the granule catalogues and the picture services (ADR 0023): the web app's
 /// `fetchGranules`, `gibsHasGranule`, `granulePictures.ts`, `overpassReplay.ts`'s
@@ -60,16 +65,6 @@ actor GranuleService {
     /// Degrees of longitude past which a granule is pictured in polar stereographic where
     /// its provider draws that (EUMETView), and gets no picture otherwise.
     nonisolated private static let pictureMaxSpan = 90.0
-
-    /// Visiting stations have a new id on each open. The catalogue only sees the layer and point.
-    private struct StationQuery: Hashable {
-        var layer: SatelliteDetails.GranuleLayer
-        var point: GroundPoint
-    }
-
-    nonisolated static let stationTTL: TimeInterval = 600
-    private var stations: [StationQuery: (until: Date, overpasses: [Overpass])] = [:]
-    private var nextCleanup = Date.distantPast
 
     private struct DayListing {
         var task: Task<[Granule]?, Never>
@@ -129,20 +124,10 @@ actor GranuleService {
 
     /// The overpasses over `point` in the last month, by day and by night,
     /// oldest first; nil where the catalogue does not answer.
-    func stationOverpasses(_ layer: SatelliteDetails.GranuleLayer, point: GroundPoint) async -> [Overpass]? {
-        let date = Date()
-        if date >= nextCleanup {
-            stations = stations.filter { $0.value.until > date }
-            nextCleanup = date.addingTimeInterval(Self.stationTTL)
-        }
-        let key = StationQuery(layer: layer, point: point)
-        if let listing = stations[key], listing.until > date { return listing.overpasses }
-        let now = date.timeIntervalSince1970 * 1000
+    nonisolated fileprivate static func stationOverpasses(_ layer: SatelliteDetails.GranuleLayer, point: GroundPoint) async -> [Overpass]? {
+        let now = Date().timeIntervalSince1970 * 1000
         let query = GranuleQuery(layer, start: now - OverpassReplay.stationDays * Self.day, end: now, point: point)
-        guard let granules = await granules(query) else { return nil }
-        let overpasses = GranuleCatalogue.overpasses(granules)
-        stations[key] = (date.addingTimeInterval(Self.stationTTL), overpasses)
-        return overpasses
+        return await shared.granules(query).map(GranuleCatalogue.overpasses)
     }
 
     /// The satellite's overpasses by day from a day before `around` to a day after it, or
