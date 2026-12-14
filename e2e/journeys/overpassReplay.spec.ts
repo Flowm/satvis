@@ -93,7 +93,7 @@ test("the second of two stations with the same label survives a replay reload", 
   await page.getByRole("button", { name: "Show passes" }).nth(1).click();
   await page.getByRole("button", { name: "Replay the last imaged overpass" }).click();
   await expect.poll(() => param(page, "replay")).toBe("Munich_2");
-  await expect.poll(() => param(page, "time")).toMatch(/^2026-10-05T/);
+  expect(param(page, "time")).toMatch(/^2026-10-05T/);
   const point = page.waitForRequest((request) => new URL(request.url()).searchParams.has("point"));
   await page.reload();
   expect(new URL((await point).url()).searchParams.get("point")).toBe("13.405,52.52");

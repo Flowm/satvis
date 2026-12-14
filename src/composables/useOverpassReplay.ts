@@ -176,7 +176,10 @@ export function useOverpassReplay() {
     satStore.activateSatellite(to.satellite, cc.sats.catalog);
     cesiumStore.toggleInstrumentImagery(to.layer.token, true);
     shared!.setTarget(to.station, to.layer.token, to.point);
-    cc.replay({ ...stationReplay(to.overpass, to.point, to.satellite), multiplier }, shared!.camera.value);
+    const plan = stationReplay(to.overpass, to.point, to.satellite);
+    // A link copied before the clock's next throttled write needs the pass time too.
+    cesiumStore.setTime(new Date(plan.time).toISOString());
+    cc.replay({ ...plan, multiplier }, shared!.camera.value);
   }
 
   /** Starts a replay of `first`, in place of the one on, its bar stepping through `steps` (replaySteps). */

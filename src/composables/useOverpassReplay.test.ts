@@ -35,13 +35,20 @@ test("only an explicit replay step switches layers, and removing the layer or st
   const app = createApp({}).provide(controllerKey, controller as unknown as CesiumController);
   const { replay, start, stepTo } = app.runWithContext(useOverpassReplay);
   const step = (satellite: string) =>
-    ({ layer: { token: "cmr:" + satellite }, satellite, station: "Munich", point: { latitude: 48, longitude: 11 }, overpass: { start: 1000 } }) as RecordedOverpass;
+    ({
+      layer: { token: "cmr:" + satellite },
+      satellite,
+      station: "Munich",
+      point: { latitude: 48, longitude: 11 },
+      overpass: { start: Date.parse("2026-10-05T10:00Z") },
+    }) as RecordedOverpass;
   const b = step("B");
   const c = step("C");
   const paris = { ...step("A"), station: "Paris", point: { latitude: 49, longitude: 2 } };
   const munich = { name: "Munich", lat: 48, lon: 11 };
   stations.setGroundStations([munich, { name: "Paris", lat: 49, lon: 2 }]);
   start(b, [b, c, paris]);
+  expect(store.time).toBe("2026-10-05T09:55Z");
   await nextTick();
   expect(replay.value?.steps).toHaveLength(3);
   stations.setGroundStations([munich, { name: "Paris", lat: 50, lon: 2 }]);
