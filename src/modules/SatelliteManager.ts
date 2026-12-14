@@ -300,11 +300,8 @@ export class SatelliteManager {
       this.#retracking = undefined;
       return;
     }
-    if (name === this.trackedSatellite) {
-      return;
-    }
-    // An unknown name stays pending until catalog coverage loads its entry.
-    this.pendingTrackedSatellite = name;
+    // Back can return to the current target while a different one is still loading.
+    this.pendingTrackedSatellite = name === this.trackedSatellite ? undefined : name;
   }
 
   /** Only the groups the activation state needs load now; the rest load on demand. */
