@@ -599,7 +599,7 @@ try {
       "sats=NOAA+20+(JPSS-1)&imagery=gibs:VIIRS_NOAA20_CorrectedReflectance_TrueColor_Granule&replay=Munich&time=2026-11-20T09:49Z&elements=Point,Label,Ground+track+fan",
     ],
   ];
-  // What analytics may see of a link: ground stations to the whole degree.
+  // Analytics gets whole-degree station coordinates and redacted replay labels.
   const { sanitizePostHogUrl } = await runner.import("/src/modules/util/posthogPrivacy.ts");
   const sanitized = [
     "https://satvis.space/",

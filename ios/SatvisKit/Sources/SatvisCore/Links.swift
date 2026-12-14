@@ -567,10 +567,9 @@ func date(minuteISO: String) -> Date? {
     return try? Date(String(minuteISO.dropLast()) + ":00Z", strategy: .iso8601)
 }
 
-/// What analytics may see of a link (src/modules/util/posthogPrivacy.ts): its
-/// ground stations cut to the whole degree, which is all a usage count needs.
+/// Truncates station coordinates to whole degrees and redacts replay labels,
+/// which can also contain coordinates (src/modules/util/posthogPrivacy.ts).
 public func sanitizedForAnalytics(_ url: String) -> String {
-    // An unnamed station's replay label is its coordinates in the device's locale.
     url.replacing(/([?&]replay=)[^&#]*/) { $0.output.1 + "redacted" }.replacing(/([?&]gs=)([^&#]*)/) { station in
         station.output.1
             + station.output.2.replacing(/([+-]?)(\d*)\.\d+/) { number in

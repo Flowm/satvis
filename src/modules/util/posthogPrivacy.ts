@@ -19,7 +19,7 @@ function sanitizeGroundStationParameter(_match: string, prefix: string, value: s
   return `${prefix}${value.replace(DECIMAL_NUMBER, stripDecimalPlaces)}`;
 }
 
-/** An unnamed station’s replay label is its coordinates in the device’s locale. */
+/** Truncates station coordinates to whole degrees and redacts replay labels, which can also contain coordinates. */
 export function sanitizePostHogUrl(url: string): string {
   return url.replace(GROUND_STATION_PARAMETER, sanitizeGroundStationParameter).replace(/([?&]replay=)[^&#]*/g, "$1redacted");
 }
