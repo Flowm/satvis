@@ -161,6 +161,15 @@ scripts/release-check.sh
 grep -q '^--read-only validate --platform IOS --version 2.0 ' calls
 grep -q '^--read-only validate --platform MAC_OS --version 1.1 ' calls
 
+reject env IOS_VERSION=bad scripts/release-check.sh
+grep -q 'Invalid ios version' output
+[[ $(wc -l <calls) -eq 1 ]]
+grep -q '^--read-only validate --platform MAC_OS --version 1.1 ' calls
+reject env MACOS_VERSION=bad scripts/release-check.sh
+grep -q 'Invalid macos version' output
+[[ $(wc -l <calls) -eq 1 ]]
+grep -q '^--read-only validate --platform IOS --version 2.0 ' calls
+
 # One opaque and one transparent pixel. Exercise macOS sips on real files.
 echo iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVQI12NgYGAAAAAEAAEnNCcKAAAAAElFTkSuQmCC | base64 -D >rgb.png
 echo iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVQI12NgAAIAAAUAAeImBZsAAAAASUVORK5CYII= | base64 -D >alpha.png
