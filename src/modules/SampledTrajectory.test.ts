@@ -4,7 +4,9 @@ import dayjs from "dayjs";
 import { propagate } from "satellite.js";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
+import { drawablePositions } from "@/modules/util/drawablePositions";
 import { createSatrec, parseGpPayload, type GpRecord } from "@/modules/util/gp";
+import { BatchedLine } from "@/modules/util/PolylineBatch";
 import { InlineSampleSource, type SampleChunk, type TrajectorySampler } from "@/modules/util/sampleSource";
 
 import Orbit from "./Orbit";
@@ -136,6 +138,20 @@ describe("SampledTrajectory", () => {
     expect(positions).toHaveLength(times.length);
     expect(JulianDate.secondsDifference(times[0]!, T0)).toBeGreaterThanOrEqual(0);
     expect(JulianDate.secondsDifference(times.at(-1)!, T0)).toBeLessThanOrEqual(600);
+  });
+
+  test("a packed track keeps the interpolated head and the same samples after scratch reuse", async () => {
+    const { trajectory, periodSeconds } = issTrajectory();
+    await trajectory.ensure(T0);
+    const scratch: Cartesian3[] = [];
+    for (const seconds of [0, 17, -45]) {
+      const start = JulianDate.addSeconds(T0, seconds, new JulianDate());
+      const end = JulianDate.addSeconds(start, periodSeconds, new JulianDate());
+      const expected = drawablePositions([trajectory.position(start), ...trajectory.samplesBetween(start, end).positions]);
+      const line = new BatchedLine(trajectory.positionsForTrack(start, scratch));
+      trajectory.positionsForTrack(JulianDate.addSeconds(start, 120, new JulianDate()), scratch);
+      expect(line.points).toEqual(new BatchedLine(expected).points);
+    }
   });
 
   // Callers see this from the position count alone; a degenerate pair stopped Cesium's

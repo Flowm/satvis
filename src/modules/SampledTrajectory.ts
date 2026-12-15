@@ -125,15 +125,6 @@ export class SampledTrajectory {
     return { times, positions: values as Cartesian3[] };
   }
 
-  #positionsBetween(start: JulianDate, end: JulianDate): Cartesian3[] {
-    const grid = this.#grid;
-    if (grid) {
-      return grid.samplesBetween(start, end).positions;
-    }
-    const fixed = this.#data?.fixed;
-    return fixed ? (fixed.getRawValues(start, end) as Cartesian3[]) : [];
-  }
-
   /**
    * Metres from the Earth's centre to the nearest and the farthest of its samples
    * (`GridPositionProperty.radiusRange`); undefined once `fixed` has taken over, or before a sample.
@@ -262,13 +253,14 @@ export class SampledTrajectory {
   /**
    * One orbit ahead of `start`, from the raw samples. The head is interpolated: the
    * first sample can sit a step (about 45 s, 350 km) ahead of the satellite. A lone head
-   * is skipped as in `positionsForNextOrbit`.
+   * is skipped as in `positionsForNextOrbit`. When given scratch space, the returned
+   * points last only until its next use.
    */
-  positionsForTrack(start: JulianDate): Cartesian3[] {
+  positionsForTrack(start: JulianDate, scratch?: Cartesian3[]): Cartesian3[] {
     if (!this.#data) return [];
     const end = JulianDate.addSeconds(start, this.#orbit.orbitalPeriod * 60, new JulianDate());
-    // The grid always exists, so the fixed path never creates a sampled property.
-    return drawablePositions([this.position(start), ...this.#positionsBetween(start, end)]);
+    const samples = this.#grid?.positionsBetween(start, end, scratch) ?? (this.#data.fixed?.getRawValues(start, end) as Cartesian3[] | undefined);
+    return drawablePositions(samples ?? [], this.position(start));
   }
 
   /** Each fixed-frame sample of the window and its seconds after `time`, for the render pacer. */

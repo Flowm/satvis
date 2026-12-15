@@ -221,4 +221,16 @@ describe("GridPositionProperty", () => {
     // Clamped to what is held, not padded.
     expect(property.samplesBetween(at(-5 * STEP), at(100 * STEP)).positions).toHaveLength(10);
   });
+
+  test("reuses positions across track cuts and drops the stale tail", () => {
+    const property = filled();
+    const scratch = property.positionsBetween(at(0), at(4 * STEP));
+    const first = scratch[0];
+    const next = property.positionsBetween(at(7 * STEP), at(12 * STEP), scratch);
+    expect(next[0]).toBe(first);
+    expect(next).toEqual(property.samplesBetween(at(7 * STEP), at(9 * STEP)).positions);
+    expect(property.positionsBetween(at(20 * STEP), at(30 * STEP), scratch)).toEqual([]);
+    property.reset(ANCHOR_MS, STEP);
+    expect(property.positionsBetween(at(0), at(STEP), [new Cartesian3()])).toEqual([]);
+  });
 });

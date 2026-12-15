@@ -39,7 +39,7 @@ import { defaultViewDistance } from "@/config/defaultView";
 import { modelLevel } from "@/config/modelLevels";
 import { ORBIT_CLASS_COLOR, type OrbitClass } from "@/config/orbitClass";
 import type { ModelLod } from "@/config/satelliteMetadata";
-import { drawable } from "@/modules/util/drawablePositions";
+import { drawable, MIN_DRAWABLE_POSITIONS } from "@/modules/util/drawablePositions";
 import { GroundTrack, type GroundTrackBatch, RIBBON_COLOR } from "@/modules/util/GroundTrackBatch";
 import { satellitePath } from "@/modules/util/MapPathVisualizer";
 import { BatchedLine, type PolylineBatch } from "@/modules/util/PolylineBatch";
@@ -438,9 +438,12 @@ function fitsDrawing(component: Component, host: ComponentHost): boolean {
   return drawnAsPath(host) ? component instanceof Entity : component instanceof BatchedLine;
 }
 
+/** BatchedLine copies its points before the next satellite reuses them. */
+const trackSamples: Cartesian3[] = [];
+
 function orbitTrackLine(host: ComponentHost, time: JulianDate): BatchedLine | undefined {
-  const positions = drawable(host.props.trajectory.positionsForTrack(time));
-  return positions && new BatchedLine(positions);
+  const positions = host.props.trajectory.positionsForTrack(time, trackSamples);
+  return positions.length >= MIN_DRAWABLE_POSITIONS ? new BatchedLine(positions) : undefined;
 }
 
 /** Keyed by the config list, so a component without a kind is a compile error. */

@@ -52,13 +52,15 @@ export class BatchedLine {
   constructor(positions: readonly Cartesian3[]) {
     const count = Math.min(positions.length, POINTS_PER_SLOT - 1);
     this.points = new Float32Array(count * 3);
-    let radius = 0;
+    let radiusSquared = 0;
     for (let i = 0; i < count; i += 1) {
       const { x, y, z } = positions[i]!;
-      this.points.set([x, y, z], i * 3);
-      radius = Math.max(radius, Math.hypot(x, y, z));
+      this.points[i * 3] = x;
+      this.points[i * 3 + 1] = y;
+      this.points[i * 3 + 2] = z;
+      radiusSquared = Math.max(radiusSquared, x * x + y * y + z * z);
     }
-    this.radius = radius;
+    this.radius = Math.sqrt(radiusSquared);
   }
 }
 
