@@ -247,6 +247,11 @@ export class SatelliteManager {
       void this.#ensureCatalogCoverage();
     }
 
+    this.#reconcileActive(previous);
+  }
+
+  #updateSurvivors(previous: DesiredScene): void {
+    const desired = this.#desired;
     if (!sameValue(previous.groundStations, desired.groundStations)) {
       this.#applyGroundStations(desired.groundStations);
     }
@@ -258,8 +263,6 @@ export class SatelliteManager {
     if (!sameValue(previous.components, desired.components)) {
       this.#components.choose(desired.components);
     }
-
-    this.#reconcileActive();
   }
 
   #applyOverpassMode(mode: string): void {
@@ -379,16 +382,16 @@ export class SatelliteManager {
     }
   }
 
-  #reconcileActive(): void {
+  #reconcileActive(previous?: DesiredScene): void {
     const target = this.#activeTargetEntries();
 
-    let disposed = false;
+    const disposed: SatelliteComponentCollection[] = [];
     for (const [key, sat] of this.#active) {
       // An entry replaced under its key is built again.
       if (target.get(key) === sat.props.entry) {
         continue;
       }
-      if (sat.isTracked) {
+      if (this.viewer.trackedEntity && sat.isTracked) {
         // Replaced under its key: tracked again once rebuilt.
         if (target.has(key)) {
           this.#retracking = sat.props.name;
@@ -397,10 +400,24 @@ export class SatelliteManager {
         // Before dispose, so Cesium keeps no dangling trackedEntity.
         this.viewer.trackedEntity = undefined;
       }
-      sat.dispose();
+      disposed.push(sat);
       this.#active.delete(key);
-      disposed = true;
     }
+
+    if (disposed.length) {
+      // Cesium splices its entity array on each removal. Start at the end and
+      // let the visualizers process the whole group in one collection change.
+      this.viewer.entities.suspendEvents();
+      try {
+        for (let i = disposed.length - 1; i >= 0; i--) disposed[i]!.dispose();
+      } finally {
+        this.viewer.entities.resumeEvents();
+      }
+    }
+
+    // A bookmark can change both groups and layers. Creating the new orbits
+    // before removing the old group would throw most of them away immediately.
+    if (previous) this.#updateSurvivors(previous);
 
     const queue = buildOrder(
       [...target].filter(([key]) => !this.#active.has(key)),
@@ -412,7 +429,7 @@ export class SatelliteManager {
 
     // On any shrink, not only to zero: Cesium leaves glyph billboards behind in
     // proportion to the labels removed. The helper gates itself on pool size.
-    if (disposed) {
+    if (disposed.length) {
       CesiumCleanupHelper.cleanup(this.viewer);
     }
   }
@@ -534,6 +551,7 @@ export class SatelliteManager {
 
   /** Derived from Cesium; set it through reconcile. */
   get trackedSatellite(): string {
+    if (!this.viewer.trackedEntity) return "";
     for (const sat of this.#active.values()) {
       if (sat.isTracked) {
         return sat.props.name;

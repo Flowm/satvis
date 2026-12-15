@@ -9,6 +9,8 @@
 import { Cartesian3, type JulianDate } from "@cesium/core";
 import { type Entity, type EntityCluster, type EntityCollection, HeightReference, type PointGraphics, type PointPrimitive, PointVisualizer, type Property } from "@cesium/engine";
 
+import { indexVisualizerItems } from "./visualizerItems";
+
 /** PointVisualizer's per-entity record, with whether the fast path may take it. */
 interface Item {
   entity: Entity;
@@ -60,6 +62,7 @@ export class ConstantStylePointVisualizer extends PointVisualizer {
   /** Draws the points of `collection`'s entities into `cluster`, as PointVisualizer does. */
   constructor(cluster: EntityCluster, collection: EntityCollection) {
     super(cluster, collection);
+    indexVisualizerItems(this);
     this.#collection = collection;
     // Registered after the base class's listener, so a changed entity's item exists.
     collection.collectionChanged.addEventListener(this.#onCollectionChanged, this);

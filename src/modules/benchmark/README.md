@@ -303,6 +303,23 @@ untracked group. Wait for `cc.sats.buildSettled()` and a rendered frame.
   of it in the draw. Each batch should now submit
   `liveLines * POINTS_PER_SLOT - 1` segment instances while nonempty.
 
+### Changing groups in 3D
+
+Run `pnpm build && PORT=5275 pnpm preview` on a free port. In another terminal
+use the same port for the group change regression.
+
+```bash
+E2E_PORT=5275 SATVIS_BENCH_GROUPS=1 pnpm test:e2e:gpu e2e/regressions/groupChange.spec.ts
+```
+
+Both cases keep the last 120 of 12,000 synthetic satellites. The first keeps
+both orbit layers enabled. The second starts with points and enables both
+layers in the same change, as a bookmark can. Compare median `elapsed` in
+milliseconds across runs. Timing starts after the previous frame's GPU work
+and ends when the next render call returns. Include that call because Cesium
+disposes geometry updaters on the next tick. Without the flag the test uses
+100 satellites and checks which entities and components survive.
+
 ### Propagation
 
 **Idle ticks.** Open `?tags=Active&elements=Point&fps=true` at ×1 and let the

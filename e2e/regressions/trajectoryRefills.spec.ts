@@ -1,31 +1,13 @@
-import { readFileSync } from "node:fs";
-
 import { ClockStep } from "@cesium/core";
 
-import { openApp } from "../support/app";
+import { openSatelliteGroup } from "../support/satelliteGroup";
 import { expect, test } from "../support/test";
 
 const count = 500;
 const steps = process.env.SATVIS_BENCH_REFILLS ? 720 : 4;
 
 test("satellite positions keep a stable listener count as the clock advances", async ({ page }) => {
-  const base = JSON.parse(readFileSync(new URL("../fixtures/gp/resource.json", import.meta.url), "utf8"))[0];
-  const records = Array.from({ length: count }, (_, i) => ({
-    ...base,
-    OBJECT_NAME: "Test " + i,
-    NORAD_CAT_ID: 70000 + i,
-    INCLINATION: [25, 52, 53, 70, 87, 98][i % 6],
-    MEAN_MOTION: 14 + i / 1000,
-    MEAN_ANOMALY: (i * 137.5) % 360,
-    RA_OF_ASC_NODE: (i * 0.203) % 360,
-  }));
-  await openApp(page, "tags=Resource&elements=Point&scene=3D&bench=true", {
-    renderScale: 1,
-    setup: async (target) => {
-      await target.route("**/api/gp/resource.json", (route) => route.fulfill({ json: records }));
-    },
-  });
-  await page.waitForFunction(() => "bench" in window);
+  await openSatelliteGroup(page, count);
 
   const run = await page.evaluate(
     async ({ frameCount, clockStep }) => {

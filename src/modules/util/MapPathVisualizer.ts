@@ -1,6 +1,8 @@
 import { Cartesian3, Ellipsoid, GeographicProjection, JulianDate, OrthographicOffCenterFrustum } from "@cesium/core";
 import { type Entity, type EntityCollection, PathVisualizer, type Scene, SceneMode } from "@cesium/engine";
 
+import { indexVisualizerItems } from "./visualizerItems";
+
 interface SatellitePath {
   /** Upper bound in the fixed frame, metres per second. */
   speed: number;
@@ -52,6 +54,7 @@ export class MapPathVisualizer extends PathVisualizer {
 
   constructor(scene: Scene, collection: EntityCollection) {
     super(scene, collection);
+    indexVisualizerItems(this);
     this.#scene = scene;
     this.#remove = collection.collectionChanged.addEventListener((_collection, _added, removed, changed) => {
       // A trajectory can refill even with the clock paused.

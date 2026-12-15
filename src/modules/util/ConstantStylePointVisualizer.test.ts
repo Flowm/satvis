@@ -50,10 +50,28 @@ function world(Visualizer: typeof PointVisualizer) {
         ];
       }),
     );
-  return { visualizer, plain, pulsing, toggled, drawn };
+  return { visualizer, entities, plain, pulsing, toggled, drawn };
 }
 
 describe("ConstantStylePointVisualizer", () => {
+  test("refreshes the points after bulk removal and reusing a satellite id", () => {
+    const { entities, visualizer, plain, pulsing, drawn } = world(ConstantStylePointVisualizer);
+    visualizer.update(START);
+    entities.suspendEvents();
+    entities.remove(plain);
+    entities.remove(pulsing);
+    entities.resumeEvents();
+    visualizer.update(at(1));
+    expect(drawn().plain).toBeUndefined();
+    expect(drawn().pulsing).toBeUndefined();
+    expect(drawn().toggled).toBeDefined();
+
+    entities.add(plain);
+    visualizer.update(at(2));
+    expect(drawn().plain?.position.y).toBe(2000);
+    expect(drawn().pulsing).toBeUndefined();
+  });
+
   test("draws what Cesium's PointVisualizer draws, tick by tick", () => {
     const cesium = world(PointVisualizer);
     const ours = world(ConstantStylePointVisualizer);
