@@ -246,6 +246,28 @@ Each set is differenced against its largest strict subset measured at the same
 count and clock, on `cpuMs`. In a cumulative sweep that is the cost of the
 component just added. In an isolated sweep it is the component's cost over Point.
 
+### Orbits on the 2D map
+
+Open `?scene=2D&bench=true` at the same zoom and drawing buffer size in each build.
+Use the same catalog and clock time. Inclination matters because the map stretches
+the path near the poles.
+
+```js
+await bench.run({
+  satelliteCounts: [1500],
+  componentSets: [["Point"], ["Point", "Orbit"], ["Point", "Orbit track"]],
+  clockMultipliers: [1],
+  sampleMs: 10000,
+});
+```
+
+Check `drawn`, then compare fps and the frame's CPU time. In 2D, Cesium samples
+the paths in the fixed frame. The map reuses each projected line until its ends
+or the vertex at the clock could move half a device pixel. Nearby updates run
+together because a change in one line's vertex count can rebuild the buffers for
+all of them. Check the slow frames too. Tracking, zooming in and faster playback
+leave less work to skip.
+
 ### Propagation
 
 **Idle ticks.** Open `?tags=Active&elements=Point&fps=true` at ×1 and let the
