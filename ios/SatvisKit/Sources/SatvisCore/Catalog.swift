@@ -18,6 +18,10 @@ public struct CatalogEntry: Sendable, Hashable, Identifiable {
 /// Catalog).
 public struct Catalog: Sendable {
     public private(set) var entries: [String: CatalogEntry] = [:]
+    /// The entries by name, then by id: sorted when a satellite comes or goes,
+    /// rather than once a list. Sorting 17,000 by name took 10 ms of an M4 Pro
+    /// each time a satellite was switched on or tracked.
+    private var byName: [CatalogEntry] = []
 
     public init() {}
 
@@ -93,6 +97,7 @@ public struct Catalog: Sendable {
     @discardableResult
     public mutating func add(_ records: [GPRecord], tags: [String], group: String) -> Bool {
         var changed = false
+        var arrived = false
         // One copy each, which the group's new entries share.
         let tagSet = Set(tags)
         let groups: Set = [group]
@@ -104,6 +109,7 @@ public struct Catalog: Sendable {
             guard var entry = entries[id] else {
                 entries[id] = CatalogEntry(id: id, record: record, tags: tagSet, groups: groups)
                 changed = true
+                arrived = true
                 continue
             }
             let before = entry
@@ -126,13 +132,26 @@ public struct Catalog: Sendable {
             entry.groups.remove(group)
             if entry.groups.isEmpty {
                 entries[id] = nil
+                arrived = true
             } else {
                 entry.tags = self.tags(of: entry.groups)
                 entries[id] = entry
             }
             changed = true
         }
+        if arrived {
+            let values = Array(entries.values)
+            byName = values.indices.sorted { values[$0].name != values[$1].name ? values[$0].name < values[$1].name : values[$0].id < values[$1].id }
+                .map { values[$0] }
+        } else if changed {
+            byName = byName.map { entries[$0.id]! }
+        }
         return changed
+    }
+
+    /// The entries that pass `isIncluded`, by name.
+    public func entriesByName(where isIncluded: (CatalogEntry) -> Bool) -> [CatalogEntry] {
+        byName.filter(isIncluded)
     }
 
     /// What the groups serving an entry tag it with.
@@ -141,7 +160,7 @@ public struct Catalog: Sendable {
     }
 
     public func entries(tagged tag: String) -> [CatalogEntry] {
-        entries.values.filter { $0.tags.contains(tag) }.sorted { $0.name < $1.name }
+        entriesByName { $0.tags.contains(tag) }
     }
 
     /// By name or catalog number, ignoring case: what the browser's search box finds.
@@ -150,7 +169,7 @@ public struct Catalog: Sendable {
         guard !needle.isEmpty else {
             return []
         }
-        return entries.values.filter { $0.name.uppercased().contains(needle) || $0.satnum == needle }.sorted { $0.name < $1.name }
+        return entriesByName { $0.name.uppercased().contains(needle) || $0.satnum == needle }
     }
 }
 
@@ -186,7 +205,7 @@ public struct Activation: Sendable, Equatable {
     }
 
     public func active(in catalog: Catalog, tracked: String? = nil) -> [CatalogEntry] {
-        catalog.entries.values.filter { isActive($0, tracked: tracked) }.sorted { $0.name < $1.name }
+        catalog.entriesByName { isActive($0, tracked: tracked) }
     }
 
     /// A whole group on or off. Turning it on takes back every opt-out inside it;
