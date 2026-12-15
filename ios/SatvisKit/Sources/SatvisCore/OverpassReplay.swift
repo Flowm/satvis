@@ -198,10 +198,18 @@ public enum PassTableRow: Sendable, Hashable, Identifiable {
     case pass(Pass, recorded: RecordedOverpass?)
     case recorded(RecordedOverpass)
 
-    public var id: String {
+    /// A row's identity in the list. Its parts rather than a string made of them:
+    /// a list asks every row's, every second, and printing the station's UUID and
+    /// the start for 65,000 passes took 17 ms of an M4 Pro.
+    public enum ID: Hashable, Sendable {
+        case pass(satellite: String, station: UUID, start: Double)
+        case recorded(String)
+    }
+
+    public var id: ID {
         switch self {
-        case .pass(let pass, _): "\(pass.satellite)|\(pass.stationID)|\(pass.start)"
-        case .recorded(let entry): "recorded-\(entry.id)"
+        case .pass(let pass, _): .pass(satellite: pass.satellite, station: pass.stationID, start: pass.start)
+        case .recorded(let entry): .recorded(entry.id)
         }
     }
 
