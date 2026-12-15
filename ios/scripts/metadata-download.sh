@@ -17,10 +17,11 @@ for platform in $platforms; do
     echo "No $name $version text. Kept the local draft and saved the pull in $empty/"
     continue
   fi
+  [[ -s "$pull/app-info/en-US.json" && -s "$pull/version/$version/en-US.json" ]] ||
+    fail "Missing en-US metadata for $name $version"
   info=("$pull/app-info/"*.json)
-  (( ${#info[@]} )) || fail "Missing shared app info for $name $version"
   for file in "${files[@]}" "${info[@]}"; do
-    jq -e 'select(type == "object" and length > 0)' "$file" >"$stage/formatted"
+    jq -es 'select(length == 1) | .[0] | select(type == "object" and length > 0)' "$file" >"$stage/formatted"
     mv "$stage/formatted" "$file"
   done
   if [[ ! -d "$stage/next" ]]; then

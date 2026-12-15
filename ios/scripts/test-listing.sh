@@ -45,6 +45,12 @@ case "$1 $2" in
     if [[ ! -f "empty-$4" ]]; then
       mkdir -p "$8/version/$6"
       echo "{\"description\":\"$4-$6\"}" >"$8/version/$6/en-US.json"
+    fi
+    if [[ -n "${PARTIAL_DIR:-}" ]]; then
+      mv "$8/$PARTIAL_DIR/en-US.json" "$8/$PARTIAL_DIR/fr-FR.json"
+      if [[ -n "${EMPTY_US:-}" ]]; then
+        printf '%s' "$EMPTY_US" >"$8/$PARTIAL_DIR/en-US.json"
+      fi
     fi ;;
   "metadata validate")
     [[ -s "$4/app-info/en-US.json" && ! -f "$4/version/1.0/en-US.json" ]] ;;
@@ -96,6 +102,13 @@ touch fail-MAC_OS
 reject scripts/metadata-download.sh
 cmp original metadata/ios/2.0/en-US.json
 rm fail-MAC_OS
+for dir in app-info version/2.0; do
+  for content in '' ' ' '{}'; do
+    reject env PLATFORM=ios PARTIAL_DIR="$dir" EMPTY_US="$content" scripts/metadata-download.sh
+    cmp original metadata/ios/2.0/en-US.json
+    cmp original metadata/app-info/en-US.json
+  done
+done
 scripts/metadata-download.sh
 cmp original metadata/ios/1.0/en-US.json
 cmp original build/previous-metadata.*/metadata/ios/2.0/en-US.json
