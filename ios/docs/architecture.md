@@ -3,6 +3,21 @@
 The app part by part: where each part lives, why it is built so, and what has to
 change with it. `../AGENTS.md` has the module map and how to build and test.
 
+## App target
+
+`SatvisApp.swift` creates the session and hosts the platform scenes.
+`ContentView.swift` places the globe, sheets, overlays and clock deck.
+`Panels/` holds the menu, window state, shared styles and controls.
+The individual panels live with the views and models for their features in
+`About/`, `Benchmark/`, `Bookmarks/`, `Clock/`, `Globe/`, `Graphics/`,
+`Imagery/`, `Passes/`, `Satellites/` and `Sky/`. Keep platform-only sources in
+`iOS/` and `macOS/` so the target's source exclusions still apply.
+
+`Session.swift` coordinates launch, links, focus and model observation.
+`Bookmarks/Session+Bookmarks.swift` handles the scenes and their pictures,
+`Passes/Session+Passes.swift` refreshes predictions and station links, and
+`Globe/GlobeResources.swift` supplies the renderer's tile and model loaders.
+
 ## The globe's surface
 
 - The globe's surface is a quadtree of geographic tiles (`Surface`), each with
@@ -221,7 +236,7 @@ change with it. `../AGENTS.md` has the module map and how to build and test.
 ## Panels
 
 - The menu column and its panels are the web app's (`Satvis.vue`'s `menuItems`
-  and its toolbar panels; `ToolPanels.swift`, filled in `SatvisApp.swift`): the
+  and its toolbar panels; `Panels/ToolMenu.swift`, filled in `Panels/GlobeTools.swift`): the
   same entries, Lucide icons and order, the hover hints trimmed to what the app
   has and read by VoiceOver, and each panel less what the app does not draw.
   Every surface over the globe is drawn (`PanelStyle.swift`) rather than Liquid

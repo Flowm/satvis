@@ -1,26 +1,30 @@
-#!/bin/sh
-# Updates the App Store listing's text from ios/metadata/: the app info, and per
-# platform the version the one folder in metadata/ios/ or metadata/macos/ names.
-# A field a file leaves out is left as it is. PLATFORM=ios or macos updates that
-# platform's version alone; DRY_RUN=1 says what it would change.
-set -eu
+#!/bin/bash
+set -euo pipefail
 cd "$(dirname "$0")/.."
 . scripts/asc.sh
+[[ $# == 0 || ( $# == 1 && "$1" == --validate ) ]] || fail "Usage: $0 [--validate]"
 
-staged=build/metadata-upload
-first=${platforms%% *}
+# Session.privacyPolicy opens the same page with the .html suffix.
+jq -e '(.privacyPolicyUrl | rtrimstr(".html")) == "https://satvis.space/data/privacy"' metadata/app-info/en-US.json >/dev/null ||
+  fail "Check the en-US privacy URL against the app's privacy policy"
+
 for platform in $platforms; do
-  name=$(folder $platform)
-  versions=$(ls "metadata/$name" 2>/dev/null) || fail "No ios/metadata/$name/; run make metadata-download"
-  [ -n "$versions" ] && [ "$(echo "$versions" | wc -l)" -eq 1 ] || fail "ios/metadata/$name/ holds $(echo $versions), not one version"
-
-  # In asc's layout. The app info is the app's, not a platform's: it goes once.
-  rm -rf $staged
-  mkdir -p $staged/version
-  [ "$platform" != "$first" ] || cp -R metadata/app-info $staged/
-  cp -R "metadata/$name/$versions" $staged/version/
-  echo "$name $versions:"
-  asc metadata validate --dir $staged --output table
-  asc metadata push --platform $platform --version "$versions" --dir $staged ${DRY_RUN:+--dry-run} --output table
+  target "$platform" upload
+  listing="$stage/$name"
+  [[ -s metadata/app-info/en-US.json && -s "metadata/$name/$version/en-US.json" ]] ||
+    fail "Missing en-US metadata for $name $version"
+  mkdir -p "$listing/version"
+  cp -R metadata/app-info "$listing/"
+  cp -R "metadata/$name/$version" "$listing/version/"
+  echo "$name $version"
+  asc metadata validate --dir "$listing" --output table
 done
-rm -rf $staged
+[[ "${1:-}" != --validate ]] || exit 0
+
+editable_versions
+for platform in $platforms; do
+  target "$platform" upload
+  # The app info is shared. Push it exactly once.
+  if [[ "$platform" != "${platforms%% *}" ]]; then rm -r "$stage/$name/app-info"; fi
+  asc metadata push --platform "$platform" --version "$version" --dir "$stage/$name" ${DRY_RUN:+--dry-run} --output table
+done

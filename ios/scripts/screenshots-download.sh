@@ -1,48 +1,42 @@
-#!/bin/sh
-# Downloads the App Store screenshots of the versions being prepared, else of the
-# live ones, or of the version VERSION names (e.g. 1.1), in the app's primary
-# language, to ios/screenshots/app-store/, under the names they were uploaded with.
-# PLATFORM=ios or macos downloads that platform's alone.
-set -eu
+#!/bin/bash
+set -euo pipefail
 cd "$(dirname "$0")/.."
 . scripts/asc.sh
 
-app=$(asc apps view --id "$ASC_APP_ID" --output json)
-locale=$(value "$app" data.attributes.primaryLocale)
-download=build/screenshots-download
-rm -rf $download screenshots/app-store
-mkdir -p screenshots/app-store
+locale=$(primary_locale)
+found=
 for platform in $platforms; do
-  name=$(folder $platform)
-  if [ -n "${VERSION:-}" ]; then
-    versions=$(asc versions list --platform $platform --version "$VERSION" --output json)
-  else
-    versions=$(asc versions list --platform $platform --state $editable --output json)
-    if [ -z "$(value "$versions" data.0.id)" ]; then
-      versions=$(asc versions list --platform $platform --state READY_FOR_DISTRIBUTION --output json)
-    fi
-  fi
-  version=$(value "$versions" data.0.id)
-  # A version on one platform alone, as 2.1 is on iOS, is no failure.
-  if [ -z "$version" ]; then
-    echo "No $name version ${VERSION:-being prepared or live}" >&2
+  download_version "$platform"
+  [[ -n "$version" ]] || continue
+  found=1
+  localization=$(asc localizations list --platform "$platform" --version "$version" --locale "$locale" --output json |
+    jq -er '.data | select(length == 1) | .[0].id') || fail "Expected one $locale localization for $name $version"
+  pull="$stage/$name"
+  mkdir "$pull"
+  asc screenshots download --version-localization "$localization" --output-dir "$pull" >/dev/null
+  files=("$pull"/*/*)
+  if (( ${#files[@]} == 0 )); then
+    echo "No $locale screenshots for $name $version. Kept previous downloads."
     continue
   fi
-  string=$(value "$versions" data.0.attributes.versionString)
-  localizations=$(asc localizations list --version "$version" --locale "$locale" --output json)
-  localization=$(value "$localizations" data.0.id)
-  [ -n "$localization" ] || fail "The $name version $string has no $locale text"
-
+  if [[ ! -d "$stage/next" ]]; then
+    mkdir "$stage/next"
+    if [[ -d screenshots/app-store ]]; then cp -Rp screenshots/app-store/. "$stage/next/"; fi
+  fi
+  destination="$stage/next/$name/$version"
+  rm -rf "$destination"
+  mkdir -p "$destination"
   # asc writes <display type>/<position>_<screenshot id>_<file name>.
-  asc screenshots download --version-localization "$localization" --output-dir $download >/dev/null
-  if ! ls $download/*/* >/dev/null 2>&1; then
-    echo "The $name version $string has no $locale screenshots" >&2
-    continue
-  fi
-  for file in $download/*/*; do
-    file_name=$(basename "$file")
-    mv "$file" "screenshots/app-store/${file_name#*_*_}"
+  for file in "${files[@]}"; do
+    filename=${file##*/}
+    output="$destination/${filename#*_*_}"
+    [[ -s "$file" && ! -e "$output" ]] || fail "Empty or duplicate screenshot $filename"
+    mv "$file" "$output"
   done
-  rm -r $download
+  echo "Downloaded $name $version to screenshots/app-store/$name/$version/"
 done
-ls -1 screenshots/app-store
+[[ -n "$found" ]] || fail "No matching version to download"
+if [[ -d "$stage/next" ]]; then
+  mkdir -p screenshots
+  install_download screenshots/app-store
+fi
