@@ -147,13 +147,17 @@ extension SampledTrajectory {
     }
 }
 
-/// The Lagrange basis on nodes 0...5 at `u`. The Metal shader computes the same.
-func lagrangeWeights(_ u: Double) -> [Double] {
-    (0..<SampledTrajectory.stencil).map { j in
+/// The Lagrange basis on nodes 0...5 at `u`, in the first six lanes. The Metal
+/// shader computes the same. Not an array: allocating one was most of the cost
+/// of an interpolation.
+func lagrangeWeights(_ u: Double) -> SIMD8<Double> {
+    var weights = SIMD8<Double>()
+    for j in 0..<SampledTrajectory.stencil {
         var weight = 1.0
         for m in 0..<SampledTrajectory.stencil where m != j {
             weight *= (u - Double(m)) / Double(j - m)
         }
-        return weight
+        weights[j] = weight
     }
+    return weights
 }
