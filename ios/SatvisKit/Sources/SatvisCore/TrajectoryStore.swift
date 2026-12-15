@@ -65,16 +65,17 @@ public actor TrajectoryStore {
     /// Samples the windows on every core: the web app fills them in a worker
     /// pool, and one at a time a constellation switched on took seconds. Within
     /// the actor's turn, so nothing can replace the set while they are sampled.
-    private static func sample(_ propagators: [SGP4Propagator], around epochMilliseconds: Double) -> [SampledTrajectory?] {
-        var results = [SampledTrajectory?](repeating: nil, count: propagators.count)
+    /// Each propagator's window, from the nodes it shares with the window it had.
+    private static func sample(_ windows: [(SGP4Propagator, SampledTrajectory?)], around epochMilliseconds: Double) -> [SampledTrajectory?] {
+        var results = [SampledTrajectory?](repeating: nil, count: windows.count)
         results.withUnsafeMutableBufferPointer { buffer in
             // Each part writes only its own indices, and the buffer outlives them all.
             nonisolated(unsafe) let output = buffer
             // A chunk of satellites a task, so the scheduling costs little next to SGP4.
             let chunk = 64
-            DispatchQueue.concurrentPerform(iterations: (propagators.count + chunk - 1) / chunk) { part in
-                for index in (part * chunk)..<min((part + 1) * chunk, propagators.count) {
-                    output[index] = SampledTrajectory(propagators[index], around: epochMilliseconds)
+            DispatchQueue.concurrentPerform(iterations: (windows.count + chunk - 1) / chunk) { part in
+                for index in (part * chunk)..<min((part + 1) * chunk, windows.count) {
+                    output[index] = SampledTrajectory(windows[index].0, around: epochMilliseconds, reusing: windows[index].1)
                 }
             }
         }
@@ -107,7 +108,7 @@ public actor TrajectoryStore {
                     || slots[index].isStale(at: epochMilliseconds + Self.batchMilliseconds)
             }
         }
-        let sampled = Self.sample(stale.map { slots[$0].propagator }, around: epochMilliseconds)
+        let sampled = Self.sample(stale.map { (slots[$0].propagator, slots[$0].trajectory) }, around: epochMilliseconds)
         for (index, trajectory) in zip(stale, sampled) {
             slots[index].failedAt = trajectory == nil ? epochMilliseconds : nil
             // A satellite that stays refused changes nothing that is drawn.

@@ -25,6 +25,15 @@ public struct SampledTrajectory: Sendable {
     /// out on its own, as the web app's sampler skips it, so a satellite is hidden
     /// only where its interpolation needs one. Nil when SGP4 refuses every node.
     public init?(_ propagator: SGP4Propagator, around epochMilliseconds: Double) {
+        self.init(propagator, around: epochMilliseconds, reusing: nil)
+    }
+
+    /// As above, taking the nodes it shares with `previous` from it: the grid is the
+    /// epoch's, so they fall on the same instants, and a window resampled as it goes
+    /// stale shares three quarters of them, which SGP4 took most of the refresh to
+    /// work out again. Internal: only a grid is checked, so `previous` must be the
+    /// same propagator's window, as `TrajectoryStore` keeps it.
+    init?(_ propagator: SGP4Propagator, around epochMilliseconds: Double, reusing previous: SampledTrajectory?) {
         // As the web app's sgp4Worker grids it: one revolution of the mean motion
         // SGP4 recovered, over the sampling rate.
         let periodMilliseconds = Self.periodMilliseconds(propagator)
@@ -37,7 +46,14 @@ public struct SampledTrajectory: Sendable {
         let last = Int(((epochMilliseconds + Self.orbitsForward * periodMilliseconds - anchor) / step).rounded(.up)) + Self.stencil / 2
         var positions = SamplePositions(capacity: last - first + 1)
         var propagated = false
+        let kept = previous.flatMap { $0.anchorMilliseconds == anchor && $0.stepMilliseconds == step ? $0 : nil }
         for index in first...last {
+            if let kept, case let offset = index - kept.firstIndex, kept.positions.indices.contains(offset) {
+                let position = kept.positions[offset]
+                propagated = propagated || position.x.isFinite
+                positions.append(position)
+                continue
+            }
             let instant = anchor + Double(index) * step
             // Propagated at the whole millisecond a JavaScript Date holds, and rotated
             // from the truncated anchor, both as the web app does.
@@ -149,7 +165,10 @@ public struct SamplePositions: RandomAccessCollection, Sendable, Equatable {
     }
 
     mutating func append(_ position: SIMD3<Double>) {
-        storage += [position.x, position.y, position.z]
+        // One at a time: `+= [x, y, z]` allocated an array a node.
+        storage.append(position.x)
+        storage.append(position.y)
+        storage.append(position.z)
     }
 }
 
