@@ -193,15 +193,23 @@ public struct Activation: Sendable, Equatable {
         return byTag || enabledSatellites.contains(entry.name) || entry.name == tracked
     }
 
-    /// Tag rows need counts only. Avoid sorting or copying their members.
-    public func counts(tagged tag: String, in catalog: Catalog) -> (active: Int, total: Int) {
-        var active = 0
-        var total = 0
-        for entry in catalog.entries.values where entry.tags.contains(tag) {
-            total += 1
-            if isActive(entry) { active += 1 }
+    /// How many entries carry each tag, and how many of those are active: what the
+    /// tag rows show, without sorting or copying their members. In one walk of the
+    /// catalog: a walk a tag, a row each, took 100 ms for 18 groups on an M4 Pro.
+    public func tagCounts(in catalog: Catalog) -> [String: (active: Int, total: Int)] {
+        var counts: [String: (active: Int, total: Int)] = [:]
+        for entry in catalog.entries.values {
+            let active = isActive(entry) ? 1 : 0
+            for tag in entry.tags {
+                // One lookup a tag, through the subscript's modify.
+                count(&counts[tag, default: (0, 0)], active: active)
+            }
         }
-        return (active, total)
+        return counts
+    }
+
+    private func count(_ counts: inout (active: Int, total: Int), active: Int) {
+        counts = (counts.active + active, counts.total + 1)
     }
 
     public func active(in catalog: Catalog, tracked: String? = nil) -> [CatalogEntry] {
