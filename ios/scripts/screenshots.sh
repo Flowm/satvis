@@ -86,7 +86,7 @@ if [ -n "$ios" ]; then
   # The Duo needs a different runtime build with the same iOS release name.
   runtimes=$(xcrun simctl list runtimes | awk '/^iOS 27[.]2 [(]/ && !/unavailable/ {print $NF}')
   while IFS='|' read -r device type hinge display sizes; do
-    temporary="$device (${capture##*/})"
+    temporary="Satvis ${capture##*/} - $device"
     udid=
     for runtime in $runtimes; do
       if created=$(xcrun simctl create "$temporary" "${type:-$device}" "$runtime" 2>/dev/null); then

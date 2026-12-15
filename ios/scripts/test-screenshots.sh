@@ -34,11 +34,20 @@ set -eu
 echo "$*" >>calls
 case "$1 $2" in
   "simctl list")
+    if [[ "$3" == devices ]]; then
+      cat <<'DEVICES'
+-- iOS 27.2 --
+    iPhone 18 Pro (11111111-1111-1111-1111-111111111111) (Shutdown)
+    iPhone 18 Pro (capture.x) (22222222-2222-2222-2222-222222222222) (Booted)
+    iPad Pro 13-inch (M5) (33333333-3333-3333-3333-333333333333) (Shutdown)
+DEVICES
+      exit
+    fi
     [[ "$3" == runtimes ]]
     echo "iOS 27.2 (27.2 - A) - standard"
     echo "iOS 27.2 (27.2 - B) - duo" ;;
   "simctl create")
-    [[ "$3" == *" (capture."* ]]
+    [[ "$3" == "Satvis capture."*" - "* ]]
     if [[ "$4" == "iPhone Duo" && "$5" != duo ]]; then echo "Incompatible"; exit 1; fi
     echo "$3" >>created
     echo "new-$(awk 'END {print NR}' created)" ;;
@@ -91,6 +100,11 @@ EOF
 STUB
 chmod +x node curl xcodebuild xcrun swift sips
 
+[[ $(scripts/simulator-udid.sh "iPhone 18 Pro" "iOS 27.2") == 11111111-1111-1111-1111-111111111111 ]]
+[[ $(scripts/simulator-udid.sh "iPad Pro 13-inch (M5)") == 33333333-3333-3333-3333-333333333333 ]]
+if scripts/simulator-udid.sh "iPad Pro 13-inch" 2>/dev/null; then exit 1; fi
+
+: >calls
 scripts/screenshots.sh 2Sky
 grep -q 'StoreScreenshots/testScreenshot2Sky' builds
 grep -qx 'scripts/hinge.swift new-3 closed' calls
@@ -99,8 +113,8 @@ grep -qx 'scripts/hinge.swift new-4 open' calls
 if grep -E '^simctl (shutdown|erase|list devices)' calls; then exit 1; fi
 while IFS='|' read -r device rest; do
   file="$device - 2Sky.png"
-  grep -Fq "$device (capture." "screenshots/raw/$file"
-  grep -Fq "caption: $device (capture." "screenshots/$file"
+  [[ $(cat "screenshots/raw/$file") == "Satvis capture."*" - $device" ]]
+  [[ $(cat "screenshots/$file") == "caption: Satvis capture."*" - $device" ]]
 done <<< "$devices"
 
 : >calls
