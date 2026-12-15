@@ -1,5 +1,5 @@
 import { Cartesian3, Cartographic, JulianDate, Math as CesiumMath } from "@cesium/core";
-import { CallbackProperty, Camera, Entity, EntityView, type Scene, SceneMode } from "@cesium/engine";
+import { CallbackProperty, Camera, Entity, EntityView, type Scene, SceneMode, VelocityOrientationProperty } from "@cesium/engine";
 import type { Viewer } from "@cesium/widgets";
 
 import type { GroundPoint } from "@/modules/util/cmrGranules";
@@ -248,16 +248,23 @@ export class SatelliteComponentCollection implements ComponentHost {
     }
   }
 
+  /** Removal from the viewer leaves both subscriptions to the satellite's trajectory intact. */
+  #removeEntity(entity: Entity): void {
+    this.viewer.entities.remove(entity);
+    entity.position = undefined;
+    if (entity.orientation instanceof VelocityOrientationProperty) entity.orientation.position = undefined;
+  }
+
   disableComponent(name: SatelliteComponentName): void {
     const component = this.#components[name];
     if (component instanceof Entity) {
-      this.viewer.entities.remove(component);
+      this.#removeEntity(component);
     } else if (component) {
       componentKind(name)?.batch?.(this).remove(component);
     }
     delete this.#components[name];
     if (name === "3D model") {
-      this.#modelCopies.forEach((copy) => this.viewer.entities.remove(copy));
+      this.#modelCopies.forEach((copy) => this.#removeEntity(copy));
       this.#modelCopies = [];
       this.model.reset();
       deferPointToModel(this.#components.Point, this, false);

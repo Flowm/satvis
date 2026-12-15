@@ -404,8 +404,13 @@ export function deferPointToModel(point: Component | undefined, host: ComponentH
 function bindAtSatellite(component: Component, host: ComponentHost): void {
   const position = host.props.trajectory.entityPosition;
   if (component instanceof Entity && position) {
-    component.position = position as typeof component.position;
-    component.orientation = new VelocityOrientationProperty(position) as unknown as typeof component.orientation;
+    if (component.position !== position) component.position = position as typeof component.position;
+    // Replacing the orientation leaves its velocity subscribed to every future refill.
+    if (component.orientation instanceof VelocityOrientationProperty) {
+      component.orientation.position = position;
+    } else {
+      component.orientation = new VelocityOrientationProperty(position) as unknown as typeof component.orientation;
+    }
   }
 }
 

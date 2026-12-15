@@ -17,6 +17,10 @@ import type Orbit from "./Orbit";
  */
 const lagrangeInterpolation = LagrangePolynomialApproximation as unknown as InterpolationAlgorithm;
 
+/** Bounds for evicting samples from Cesium's sampled properties. */
+const EARLIEST = JulianDate.fromIso8601("1957");
+const LATEST = JulianDate.fromIso8601("2100");
+
 interface SampledPositionData {
   interval: TimeInterval;
   /** Built on demand (`requireSampled`): a `JulianDate` per sample costs 13.2 KB a satellite. */
@@ -500,12 +504,14 @@ export class SampledTrajectory {
     if (!data) {
       return;
     }
-    const before = new TimeInterval({ start: JulianDate.fromIso8601("1957"), stop: keep.start, isStartIncluded: false, isStopIncluded: false });
-    const after = new TimeInterval({ start: keep.stop, stop: JulianDate.fromIso8601("2100"), isStartIncluded: false, isStopIncluded: false });
-    data.fixed?.removeSamples(before);
-    data.fixed?.removeSamples(after);
-    data.inertial?.removeSamples(before);
-    data.inertial?.removeSamples(after);
+    if (data.fixed || data.inertial) {
+      const before = new TimeInterval({ start: EARLIEST, stop: keep.start, isStartIncluded: false, isStopIncluded: false });
+      const after = new TimeInterval({ start: keep.stop, stop: LATEST, isStartIncluded: false, isStopIncluded: false });
+      data.fixed?.removeSamples(before);
+      data.fixed?.removeSamples(after);
+      data.inertial?.removeSamples(before);
+      data.inertial?.removeSamples(after);
+    }
     if (this.#gridFixed.length > 0) {
       this.#gridFixed.dropBefore(this.#gridFixed.indexAtOrAfter(keep.start));
       this.#gridFixed.dropAfter(this.#gridFixed.indexAtOrAfter(keep.stop));

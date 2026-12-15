@@ -278,6 +278,40 @@ includes the CPU time of skipped frames too. The trajectory refreshes
 share one tick listener (`CesiumCallbackHelper`), so between refreshes the clock
 can skip checking every satellite.
 
+**Sustained playback.** Keep the same satellites active for the whole measurement.
+Rebuilding the scene between short steps hides work that accumulates on a trajectory.
+
+```js
+await bench.run({
+  satelliteCounts: [2500],
+  componentSets: [["Point"]],
+  clockMultipliers: [14400],
+  sampleMs: 33000,
+  repeatFirstStep: false,
+});
+```
+
+Compare frame intervals at the beginning and end. For an untracked point on
+the regular grid, `sat.props.trajectory.entityPosition.definitionChanged.numberOfListeners`
+should stay at two, one for the entity and one for its velocity. Replacing the
+orientation on every refill kept all previous velocities subscribed. A run
+could start at 60 fps and end at 9 fps while the tick still looked cheap
+because the listeners ran when the worker replied.
+
+**Fixed work.** To time the same number of frames and worker replies on two
+builds, start `pnpm build && PORT=5275 pnpm preview` on a free port, then run
+the following in another terminal with the same port.
+
+```bash
+E2E_PORT=5275 SATVIS_BENCH_REFILLS=1 pnpm test:e2e:gpu e2e/regressions/trajectoryRefills.spec.ts
+```
+
+The test advances the clock by 30 minutes per frame for 500 synthetic LEO
+satellites. It waits for every refill before drawing again. Compare `elapsed`
+in milliseconds for 720 frames and 360,000 refills. This measures throughput
+independently of display refresh. Without the flag the regression runs four
+frames and checks the same listener invariant.
+
 Each clock rate is differenced against ×1 for the same scene, on `cpuMs` and on
 total CPU, which includes the workers. The table appears only when the clock was swept.
 
