@@ -39,9 +39,10 @@ import { defaultViewDistance } from "@/config/defaultView";
 import { modelLevel } from "@/config/modelLevels";
 import { ORBIT_CLASS_COLOR, type OrbitClass } from "@/config/orbitClass";
 import type { ModelLod } from "@/config/satelliteMetadata";
-import { drawable, MIN_DRAWABLE_POSITIONS } from "@/modules/util/drawablePositions";
+import { MIN_DRAWABLE_POSITIONS } from "@/modules/util/drawablePositions";
 import { GroundTrack, type GroundTrackBatch, RIBBON_COLOR } from "@/modules/util/GroundTrackBatch";
 import { satellitePath } from "@/modules/util/MapPathVisualizer";
+import { OrbitRotations } from "@/modules/util/OrbitRotations";
 import { BatchedLine, type PolylineBatch } from "@/modules/util/PolylineBatch";
 
 import {
@@ -445,6 +446,7 @@ function fitsDrawing(component: Component, host: ComponentHost): boolean {
 
 /** BatchedLine copies its points before the next satellite reuses them. */
 const trackSamples: Cartesian3[] = [];
+const orbitSamples = { loop: [] as Cartesian3[], positions: [] as Cartesian3[], rotations: new OrbitRotations() };
 
 function orbitTrackLine(host: ComponentHost, time: JulianDate): BatchedLine | undefined {
   const positions = host.props.trajectory.positionsForTrack(time, trackSamples);
@@ -528,8 +530,8 @@ export const COMPONENT_KINDS: Record<ComponentName, ComponentKind> = {
         return orbitPath(host, path, trajectory.inertial);
       }
       const now = host.viewer.clock.currentTime;
-      const positions = drawable(trajectory.positionsForNextOrbit(now));
-      const line = positions && new BatchedLine(positions);
+      const positions = trajectory.positionsForNextOrbit(now, orbitSamples);
+      const line = positions.length >= MIN_DRAWABLE_POSITIONS ? new BatchedLine(positions) : undefined;
       if (line) {
         orbitCutAt.set(line, JulianDate.clone(now));
       }

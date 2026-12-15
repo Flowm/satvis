@@ -286,6 +286,22 @@ With 5,000 satellites the orbit tracks are cut every ten simulation seconds.
 At ×1 a single slow frame can disappear in the mean. At ×600 the cut runs
 about once per frame on a 60 Hz display. Compare `x_tick_ms` and `cpuP95Ms`.
 
+### Enabling orbits in 3D
+
+Against a production preview on port 5275, run
+
+```bash
+E2E_PORT=5275 SATVIS_BENCH_ORBITS=1 pnpm test:e2e:gpu e2e/regressions/orbitLine.spec.ts
+```
+
+With 12,000 synthetic points already on screen, switch Orbit on six times
+at different simulation times. Keep the first run separate and compare the
+median of the next five. In milliseconds, `build` ends when all lines are
+ready, `elapsed` when the render call returns and `completed` after a pixel
+read waits for the GPU. The test compares the first 100 packed lines against
+direct Cesium rotations outside the timing. Without the flag it checks 100
+satellites once.
+
 ### Removing orbits in 3D
 
 The order of removal matters. Start with Point, Orbit and Orbit track on an

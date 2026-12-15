@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import { drawablePositions } from "@/modules/util/drawablePositions";
 import { createSatrec, parseGpPayload, type GpRecord } from "@/modules/util/gp";
+import { OrbitRotations } from "@/modules/util/OrbitRotations";
 import { BatchedLine } from "@/modules/util/PolylineBatch";
 import { InlineSampleSource, type SampleChunk, type TrajectorySampler } from "@/modules/util/sampleSource";
 
@@ -230,6 +231,22 @@ describe("SampledTrajectory", () => {
 
       expect(Cartesian3.distance(positions[0]!, satellite)).toBeLessThan(1);
       expect(positions.at(-1)).toBe(positions[0]);
+    }
+  });
+
+  test("batched orbits match direct rotations through the drift ramp and the end of the grid", async () => {
+    useRealEarthRotation();
+    const { trajectory, periodSeconds } = issTrajectory();
+    await trajectory.ensure(T0);
+    const scratch = { positions: [], loop: [], rotations: new OrbitRotations() };
+    for (const offset of [0, 1, 10, 21, 33, 40, periodSeconds / 2]) {
+      const start = JulianDate.addSeconds(T0, offset, new JulianDate());
+      const direct = trajectory.positionsForNextOrbit(start);
+      const batched = trajectory.positionsForNextOrbit(start, scratch);
+      expect(batched).toHaveLength(direct.length);
+      expect(batched.at(-1)).toBe(batched[0]);
+      const worst = Math.max(...direct.map((p, i) => Cartesian3.distance(p, batched[i]!)));
+      expect(worst).toBeLessThan(0.001);
     }
   });
 
