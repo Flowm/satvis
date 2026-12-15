@@ -22,6 +22,7 @@ function fakeClock() {
   };
   return {
     viewer: { clock } as unknown as Viewer,
+    listeners,
     frame(ms: number, multiplier: number) {
       realMs += ms;
       clock.currentTime = JulianDate.addSeconds(clock.currentTime, (ms / 1000) * multiplier, new JulianDate());
@@ -43,6 +44,47 @@ function firesOver(seconds: number, multiplier: number, create: typeof CesiumCal
 
 afterEach(() => {
   vi.restoreAllMocks();
+});
+
+describe("createPeriodicTimeCallback", () => {
+  test("shares one listener until the last unsubscribe and starts fresh afterwards", () => {
+    const { viewer, frame, listeners } = fakeClock();
+    const first = vi.fn();
+    const second = vi.fn();
+    const removeFirst = CesiumCallbackHelper.createPeriodicTimeCallback(viewer, 10, first);
+    frame(1000, 1);
+    const removeSecond = CesiumCallbackHelper.createPeriodicTimeCallback(viewer, 2, second);
+    expect(listeners.size).toBe(1);
+    frame(2000, 1);
+    expect(second).toHaveBeenCalledOnce();
+    removeSecond();
+    frame(7000, 1);
+    expect(first).toHaveBeenCalledOnce();
+    expect(second).toHaveBeenCalledOnce();
+    removeFirst();
+    expect(listeners.size).toBe(0);
+
+    const remove = CesiumCallbackHelper.createPeriodicTimeCallback(viewer, 1, first);
+    removeFirst();
+    frame(1000, 1);
+    expect(first).toHaveBeenCalledTimes(2);
+    remove();
+    expect(listeners.size).toBe(0);
+  });
+
+  test("keeps each interval anchored to its own last refresh through pauses, reversals and jumps", () => {
+    const { viewer, frame } = fakeClock();
+    const start = viewer.clock.currentTime;
+    const times: number[][] = [3, 5, 13].map((interval) => {
+      const fired: number[] = [];
+      CesiumCallbackHelper.createPeriodicTimeCallback(viewer, interval, (time) => fired.push(JulianDate.secondsDifference(time, start)));
+      return fired;
+    });
+    for (const step of [1, 2, 1, 1, 0, -1, -4, -1, -2, 103, 0, -5]) {
+      frame(1000, step);
+    }
+    expect(times).toEqual([[3, 0, -3, 100, 95], [5, 0, 100, 95], [100]]);
+  });
 });
 
 describe("createThrottledTimeCallback", () => {

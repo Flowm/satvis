@@ -75,6 +75,28 @@ afterEach(() => {
 });
 
 describe("SatelliteManager", () => {
+  test("visits satellites for scheduled re-cuts only while orbit tracks are on", async () => {
+    const { sats } = setup();
+    const { clock } = sats.viewer;
+    const tick = () => {
+      clock.currentTime = JulianDate.addSeconds(clock.currentTime, 10, new JulianDate());
+      (clock.onTick as unknown as { raise: () => void }).raise();
+    };
+    sats.reconcile(scene({ enabledTags: ["Test"] }));
+    await sats.buildSettled();
+    const sat = sats.getSatellite("NOAA 20")!;
+    const recut = vi.spyOn(sat, "recut");
+    tick();
+    expect(recut).not.toHaveBeenCalled();
+
+    sats.reconcile(scene({ enabledTags: ["Test"], components: ["Point", "Orbit track"] }));
+    tick();
+    expect(recut).toHaveBeenCalledWith("Orbit track", clock.currentTime);
+    sats.suppressComponent("Orbit track");
+    tick();
+    expect(recut).toHaveBeenCalledOnce();
+  });
+
   test("builds the satellites a tag enables, each once, however often it is reconciled", async () => {
     const { sats, entityCount } = setup();
 

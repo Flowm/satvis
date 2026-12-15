@@ -248,6 +248,14 @@ component just added. In an isolated sweep it is the component's cost over Point
 
 ### Propagation
 
+**Idle ticks.** Open `?tags=Active&elements=Point&fps=true` at ×1 and let the
+build settle. Record `clock.tick()` in the browser profiler with the globe still.
+Cesium ticks even when it skips drawing. The report's `x_tick_ms` samples only
+drawn frames, and a sweep turns pacing off. The performance panel's idle load
+includes the CPU time of skipped frames too. The trajectory refreshes
+share one tick listener (`CesiumCallbackHelper`), so between refreshes the clock
+can skip checking every satellite.
+
 Each clock rate is differenced against ×1 for the same scene, on `cpuMs` and on
 total CPU, which includes the workers. The table appears only when the clock was swept.
 

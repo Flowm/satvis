@@ -371,7 +371,7 @@ export class SatelliteManager {
 
   /** Re-cut the orbit tracks as simulation time passes (RecutSchedule). */
   #refreshDerivedGeometry(time: JulianDate): void {
-    if (!this.#recuts.tick(time, this.#active.size)) {
+    if (!this.#recuts.tick(time, this.#active.size) || !this.#effectiveComponents().includes("Orbit track")) {
       return;
     }
     for (const sat of this.#active.values()) {
