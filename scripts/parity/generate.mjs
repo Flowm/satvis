@@ -30,6 +30,23 @@ const trackingFramesPath = path.join(repoRoot, "ios/SatvisKit/Tests/SatvisRender
 const frameSummariesPath = path.join(repoRoot, "ios/SatvisKit/Tests/SatvisRenderTests/Fixtures/frame-summaries.json");
 const sweepPath = path.join(repoRoot, "ios/SatvisKit/Tests/SatvisRenderTests/Fixtures/sweep.json");
 
+const check = process.argv.includes("--check");
+
+/** Compare in memory so local edits survive the same check CI runs. */
+function fixture(file, contents) {
+  const relative = path.relative(repoRoot, file);
+  if (check) {
+    if (!fs.existsSync(file) || fs.readFileSync(file, "utf8") !== contents) {
+      console.error(`Stale or missing ${relative}. Run pnpm update-parity-fixtures.`);
+      process.exitCode = 1;
+    }
+  } else {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, contents);
+    console.log(`Wrote ${relative}`);
+  }
+}
+
 /** Containers this long or shorter, and those holding only plain values, are written on one line. */
 const INLINE_JSON_LENGTH = 120;
 
@@ -1375,10 +1392,10 @@ try {
     passTable: { passes: tablePasses, recorded: tableRecorded, nowMs: minutes(200), cases: passTableCases },
     imageryFormats: formatCases,
   };
-  fs.writeFileSync(outputPath, `${JSON.stringify(output, null, 2)}\n`);
-  fs.writeFileSync(trackingFramesPath, `${JSON.stringify({ generatedBy: "scripts/parity/generate.mjs", frames: trackingFrames }, null, 2)}\n`);
-  fs.writeFileSync(frameSummariesPath, `${compactJson({ generatedBy: "scripts/parity/generate.mjs", cases: frameSummaries })}\n`);
-  fs.writeFileSync(sweepPath, `${compactJson(sweep)}\n`);
+  fixture(outputPath, `${JSON.stringify(output, null, 2)}\n`);
+  fixture(trackingFramesPath, `${JSON.stringify({ generatedBy: "scripts/parity/generate.mjs", frames: trackingFrames }, null, 2)}\n`);
+  fixture(frameSummariesPath, `${compactJson({ generatedBy: "scripts/parity/generate.mjs", cases: frameSummaries })}\n`);
+  fixture(sweepPath, `${compactJson(sweep)}\n`);
 
   const tables = {
     generatedBy: "scripts/parity/generate.mjs",
@@ -1403,10 +1420,7 @@ try {
         .filter((param) => !VIEWER_PARAMS.has(param)),
     },
   };
-  fs.mkdirSync(path.dirname(tablesPath), { recursive: true });
-  fs.writeFileSync(tablesPath, `${JSON.stringify(tables, null, 2)}\n`);
-  process.stdout.write(`Wrote ${path.relative(repoRoot, outputPath)} (${records.length} records, ${propagation.length} states)\n`);
-  process.stdout.write(`Wrote ${path.relative(repoRoot, trackingFramesPath)} (${trackingFrames.length} frames)\n`);
+  fixture(tablesPath, `${JSON.stringify(tables, null, 2)}\n`);
 } finally {
   await server.close();
 }
