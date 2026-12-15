@@ -60,8 +60,10 @@ struct LabelText {
                             Float(cell.frame.maxY) / atlasHeight),
                         rect: SIMD4(Float(x), Float(y), Float(cell.bounds.width), Float(cell.bounds.height)) / Float(scale), satellite: UInt32(index)))
             }
-            for outline in glyphs[first...] {
-                var fill = outline
+            // By index: a slice of `glyphs` held across the appends made each one
+            // copy the whole array, 3 s for 17,000 labels on an M4 Pro.
+            for outline in first..<glyphs.count {
+                var fill = glyphs[outline]
                 fill.fill = 1
                 glyphs.append(fill)
             }
