@@ -11,9 +11,9 @@ done <<< "$shots"
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-cp -R scripts "$work/"
+cp -R scripts Makefile "$work/"
 cd "$work"
-unset PLATFORM VERSION IOS_VERSION MACOS_VERSION
+unset PLATFORM VERSION IOS_VERSION MACOS_VERSION MAKEFLAGS MFLAGS MAKEFILES MAKELEVEL
 export ASC_APP_ID=test DRY_RUN=1 PATH="$PWD:$PATH"
 mkdir -p Config metadata/{app-info,ios/1.0,ios/2.0,macos/1.1} screenshots
 echo 'MARKETING_VERSION = 2.0' >Config/App.xcconfig
@@ -21,7 +21,7 @@ echo 'MARKETING_VERSION = 2.0' >Config/App.xcconfig
 cat >asc <<'STUB'
 #!/bin/bash
 set -euo pipefail
-[[ "$ASC_APP_ID" == test ]]
+[[ "$ASC_APP_ID" == "${EXPECTED_ID:-test}" ]]
 echo "$*" >>calls
 case "$1 $2" in
   "versions list")
@@ -161,6 +161,21 @@ $devices
 $desktop
 EOF
 cp alpha.png screenshots/stale.png
+: >calls
+# Only the two offline validations may reach asc, with the Satvis ID pinned.
+EXPECTED_ID=1441084766 make listing-check ASC_APP_ID=wrong
+[[ $(grep -c '^metadata validate' calls) == 2 && $(wc -l <calls) -eq 2 ]]
+
+# Exercise clean only in this disposable checkout.
+mkdir -p screenshots/raw build/ci build/DerivedData SatvisKit/.build
+cp original screenshots/raw/keep.png
+make clean
+[[ ! -d build/ci && ! -d build/DerivedData && ! -d SatvisKit/.build ]]
+cmp original screenshots/raw/keep.png
+grep -qxF "$(cat original)" build/previous-metadata.*/metadata/ios/1.0/en-US.json
+test -f build/empty-listing.*/ios/app-info/en-US.json
+grep -qx local build/previous-app-store.*/app-store/ios/2.0/Globe.png
+grep -qx IOS-2.0 "$download/ios/2.0/Globe.png"
 : >calls
 scripts/screenshots-upload.sh --validate
 [[ ! -s calls ]]

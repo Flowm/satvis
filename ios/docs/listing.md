@@ -1,7 +1,8 @@
 # App Store listing
 
 Run the following targets from `ios/`. Xcode Cloud numbers, builds and
-publishes releases. The Makefile exports `ASC_APP_ID=1441084766` for `asc`.
+publishes releases. The Makefile pins `ASC_APP_ID=1441084766` for `asc`,
+including when the environment or command line specifies another app.
 Use `PLATFORM=ios` or `PLATFORM=macos` to limit a task to one platform.
 
 ## Selecting a version
@@ -14,7 +15,7 @@ A version available on only one platform is downloaded there.
 Validation, upload and release checks use `MARKETING_VERSION` in
 `Config/App.xcconfig`. Use `VERSION=2.2` to choose a version explicitly.
 `IOS_VERSION` and `MACOS_VERSION` override that choice independently.
-For example, `make metadata-validate IOS_VERSION=2.3 MACOS_VERSION=2.2`
+For example, `make listing-check IOS_VERSION=2.3 MACOS_VERSION=2.2`
 checks different drafts. Uploads require exactly one editable match per
 selected platform. A version in review can be downloaded but cannot be
 uploaded to.
@@ -30,13 +31,14 @@ uploaded to.
   the last download intact.
 - Downloads move the previous tree, including local edits, into
   `build/previous-metadata.*/` or `build/previous-app-store.*/`.
-  Recover files from there before `make clean`, which removes the build
-  directory and screenshots.
-- `make metadata-validate` checks the Satvis privacy URL with or without
-  the `.html` suffix and runs `asc metadata validate` offline.
-  `make screenshots-validate` checks every expected captioned PNG with
-  `sips`, including both pixel dimensions and the absence of an alpha channel.
-  `make test-listing` uses a local `asc` stub and disposable fixtures.
+  `make clean` removes only build caches. Backups and all raw, captioned
+  and downloaded shots stay in place.
+- `make listing-check` checks the Satvis privacy URL with or without the
+  `.html` suffix and runs `asc metadata validate` offline. It then checks
+  every expected captioned PNG with `sips`, including both pixel dimensions
+  and the absence of an alpha channel. Each upload automatically validates
+  its own files first. `make check` tests both workflows with disposable
+  fixtures and stubbed Store and simulator commands.
 - `make release-check` contacts App Store Connect in read-only mode and
   checks public URLs. It reports both platforms even if one fails.
 

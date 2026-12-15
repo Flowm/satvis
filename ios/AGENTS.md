@@ -24,9 +24,9 @@ files or changing behavior. Read the relevant [ADRs](../docs/adr/).
 
 ## Verification
 
-Run `make help` in `ios/`. Use `make lint`, `make test-kit` for package tests,
-`make test` for package and offline UI tests, and `make build-mac` after
-shared changes. Stop a hung test run after `** TEST FAILED **`. See
+Run `make help` in `ios/`. Use `make check` for CI checks and `make test-ios`
+for offline UI tests. `make test` runs package tests first, then UI tests.
+Stop a hung test run after `** TEST FAILED **`. See
 [development](docs/development.md) for individual suites, launch settings,
 web parity, Duo gestures and troubleshooting.
 
@@ -34,7 +34,6 @@ After changes to drawing or touch behavior, run the relevant
 [manual checks](docs/manual-checks.md) and report results in the commit
 message. Add a brief check there only for behavior automated tests cannot cover.
 
-Use `make test-listing`, `make metadata-validate` and
-`make screenshots-validate` offline. Read the [listing guide](docs/listing.md)
-before working with the Store.
+Read the [listing guide](docs/listing.md) before working with the Store.
+`make listing-check` validates local metadata and screenshots offline.
 `make release-check` is read-only and needs Store access.

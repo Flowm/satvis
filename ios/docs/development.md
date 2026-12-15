@@ -9,8 +9,15 @@ both iPhone Duo screens edge to edge.
 Run `make help` in `ios/` for targets and variables. `make run` leaves the
 simulator window closed. Use `make logs` to follow the app.
 
-`make test-kit` runs the package on macOS. `make test` adds the simulator
-suites in `satvisUITests/`. The feature suites inherit `SatvisTestCase`'s
+Run `pnpm ci` at the repository root to install the web dependencies.
+`make check` in `ios/` runs Swift lint, package tests, offline Store script
+tests and the web parity check. It compiles the iOS app and UI tests for a
+generic simulator and builds the Mac app. It needs no simulator or Store
+credentials. GitHub Actions uses this command. Xcode Cloud runs the UI tests.
+
+`make test-kit` runs the package tests on macOS. `make test-ios` runs the
+simulator suites in `satvisUITests/`. `make test` runs both in that order.
+The feature suites inherit `SatvisTestCase`'s
 launch, navigation and wait helpers. They run a Debug build against
 `TestCatalog.swift` with the worker unreachable. The separate
 `StoreScreenshots` suite skips capture outside `scripts/screenshots.sh`.
@@ -48,7 +55,9 @@ width and still reports the phone idiom. Use size classes for layout.
 
 ## Parity with the web app
 
-Run `pnpm update-parity-fixtures` at the repository root to regenerate
+Run `pnpm update-parity-fixtures --check` at the repository root to compare
+all generated files in memory, leaving local edits intact.
+Use `pnpm update-parity-fixtures` to regenerate
 `SatvisCoreTests/Fixtures/parity.json`, the render tests' camera and
 benchmark fixtures (`tracking-frames.json`, `frame-summaries.json` and
 `sweep.json`), and `SatvisCore/Shared/web-tables.json`. Use
