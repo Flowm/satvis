@@ -31,11 +31,17 @@ capture=$(mktemp -d build/capture.XXXXXX)
 proxy=
 udids=
 cleanup() {
+  result=$?
   if [ -n "$proxy" ]; then kill "$proxy" 2>/dev/null || true; fi
   for udid in $udids; do
-    xcrun simctl delete "$udid" || echo "Could not delete capture simulator $udid" >&2
+    xcrun simctl delete "$udid" || {
+      failure=$?
+      if [ "$result" -eq 0 ]; then result=$failure; fi
+      echo "Could not delete capture simulator $udid" >&2
+    }
   done
-  rm -rf "$capture"
+  rm -rf "$capture" || { [ "$result" -ne 0 ] || result=1; }
+  exit "$result"
 }
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM

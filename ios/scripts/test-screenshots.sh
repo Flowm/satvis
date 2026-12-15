@@ -51,8 +51,9 @@ DEVICES
     if [[ "$4" == "iPhone Duo" && "$5" != duo ]]; then echo "Incompatible"; exit 1; fi
     echo "$3" >>created
     echo "new-$(awk 'END {print NR}' created)" ;;
-  "simctl boot") [[ "$3" != "${FAIL_BOOT:-}" ]] ;;
-  "simctl bootstatus"|"simctl status_bar"|"simctl delete") [[ "$3" == new-* ]] ;;
+  "simctl boot") [[ "$3" != "${FAIL_BOOT:-}" ]] || exit 23 ;;
+  "simctl delete") [[ "$3" == new-* && "$3" != "${FAIL_DELETE:-}" ]] || exit 42 ;;
+  "simctl bootstatus"|"simctl status_bar") [[ "$3" == new-* ]] ;;
   "xcresulttool export")
     mkdir "$7"
     jq -Rn '[inputs | {attachments:[{deviceName:.,exportedFileName:(input_line_number|tostring)}]}]' <created >"$7/manifest.json"
@@ -119,7 +120,18 @@ done <<< "$devices"
 
 : >calls
 : >created
-if FAIL_BOOT=new-2 scripts/screenshots.sh 1Globe; then exit 1; fi
+result=0
+FAIL_DELETE=new-2 scripts/screenshots.sh 2Sky 2>error || result=$?
+[[ $result == 42 && $(grep -c '^simctl delete new-' calls) == 5 ]]
+grep -q 'Could not delete capture simulator new-2' error
+grep -qx 'simctl delete new-5' calls
+
+: >calls
+: >created
+result=0
+FAIL_BOOT=new-2 FAIL_DELETE=new-1 scripts/screenshots.sh 1Globe 2>error || result=$?
+[[ $result == 23 ]]
+grep -q 'Could not delete capture simulator new-1' error
 [[ $(grep -c '^simctl delete new-' calls) == 2 ]]
 grep -qx 'simctl delete new-1' calls
 grep -qx 'simctl delete new-2' calls
