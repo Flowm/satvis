@@ -82,6 +82,8 @@ public struct Catalog: Sendable {
 
     /// The tags each group was last added with, which its entries carry.
     private var groupTags: [String: Set<String>] = [:]
+    /// The ids each group served when last added: the entries whose `groups` hold it.
+    private var members: [String: Set<String>] = [:]
 
     /// Whether the group with this name has been added.
     public func hasGroup(_ name: String) -> Bool {
@@ -102,7 +104,7 @@ public struct Catalog: Sendable {
         let tagSet = Set(tags)
         let groups: Set = [group]
         groupTags[group] = tagSet
-        var served = Set<String>()
+        var served = Set<String>(minimumCapacity: records.count)
         for record in records {
             let id = Self.id(of: record)
             served.insert(id)
@@ -112,24 +114,29 @@ public struct Catalog: Sendable {
                 arrived = true
                 continue
             }
-            let before = entry
-            entry.groups.insert(group)
+            var modified = entry.groups.insert(group).inserted
             // Assigned only when they differ, else a newer element set stored below
             // would carry a copy of its own.
             let tags = entry.groups == groups ? tagSet : self.tags(of: entry.groups)
             if tags != entry.tags {
                 entry.tags = tags
+                modified = true
             }
             if record != entry.record, record.meanElements.epoch.julianDate >= entry.record.meanElements.epoch.julianDate {
                 entry.record = record
+                modified = true
             }
-            if entry != before {
+            if modified {
                 entries[id] = entry
                 changed = true
             }
         }
-        for (id, var entry) in entries where entry.groups.contains(group) && !served.contains(id) {
-            entry.groups.remove(group)
+        // What it served last time and no longer does: walking every entry for each
+        // group took most of re-adding 18 unchanged groups, 124 ms on an M4 Pro.
+        for id in members[group, default: []] where !served.contains(id) {
+            guard var entry = entries[id], entry.groups.remove(group) != nil else {
+                continue
+            }
             if entry.groups.isEmpty {
                 entries[id] = nil
                 arrived = true
@@ -146,6 +153,7 @@ public struct Catalog: Sendable {
         } else if changed {
             byName = byName.map { entries[$0.id]! }
         }
+        members[group] = served
         return changed
     }
 
