@@ -87,6 +87,13 @@ public struct SampledTrajectory: Sendable {
         return (start, u - Double(start))
     }
 
+    /// Whether `other` holds these very samples, as a window kept through a refresh
+    /// does: the same grid, and the same storage rather than equal values.
+    public func hasSamples(of other: SampledTrajectory) -> Bool {
+        anchorMilliseconds == other.anchorMilliseconds && stepMilliseconds == other.stepMilliseconds && firstIndex == other.firstIndex
+            && positions.sharesStorage(with: other.positions)
+    }
+
     /// Whether SGP4 gave every node: then no stencil needs its nodes checked.
     public var isComplete: Bool {
         positions.allSatisfy { $0.x.isFinite }
@@ -133,6 +140,12 @@ public struct SamplePositions: RandomAccessCollection, Sendable, Equatable {
 
     public subscript(index: Int) -> SIMD3<Double> {
         SIMD3(storage[3 * index], storage[3 * index + 1], storage[3 * index + 2])
+    }
+
+    /// Whether both are the same array, not only equal ones.
+    func sharesStorage(with other: SamplePositions) -> Bool {
+        storage.count == other.storage.count
+            && storage.withUnsafeBufferPointer { mine in other.storage.withUnsafeBufferPointer { $0.baseAddress == mine.baseAddress } }
     }
 
     mutating func append(_ position: SIMD3<Double>) {

@@ -319,13 +319,15 @@ public final class GlobeRenderer: NSObject, MTKViewDelegate {
         }
     }
 
-    /// Packs satellites for drawing, off the main thread. Hand the result to
-    /// `setSatellites`. Unlabelled, it sets no names: tens of milliseconds for 16,000.
+    /// Packs satellites for drawing, off the main thread, from what the set drawn
+    /// now has packed of them. Hand the result to `setSatellites`. Unlabelled, it
+    /// sets no names: tens of milliseconds for 16,000.
     nonisolated func prepare(_ satellites: [PointSatellite], labelled: Bool) async -> PreparedSatellites {
         let device = device
         let scale = screenScale
+        let previous = await MainActor.run { points.prepared }
         return await Task.detached(priority: .userInitiated) {
-            PreparedSatellites(satellites, device: device, labelScale: labelled ? scale : nil)
+            PreparedSatellites(satellites, device: device, labelScale: labelled ? scale : nil, reusing: previous)
         }.value
     }
 

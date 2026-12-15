@@ -194,6 +194,43 @@ import simd
         #expect(all[2 * first].satellite == 1 && all[2 * first].fill == 0)
     }
 
+    // A set packed from the one before is packed as if afresh: in the same order,
+    // and resampled, dropped and reordered, its sensor cone switched off. Where
+    // every name is the same, the labels are the ones set before.
+    @Test(.enabled(if: MTLCreateSystemDefaultDevice() != nil)) func packsFromThePreviousSetAsAfresh() throws {
+        let device = try #require(MTLCreateSystemDefaultDevice())
+        let epoch = try #require(ISO8601DateFormatter().date(from: "2026-10-01T06:00:00Z")).timeIntervalSince1970 * 1000
+        let propagators = try OrbitMotionTests.records.map { try SGP4Propagator($0.meanElements) }
+        func satellite(_ index: Int, id: String, at time: Double) throws -> PointSatellite {
+            PointSatellite(
+                id: id, name: id, trajectory: try #require(SampledTrajectory(propagators[index], around: time)), color: SIMD4(1, 0, 0, 1),
+                footprint: Footprint(swath: .default, coneHalfAngleDegrees: 10))
+        }
+        let first = try [satellite(0, id: "A", at: epoch), satellite(1, id: "B", at: epoch), satellite(1, id: "C", at: epoch + 600_000)]
+        let before = PreparedSatellites(first, device: device, labelScale: 2)
+
+        func expectPackedAlike(_ satellites: [PointSatellite]) throws {
+            let reused = PreparedSatellites(satellites, device: device, labelScale: 2, reusing: before)
+            let fresh = PreparedSatellites(satellites, device: device, labelScale: 2)
+            func bytes(_ buffer: MTLBuffer?) throws -> [UInt8] {
+                let buffer = try #require(buffer)
+                return Array(UnsafeRawBufferPointer(start: buffer.contents(), count: buffer.length))
+            }
+            #expect(try bytes(reused.samples) == bytes(fresh.samples))
+            #expect(try bytes(reused.instances) == bytes(fresh.instances))
+            #expect(reused.motions == fresh.motions)
+            #expect(reused.windows.map(\.firstIndex) == fresh.windows.map(\.firstIndex))
+            #expect(reused.windows.map(\.isComplete) == fresh.windows.map(\.isComplete))
+            #expect(reused.indexByID == fresh.indexByID)
+            #expect(reused.labels?.sizes == fresh.labels?.sizes)
+        }
+        try expectPackedAlike(first)
+        #expect(PreparedSatellites(first, device: device, labelScale: 2, reusing: before).labels?.glyphs === before.labels?.glyphs)
+        var changed = [first[2], first[0]]
+        changed[0].footprint = nil
+        try expectPackedAlike(changed + [satellite(1, id: "B", at: epoch + 3_600_000)])
+    }
+
     // A space draws nothing and has no cell; the atlas must still count it as held.
     @Test(.enabled(if: MTLCreateSystemDefaultDevice() != nil)) func keepsTheAtlasForNamesWithSpaces() throws {
         let device = try #require(MTLCreateSystemDefaultDevice())
