@@ -64,7 +64,7 @@ lint: ## Check Swift formatting
 	swift format lint -r -s $(SOURCES)
 
 clean: ## Remove only build caches
-	rm -rf build/DerivedData build/ci SatvisKit/.build
+	rm -rf build/DerivedData build/ci build/compare/base-data SatvisKit/.build
 
 check: lint test-kit ## Run CI checks and compile the UI tests
 	scripts/test-listing.sh

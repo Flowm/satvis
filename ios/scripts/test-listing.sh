@@ -189,10 +189,13 @@ EXPECTED_ID=1441084766 make listing-check ASC_APP_ID=wrong
 [[ $(grep -c '^metadata validate' calls) == 2 && $(wc -l <calls) -eq 2 ]]
 
 # Exercise clean only in this disposable checkout.
-mkdir -p screenshots/raw build/ci build/DerivedData SatvisKit/.build
+mkdir -p screenshots/raw build/ci build/DerivedData SatvisKit/.build build/compare/{base-data,base,head,diff}
+for dir in base head diff; do cp original "build/compare/$dir/globe.png"; done
 cp original screenshots/raw/keep.png
 make clean
 [[ ! -d build/ci && ! -d build/DerivedData && ! -d SatvisKit/.build ]]
+[[ ! -d build/compare/base-data ]]
+for dir in base head diff; do cmp original "build/compare/$dir/globe.png"; done
 cmp original screenshots/raw/keep.png
 grep -qxF "$(cat original)" build/previous-metadata.*/metadata/ios/1.0/en-US.json
 test -f build/empty-listing.*/ios/app-info/en-US.json
