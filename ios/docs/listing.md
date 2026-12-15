@@ -42,14 +42,19 @@ uploaded to.
 
 ## Capture and upload
 
-**`make screenshots` erases the selected iOS simulators**, including the
-default iPhone 18 Pro, one Duo closed and another open. The capture script
+`make screenshots` creates a temporary simulator per iOS display, including
+one Duo closed and another open. It deletes only those simulators on exit
+and saves the shots under their usual device names. The capture script
 opens the featured bookmarks through the showcase proxy, using the element
 sets and `pictureAt` times used for the web pictures. The Mac opens each
 link in a 1280×800 point window. Keep it uncovered and grant the terminal
 Screen Recording access. Use `SHOTS=2Sky` for a retake or `BASE_URL` to
 change the site. The script stages new captures separately until every
-requested device has a captioned file.
+requested device has a valid captioned file.
+
+`make screenshots-caption` rebuilds captions from `screenshots/raw/` offline.
+It leaves the raw files intact and supports the same platform and shot
+selection, for example `make screenshots-caption PLATFORM=ios SHOTS="1Globe 2Sky"`.
 
 `scripts/shots.sh` lists the device names, dimensions, display types and
 three shots. Keep its names in sync with `satvisUITests/StoreScreenshots.swift`.

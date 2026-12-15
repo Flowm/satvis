@@ -1,61 +1,108 @@
 #!/bin/sh
-# Takes the App Store screenshots: runs the UI test on a freshly erased
-# simulator per App Store size, with a clean status bar, exports the
-# screenshots it attaches to ios/screenshots/raw/, shoots the Mac app's window
-# there too, and captions them into ios/screenshots/. BASE_URL replaces
-# https://satvis.space as the page the views are opened on, which the app
-# reaches through scripts/showcase/proxy.mjs for the element sets the moments
-# were picked with. Names as arguments (2Sky) retake only those shots, and
-# PLATFORM=ios or macos takes one platform's alone.
+# Use one disposable simulator per display, plus the Mac app's window.
+# --caption reads existing raw captures and needs no running app or proxy.
 set -eu
 cd "$(dirname "$0")/.."
-
-case "${PLATFORM:-}" in
-  "") ios=1 mac=1 ;;
-  ios) ios=1 mac= ;;
-  macos) ios= mac=1 ;;
-  *) echo "PLATFORM is ios or macos, not $PLATFORM" >&2; exit 1 ;;
-esac
-
-runtime="iOS 27.2"
 . scripts/shots.sh
 
-if [ $# -gt 0 ]; then
-  shots=$(echo "$shots" | grep -E "^($(echo "$*" | tr ' ' '|'))\|")
+case "${PLATFORM:-}" in
+  "") ios=1 mac=1 displays="$devices
+$desktop" ;;
+  ios) ios=1 mac= displays=$devices ;;
+  macos) ios= mac=1 displays=$desktop ;;
+  *) echo "PLATFORM must be ios or macos" >&2; exit 1 ;;
+esac
+
+caption_only=
+if [ "${1:-}" = --caption ]; then
+  caption_only=1
+  shift
 fi
-# Capture into an empty directory so a stale attachment can never stand in
-# for a missing one. Keep other platforms and Store downloads untouched.
+if [ $# -gt 0 ]; then
+  shots=$(printf '%s\n' "$shots" | awk -F'|' -v names="$*" '
+    BEGIN { split(names, requested, " "); for (i in requested) wanted[requested[i]] = 1 }
+    $1 in wanted { print; delete wanted[$1] }
+    END { for (name in wanted) { print "Unknown screenshot " name > "/dev/stderr"; exit 1 } }')
+fi
+names=$(echo "$shots" | cut -d'|' -f1)
+
 mkdir -p build
 capture=$(mktemp -d build/capture.XXXXXX)
+proxy=
+udids=
+cleanup() {
+  if [ -n "$proxy" ]; then kill "$proxy" 2>/dev/null || true; fi
+  for udid in $udids; do
+    xcrun simctl delete "$udid" || echo "Could not delete capture simulator $udid" >&2
+  done
+  rm -rf "$capture"
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
 mkdir "$capture/raw"
+
+publish() {
+  while IFS='|' read -r name bookmark caption wait; do
+    swift scripts/caption.swift "$capture/raw" "$capture" "$name" "$caption"
+  done <<EOF
+$shots
+EOF
+  while IFS='|' read -r device type hinge display sizes; do
+    for name in $names; do
+      check_shot "$capture/$device - $name.png" "$sizes"
+    done
+  done <<EOF
+$displays
+EOF
+  if [ -z "$caption_only" ]; then
+    mkdir -p screenshots/raw
+    mv "$capture/raw/"*.png screenshots/raw/
+  fi
+  mv "$capture/"*.png screenshots/
+}
+
+if [ -n "$caption_only" ]; then
+  # caption.swift processes every input with the requested suffix. Stage
+  # only the selected displays so the other platform stays untouched.
+  while IFS='|' read -r device type hinge display sizes; do
+    for name in $names; do
+      cp "screenshots/raw/$device - $name.png" "$capture/raw/"
+    done
+  done <<EOF
+$displays
+EOF
+  publish
+  exit
+fi
 
 # PROXY_URL in proxy.mjs
 site=http://127.0.0.1:5198
 node ../scripts/showcase/proxy.mjs "${BASE_URL:-https://satvis.space}" &
 proxy=$!
-trap 'kill "$proxy" 2>/dev/null || true; rm -rf "$capture"' EXIT
 curl -fs --retry 10 --retry-connrefused -o /dev/null "$site/api/groups.json"
 
-udids=
 set --
 if [ -n "$ios" ]; then
+  # The Duo needs a different runtime build with the same iOS release name.
+  runtimes=$(xcrun simctl list runtimes | awk '/^iOS 27[.]2 [(]/ && !/unavailable/ {print $NF}')
   while IFS='|' read -r device type hinge display sizes; do
-    # The iPhone Duo takes only its own build of the runtime, which has the same name.
-    udid=$(scripts/simulator-udid.sh "$device" "$runtime" 2>/dev/null) ||
-      udid=$(xcrun simctl list runtimes | grep "^$runtime (" | sed 's/.* - //' | while read -r id; do
-        # A refusal comes on stdout.
-        created=$(xcrun simctl create "$device" "${type:-$device}" "$id" 2>&1) && echo "$created" && break
-      done)
-    [ -n "$udid" ] || { echo "No $runtime runtime takes $device" >&2; exit 1; }
-    xcrun simctl shutdown "$udid" 2>/dev/null || true
-    xcrun simctl erase "$udid"
+    temporary="$device (${capture##*/})"
+    udid=
+    for runtime in $runtimes; do
+      if created=$(xcrun simctl create "$temporary" "${type:-$device}" "$runtime" 2>/dev/null); then
+        udid=$created
+        break
+      fi
+    done
+    [ -n "$udid" ] || { echo "No iOS 27.2 runtime takes $device" >&2; exit 1; }
+    udids="$udids $udid"
+    printf '%s|%s\n' "$temporary" "$device" >>"$capture/names"
     xcrun simctl boot "$udid"
     xcrun simctl bootstatus "$udid" >/dev/null
     if [ -n "$hinge" ]; then
       swift scripts/hinge.swift "$udid" "$hinge"
     fi
     xcrun simctl status_bar "$udid" override --dataNetwork wifi --wifiBars 3 --cellularBars 4 --batteryState charged --batteryLevel 100
-    udids="$udids $udid"
     set -- "$@" -destination "id=$udid"
   done <<EOF
 $devices
@@ -136,7 +183,9 @@ LINE
     t=0
     while plutil -extract "$t" raw "$manifest" >/dev/null 2>&1; do
       a=0
-      while device=$(plutil -extract "$t.attachments.$a.deviceName" raw "$manifest" 2>/dev/null); do
+      while temporary=$(plutil -extract "$t.attachments.$a.deviceName" raw "$manifest" 2>/dev/null); do
+        device=$(awk -F'|' -v key="$temporary" '$1 == key {print $2}' "$capture/names")
+        [ -n "$device" ] || { echo "Unknown capture device $temporary" >&2; exit 1; }
         mv "$capture/export/$(plutil -extract "$t.attachments.$a.exportedFileName" raw "$manifest")" "$capture/raw/$device - $name.png"
         a=$((a + 1))
       done
@@ -144,28 +193,8 @@ LINE
     done
     rm -r "$capture/export"
   fi
-
-  swift scripts/caption.swift "$capture/raw" "$capture" "$name" "$caption"
 done <<EOF
 $shots
 EOF
 
-# Publish only complete shots. A partial retake leaves the previous files intact.
-displays=$devices
-if [ -z "$ios" ]; then
-  displays=$desktop
-elif [ -n "$mac" ]; then
-  displays="$devices
-$desktop"
-fi
-while IFS='|' read -r device type hinge display sizes; do
-  for name in $(echo "$shots" | cut -d'|' -f1); do
-    file="$device - $name.png"
-    check_shot "$capture/$file" "$sizes"
-  done
-done <<EOF
-$displays
-EOF
-mkdir -p screenshots/raw
-mv "$capture/raw/"*.png screenshots/raw/
-mv "$capture/"*.png screenshots/
+publish

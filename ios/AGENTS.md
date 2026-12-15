@@ -36,5 +36,5 @@ message. Add a brief check there only for behavior automated tests cannot cover.
 
 Use `make test-listing`, `make metadata-validate` and
 `make screenshots-validate` offline. Read the [listing guide](docs/listing.md)
-before working with the Store. **`make screenshots` erases simulators.**
+before working with the Store.
 `make release-check` is read-only and needs Store access.

@@ -36,7 +36,7 @@ SOURCES = satvis satvisUITests SatvisKit
 
 .DEFAULT_GOAL := help
 
-.PHONY: build test test-kit run compare build-mac run-mac fold unfold logs format lint screenshots screenshots-upload screenshots-download metadata-download metadata-upload metadata-validate screenshots-validate release-check test-listing clean help
+.PHONY: build test test-kit run compare build-mac run-mac fold unfold logs format lint screenshots screenshots-caption screenshots-upload screenshots-download metadata-download metadata-upload metadata-validate screenshots-validate release-check test-listing clean help
 
 build: ## Build the app for the simulator | DEVICE RUNTIME UDID
 	$(XCODEBUILD) build
@@ -79,6 +79,9 @@ lint: ## Check the Swift sources' format, as CI does
 
 screenshots: ## Take the App Store screenshots | SHOTS BASE_URL PLATFORM
 	scripts/screenshots.sh $(SHOTS)
+
+screenshots-caption: ## Rebuild captions from saved raw screenshots | SHOTS PLATFORM
+	scripts/screenshots.sh --caption $(SHOTS)
 
 screenshots-validate: ## Check all captioned screenshots offline | PLATFORM
 	scripts/screenshots-upload.sh --validate
