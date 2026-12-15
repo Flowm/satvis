@@ -312,13 +312,20 @@ use the same port for the group change regression.
 E2E_PORT=5275 SATVIS_BENCH_GROUPS=1 pnpm test:e2e:gpu e2e/regressions/groupChange.spec.ts
 ```
 
-Both cases keep the last 120 of 12,000 synthetic satellites. The first keeps
+The first two cases keep the last 120 of 12,000 synthetic satellites. The first keeps
 both orbit layers enabled. The second starts with points and enables both
 layers in the same change, as a bookmark can. Compare median `elapsed` in
 milliseconds across runs. Timing starts after the previous frame's GPU work
 and ends when the next render call returns. Include that call because Cesium
 disposes geometry updaters on the next tick. Without the flag the test uses
 100 satellites and checks which entities and components survive.
+
+The third case enables 12,000 points while the catalog fetches 17 other groups
+from local fixtures. It starts with the point group's records already loaded.
+Compare `elapsed` from activation through the next render after both the catalog
+and the build settle. Check `samples` too. Each satellite should need one opening
+window, even if other groups arrive before the first frame. The regular regression
+uses 100 points and the fixture's three other groups.
 
 ### Propagation
 

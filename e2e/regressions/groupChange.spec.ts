@@ -1,4 +1,5 @@
-import { openSatelliteGroup } from "../support/satelliteGroup";
+import { openApp } from "../support/app";
+import { openSatelliteGroup, satelliteGroupRecords } from "../support/satelliteGroup";
 import { expect, test } from "../support/test";
 
 const benchmark = !!process.env.SATVIS_BENCH_GROUPS;
@@ -44,3 +45,53 @@ for (const startWithOrbits of [true, false]) {
     expect(run).toMatchObject({ frames: 1, before: count, after: count / 100, entities: count / 100, complete: true });
   });
 }
+
+test("opening the catalog during a group build samples each satellite once", async ({ page }) => {
+  // The fixture registers four groups. Match the default preset's eighteen for the benchmark.
+  const extra = benchmark ? 14 : 0;
+  const records = satelliteGroupRecords(count);
+  await openApp(page, "tags=&elements=Point&scene=3D&bench=true", {
+    satellites: false,
+    renderScale: 1,
+    setup: async (target) => {
+      await target.route("**/api/gp/resource.json", (route) => route.fulfill({ json: records }));
+      for (let i = 0; i < extra; i++) {
+        const group = satelliteGroupRecords(100, count + i * 100);
+        await target.route(`**/api/gp/extra${i}.json`, (route) => route.fulfill({ json: group }));
+      }
+    },
+  });
+  const result = await page.evaluate(async (extraGroups) => {
+    const { sats, viewer } = window.cc!;
+    await sats.catalog.ensureTags(["Resource"]);
+    sats.catalog.registerGroups(Array.from({ length: extraGroups }, (_, i) => [`extra${i}`, [`Extra ${i}`]]));
+    viewer.clock.shouldAnimate = false;
+    viewer.scene.requestRenderMode = false;
+    let samples = 0;
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (message, ...args) {
+      for (const command of message?.commands ?? []) {
+        if (command.kind === "sample") samples++;
+      }
+      Reflect.apply(post, this, [message, ...args]);
+    };
+    const start = performance.now();
+    sats.reconcile({
+      enabledTags: ["Resource"],
+      enabledSatellites: [],
+      disabledSatellites: [],
+      components: ["Point"],
+      groundStations: [],
+      overpassMode: "elevation",
+      trackedSatellite: "",
+    });
+    await sats.catalog.ensureAll();
+    await sats.buildSettled();
+    viewer.render();
+    const elapsed = performance.now() - start;
+    Worker.prototype.postMessage = post;
+    return { elapsed, samples, active: sats.activeSatellites.length, loaded: sats.catalog.allLoaded };
+  }, extra);
+  if (benchmark) console.log(result);
+  expect(result).toMatchObject({ samples: count, active: count, loaded: true });
+});

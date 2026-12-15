@@ -71,7 +71,7 @@ interface RegisteredGroup {
   load: Promise<void> | undefined;
 }
 
-export type CatalogChangeCallback = () => void;
+export type CatalogChangeCallback = (changed: readonly CatalogEntry[]) => void;
 
 export class SatelliteCatalog {
   #byKey = new Map<string, CatalogEntry>();
@@ -86,8 +86,8 @@ export class SatelliteCatalog {
     this.#changeCallbacks.push(cb);
   }
 
-  #notifyChange(): void {
-    this.#changeCallbacks.forEach((cb) => cb());
+  #notifyChange(changed: CatalogEntry[]): void {
+    this.#changeCallbacks.forEach((cb) => cb(changed));
   }
 
   #registry = new Map<string, RegisteredGroup>();
@@ -163,7 +163,7 @@ export class SatelliteCatalog {
       const changed = this.addRecords(records, group.tags);
       group.loaded = true;
       if (changed.length > 0) {
-        this.#notifyChange();
+        this.#notifyChange(changed);
       }
     } catch (error) {
       console.log(error);

@@ -109,6 +109,52 @@ describe("SatelliteManager", () => {
     expect(entityCount()).toBe(4);
   });
 
+  test("reuses pending and ready samples while groups arrive and layers change", async () => {
+    vi.stubGlobal("requestAnimationFrame", () => 1);
+    const samples = new InlineSampleSource();
+    const samplerFor = vi.spyOn(samples, "samplerFor");
+    const sats = new SatelliteManager(fakeViewer(), { samples, passes: new InlinePassSource() });
+    const [first, second] = parseGpPayload(TLES);
+    sats.reconcile(scene({ enabledTags: ["Test"] }));
+    sats.addRecords([first!], ["Test"]);
+    const { clock } = sats.viewer;
+    clock.currentTime = JulianDate.addSeconds(clock.currentTime, 1, new JulianDate());
+    sats.addRecords([second!], ["Other"]);
+    sats.addRecords([second!], ["Test"]);
+    expect(samplerFor).toHaveBeenCalledTimes(2);
+
+    // Hold the frame until the inline replies have arrived. Reconcile can use them immediately.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    sats.reconcile(scene({ enabledTags: ["Test"], components: ["Point", "Label"] }));
+    expect(sats.building).toBe(false);
+    expect(sats.activeSatellites).toHaveLength(2);
+    expect(sats.viewer.entities.values).toHaveLength(4);
+  });
+
+  test("a removed group stops holding up the build and its late replies do not create satellites", async () => {
+    const { sats } = setup();
+    sats.reconcile(scene({ enabledTags: ["Test"] }));
+    const settled = sats.buildSettled();
+    sats.reconcile(scene({}));
+    expect(sats.building).toBe(false);
+    await settled;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(sats.activeSatellites).toHaveLength(0);
+    expect(sats.building).toBe(false);
+  });
+
+  test("a replacement under the same key gets fresh samples even before the first reply", async () => {
+    const { sats } = setup();
+    const [first] = parseGpPayload(TLES);
+    const [replacement] = parseGpPayload(TLES.replace("51.6407", "60.0000"));
+    sats.setCustomRecords([first!]);
+    sats.reconcile(scene({ enabledTags: ["Custom"] }));
+    sats.setCustomRecords([replacement!]);
+    await sats.buildSettled();
+    expect(sats.activeSatellites.map((sat) => sat.props.entry.record)).toEqual([replacement]);
+    expect(sats.viewer.entities.values).toHaveLength(1);
+  });
+
   test("a second build after a clock jump uses its own opening windows", async () => {
     const { sats } = setup();
     sats.reconcile(scene({ enabledTags: ["Test"] }));
