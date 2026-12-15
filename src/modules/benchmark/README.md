@@ -268,6 +268,41 @@ together because a change in one line's vertex count can rebuild the buffers for
 all of them. Check the slow frames too. Tracking, zooming in and faster playback
 leave less work to skip.
 
+### Orbit tracks in 3D
+
+Open `?scene=3D&bench=true` at the default view. Keep the viewport, render scale
+and catalog fixed.
+
+```js
+await bench.run({
+  satelliteCounts: [5000],
+  componentSets: [["Point"], ["Point", "Orbit track"]],
+  clockMultipliers: [1, 60, 600],
+  sampleMs: 10000,
+});
+```
+
+With 5,000 satellites the orbit tracks are cut every ten simulation seconds.
+At ×1 a single slow frame can disappear in the mean. At ×600 the cut runs
+about once per frame on a 60 Hz display. Compare `x_tick_ms` and `cpuP95Ms`.
+
+### Removing orbits in 3D
+
+The order of removal matters. Start with Point, Orbit and Orbit track on an
+untracked group. Wait for `cc.sats.buildSettled()` and a rendered frame.
+
+- **Hide both lines, keep every point.** Pause the clock and time from
+  `cc.sats.reconcile` with only Point enabled through the next `viewer.render()`
+  call. Check that `postRender` fired. This includes the CPU work to submit the
+  frame. Removing lines in insertion order used to copy the entire list of
+  free slots once per line when the last one came off.
+- **Keep both lines on the last 1% of the group.** Save the names from the end
+  of `cc.sats.activeSatellites`, clear the enabled tags and enable those names.
+  Measure frames after the change settles. Compare with a fresh scene showing
+  the same names. Keeping the last line used to leave every empty slot ahead
+  of it in the draw. Each batch should now submit
+  `liveLines * POINTS_PER_SLOT - 1` segment instances while nonempty.
+
 ### Propagation
 
 **Idle ticks.** Open `?tags=Active&elements=Point&fps=true` at ×1 and let the

@@ -100,9 +100,46 @@ describe("LineSlots", () => {
     slots.remove(lines[1]!);
 
     expect(slots.extent).toBe(1);
-    // A freed slot past the end is not handed out again.
     slots.add(line());
     expect(slots.extent).toBe(2);
+    expect(slots.takeDirty()).toEqual([0, 1]);
+  });
+
+  test("fills holes from the tail on upload and keeps the moved lines addressable", () => {
+    const slots = new LineSlots();
+    const lines = Array.from({ length: 7 }, (_, i) => new BatchedLine([new Cartesian3(i, 0, 0)]));
+    lines.forEach((member) => slots.add(member));
+    slots.takeDirty();
+    for (const index of [0, 5, 1, 3]) {
+      slots.remove(lines[index]!);
+    }
+
+    expect(slots.takeDirty()).toEqual([0, 1]);
+    expect(slots.extent).toBe(3);
+    const packed = slots.writeAll(3);
+    expect([packed[0], packed[FLOATS_PER_SLOT], packed[2 * FLOATS_PER_SLOT]]).toEqual([6, 4, 2]);
+    expect(slots.replace(lines[6]!, line())).toBe(true);
+    expect(slots.takeDirty()).toEqual([0]);
+    expect(slots.remove(lines[4]!)).toBe(true);
+    expect(slots.takeDirty()).toEqual([1]);
+    expect(slots.extent).toBe(2);
+
+    slots.add(line());
+    expect(slots.takeDirty()).toEqual([2]);
+  });
+
+  test("clearing a batch leaves no old slots to draw or reuse out of order", () => {
+    const slots = new LineSlots();
+    const lines = [line(), line(), line()];
+    lines.forEach((member) => slots.add(member));
+    slots.takeDirty();
+    lines.forEach((member) => slots.remove(member));
+    expect(slots.dirty).toBe(true);
+    expect(slots.takeDirty()).toEqual([]);
+    expect(slots.extent).toBe(0);
+
+    slots.add(line());
+    expect(slots.takeDirty()).toEqual([0]);
   });
 
   test("writes a line's points with w = 1, then breaks, so no segment joins two slots", () => {
