@@ -253,7 +253,7 @@ import simd
     @Test func opensWhereTheWebAppDoes() {
         let camera = OrbitCamera.home(aspectRatio: 390.0 / 844.0)
         #expect(abs(camera.latitude * 180 / .pi - 25) < 1e-9)
-        #expect((15_000_000...40_000_000).contains(camera.altitude))
+        #expect((15_000_000...40_000_000).contains(camera.range))
     }
 
     // The overlay is drawn with clip coordinates worked out per cube face, and
@@ -376,13 +376,13 @@ import simd
 
     // The flight home ends where it is going, the shorter way round.
     @Test func fliesHomeTheShorterWay() {
-        let from = OrbitCamera(latitude: 0.2, longitude: 3.0, altitude: 2_000_000, heading: 6.0)
+        let from = OrbitCamera(latitude: 0.2, longitude: 3.0, range: 2_000_000, heading: 6.0)
         let home = OrbitCamera.home(aspectRatio: 0.5)
         let start = OrbitCamera.between(from, home, t: 0)
         let end = OrbitCamera.between(from, home, t: 1)
-        #expect(abs(start.longitude - from.longitude) < 1e-9 && abs(start.altitude - from.altitude) < 1e-3)
+        #expect(abs(start.longitude - from.longitude) < 1e-9 && abs(start.range - from.range) < 1e-3)
         #expect(abs(end.latitude - home.latitude) < 1e-9 && abs(end.longitude - home.longitude) < 1e-9)
-        #expect(abs(end.altitude - home.altitude) < 1e-3)
+        #expect(abs(end.range - home.range) < 1e-3)
         #expect(abs(remainder(end.heading - home.heading, 2 * .pi)) < 1e-9)
         // From 6 rad to 0 is a quarter turn on, not most of one back.
         #expect(OrbitCamera.between(from, home, t: 0.5).heading > from.heading)

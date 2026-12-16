@@ -16,6 +16,7 @@ struct GraphicsPanel: View {
         // in view under it, as the web app's panel.
         PanelCard {
             Place(Text("Hide UI"), image: .lucideEyeOff, action: hideUI)
+                .tooltip("For a clear view of the globe. Show UI, top right, brings it back.")
             Toggle("FPS", isOn: $session.showsPerformance)
             Toggle(
                 "Benchmark",
@@ -29,7 +30,7 @@ struct GraphicsPanel: View {
             Segments(
                 title: "Frame rate",
                 selection: $session.frameRate,
-                options: Session.frameRates.map { ($0 == Session.maximumFrameRate ? "Max" : "\($0) fps", $0) })
+                options: FrameRate.allCases.map { ($0 == .max ? "Max" : "\($0.rawValue) fps", $0) })
         }
         // Each rung named by the ratio it draws at here; a link keeps `native`, so
         // it opens at each screen's own. A ratio off the ladder, from a link or a

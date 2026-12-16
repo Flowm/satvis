@@ -102,6 +102,82 @@ const NARROW_SWATHS = [
 const EDGE_RECORDS = [0, 1];
 const MEAN_EARTH_RADIUS_KM = 6371;
 
+// Custom satellites (ADR 0014): one ISS element set, named MY ISS, in every format a
+// paste may take, as customSatellites.test.ts has it, then each with what a check refuses.
+const CUSTOM_LINE1 = "1 25544U 98067A   18342.69352573  .00002284  00000-0  41838-4 0  9992";
+const CUSTOM_LINE2 = "2 25544  51.6407 229.0798 0005166 124.8351 329.3296 15.54069892145658";
+const CUSTOM_OMM = {
+  OBJECT_NAME: "MY ISS",
+  OBJECT_ID: "1998-067A",
+  EPOCH: "2018-12-08T16:38:40.623072",
+  MEAN_MOTION: "15.54069892",
+  ECCENTRICITY: "0.0005166",
+  INCLINATION: "51.6407",
+  RA_OF_ASC_NODE: "229.0798",
+  ARG_OF_PERICENTER: "124.8351",
+  MEAN_ANOMALY: "329.3296",
+  NORAD_CAT_ID: "25544",
+  BSTAR: "0.000041838",
+  MEAN_MOTION_DOT: "0.00002284",
+  MEAN_MOTION_DDOT: "0",
+};
+const customOmm = (fields) => JSON.stringify({ ...CUSTOM_OMM, ...fields });
+const CUSTOM_CSV = `${Object.keys(CUSTOM_OMM).join(",")}\n${Object.values(CUSTOM_OMM).join(",")}`;
+const CUSTOM_CSV_ROW = Object.values(CUSTOM_OMM).join(",");
+const customXmlSegment = (name, epoch = CUSTOM_OMM.EPOCH) => `<segment>
+<metadata><OBJECT_NAME>${name}</OBJECT_NAME><OBJECT_ID>1998-067A</OBJECT_ID><CENTER_NAME>EARTH</CENTER_NAME></metadata>
+<data><meanElements><EPOCH>${epoch}</EPOCH><MEAN_MOTION units="rev/day">15.54069892</MEAN_MOTION><ECCENTRICITY>.0005166</ECCENTRICITY>
+<INCLINATION units="deg">51.6407</INCLINATION><RA_OF_ASC_NODE>229.0798</RA_OF_ASC_NODE><ARG_OF_PERICENTER>124.8351</ARG_OF_PERICENTER>
+<MEAN_ANOMALY>329.3296</MEAN_ANOMALY></meanElements><tleParameters><NORAD_CAT_ID>25544</NORAD_CAT_ID><BSTAR>.41838E-4</BSTAR>
+<MEAN_MOTION_DOT>.2284E-4</MEAN_MOTION_DOT><MEAN_MOTION_DDOT>0</MEAN_MOTION_DDOT></tleParameters></data></segment>`;
+const customXml = (...segments) => `<?xml version="1.0" encoding="UTF-8"?>
+<ndm><omm id="CCSDS_OMM_VERS" version="2.0"><header><CREATION_DATE/><ORIGINATOR/></header><body>${segments.join("\n")}</body></omm></ndm>`;
+const customKvn = (name, epoch = CUSTOM_OMM.EPOCH) => `CCSDS_OMM_VERS = 2.0
+COMMENT made by hand
+OBJECT_NAME = ${name}
+OBJECT_ID = 1998-067A
+EPOCH = ${epoch}
+MEAN_MOTION = 15.54069892 [rev/day]
+ECCENTRICITY = 0.0005166
+INCLINATION = 51.6407 [deg]
+RA_OF_ASC_NODE = 229.0798 [deg]
+ARG_OF_PERICENTER = 124.8351 [deg]
+MEAN_ANOMALY = 329.3296 [deg]
+NORAD_CAT_ID = 25544`;
+// The epochs a hand-written OMM may give, which a JavaScript Date reads or refuses.
+const CUSTOM_EPOCHS = [
+  "2018-12-08T16:38:40",
+  "2018-12-08T16:38:40.6",
+  "2018-12-08T16:38:40.1234567890123",
+  "2018-12-08T16:38:40.623072Z",
+  "2018-12-08T16:38",
+  "2018-12-08 16:38:40.623072",
+  "2018-12-08 16:38",
+  "2018-12-08\t16:38:40",
+  "2018-12-08t16:38:40",
+  "2018-12-08",
+  "2018-12",
+  "2018",
+  "2018-12-08T24:00:00",
+  "2018-04-31T00:00:00",
+  "1999-12-31T23:59:59.9999999",
+  "2018-12-8T16:38:40",
+  "2018-342T16:38:40",
+  "2018-12-08T16",
+  "2018-12-08T1:02:03",
+  "2018-12-08T24:00:01",
+  "2018-12-08T23:60:00",
+  "2018-12-08T16:38:60",
+  "2018-12-00T00:00:00",
+  "2018-13-01T00:00:00",
+  "2018-12-32T00:00:00",
+  "2018-12-08T16:38:40.",
+  "2018-12-08T16:38:40,5",
+  "2018-12-08T16:38:40+01:00",
+  "2018-12-08T16:38:40.623072z",
+  "20181208T163840",
+];
+
 // No dependency scan: nothing here is served to a browser, and on a cold cache the
 // scan reports errors for entry points this script never loads.
 const server = await createServer({
@@ -396,13 +472,16 @@ try {
   // vue-router's own parser and serializer, as the web app's does.
   const codec = await runner.import("/src/modules/util/urlCodec.ts");
   const { parseQuery, stringifyQuery } = await runner.import("vue-router");
-  const { PIXEL_RATIO_RANGE, FPS_PANELS, BENCHMARK_MODES, offeredPixelRatio, pixelRatioValue, pixelRatiosFor } = await runner.import("/src/config/rendering.ts");
+  const { PIXEL_RATIO_RANGE, FRAME_RATES, FPS_PANELS, BENCHMARK_MODES, offeredPixelRatio, pixelRatioValue, pixelRatiosFor } = await runner.import("/src/config/rendering.ts");
+  const { imageryProviderNames, baseLayerNames } = await runner.import("/src/modules/CesiumLayerProviders.ts");
   const { UNSEEN_MODES } = await runner.import("/src/modules/util/visibility.ts");
   const { CAMERA_MODES } = await runner.import("/src/config/viewModes.ts");
   const { STAR_MAPS } = await runner.import("/src/config/starMaps.ts");
   const vocabulary = {
     components: ["Point", "Label", "Orbit", "Orbit track", "Ground track", "Ground track fan", "Sensor cone", "3D model", "Ground station link"],
-    layers: ["NaturalEarth", "VersaTiles", "BlackMarble"],
+    // The registry whole: the app draws three of the base maps, and a link keeps the rest.
+    layers: imageryProviderNames(),
+    baseLayers: baseLayerNames(),
     terrain: ["None", "ReEarth"],
     // Whole, Tycho1K included: the app draws it as DeepStar1K, and a link keeps it.
     stars: [...STAR_MAPS],
@@ -411,6 +490,7 @@ try {
     unseen: [...UNSEEN_MODES],
     cameras: [...CAMERA_MODES],
     pixelRatioRange: [...PIXEL_RATIO_RANGE],
+    frameRates: [...FRAME_RATES],
     fpsPanels: [...FPS_PANELS],
     benchmarkModes: [...BENCHMARK_MODES],
   };
@@ -436,6 +516,7 @@ try {
     fpsPanel: codec.enumString(vocabulary.fpsPanels),
     benchmarkMode: codec.enumString(vocabulary.benchmarkModes),
     pixelRatio: codec.ratioOrNative(...vocabulary.pixelRatioRange),
+    frameRate: codec.enumString(vocabulary.frameRates),
   };
   const PARSE_CASES = {
     pixelRatio: ["native", "1", "1.3", "4", "2.0", "01.50", "0.5", "4.01", "", " 2", "+2", "1e0", ".5", "2.", "Infinity", "Native", "١"],
@@ -497,6 +578,7 @@ try {
     overpass: ["elevation", "swath", "Swath", ""],
     fpsPanel: ["true", "graph", "false", "Graph", ""],
     benchmarkMode: ["true", "run", "send", "false", "RUN", ""],
+    frameRate: ["30", "60", "max", "120", "Max", ""],
   };
   const FORMAT_CASES = {
     pixelRatio: ["native", "2", "2.0", "1.75", "9", "bogus"],
@@ -523,6 +605,7 @@ try {
     overpass: ["elevation", "swath", "bogus"],
     fpsPanel: ["graph", "true"],
     benchmarkMode: ["run", "send", "true"],
+    frameRate: ["max", "30", "120"],
   };
   // `value` is absent where the kind refuses the input.
   const answer = (entry, attempt) => (attempt.ok ? Object.assign(entry, { value: attempt.value }) : entry);
@@ -550,6 +633,7 @@ try {
     { name: "unseen", kind: codec.enumString(vocabulary.unseen) },
     { name: "camera", kind: codec.enumString(vocabulary.cameras) },
     { name: "pixelratio", kind: kinds.pixelRatio },
+    { name: "framerate", kind: kinds.frameRate },
     { name: "time", kind: kinds.timestamp },
   ];
   const owned = new Set(schema.map((spec) => spec.name));
@@ -571,6 +655,7 @@ try {
     unseen: "dim",
     camera: "Fixed",
     pixelratio: "native",
+    framerate: "60",
     time: null,
   };
   const PRESETS = {
@@ -606,6 +691,11 @@ try {
     ["default", "pixelratio=1.5&tags=Starlink"],
     ["default", "pixelratio=native"],
     ["default", "pixelratio=2&msaa=4"],
+    ["default", "framerate=max&pixelratio=1"],
+    ["default", "framerate=30&fps=true"],
+    ["default", "framerate=120"],
+    ["default", "layers=OSM_0.5,Tiles,Nextrad_0.3"],
+    ["default", "layers=Tiles,VersaTiles_0.5,Offline"],
     ["default", "sats=Caf%C3%A9+1,%E2%9C%93&track=a%26b%3Dc%23d"],
     ["demo", ""],
     ["demo", "tags=GNSS"],
@@ -644,6 +734,35 @@ try {
     }
     const { patch, invalid } = codec.decode(ownedQuery, schema, defaults);
     return { preset, query, state: patch, invalid, written: stringifyQuery({ ...foreign, ...codec.encode(patch, defaults, schema) }) };
+  });
+  // What the store keeps of a link's layers (`setLayers`), and what choosing a base
+  // map in the Map panel leaves of them (`setBaseLayer`).
+  const { createPinia, setActivePinia } = await runner.import("pinia");
+  const { useCesiumStore } = await runner.import("/src/stores/cesium.ts");
+  setActivePinia(createPinia());
+  const cesiumStore = useCesiumStore();
+  const LAYER_STACKS = [
+    [],
+    ["NaturalEarth"],
+    ["OSM"],
+    ["Tiles"],
+    ["NaturalEarth", "VersaTiles_0.5", "BlackMarble"],
+    ["BlackMarble", "OSM"],
+    ["OSM_0.5", "Tiles", "Nextrad_0.3"],
+    ["Tiles", "VersaTiles_0.5", "Nextrad"],
+    ["Bogus", "VersaTiles_2", "BlackMarble_0.25", "Tiles_x"],
+  ];
+  const layerStacks = LAYER_STACKS.map((named) => {
+    cesiumStore.setLayers(named);
+    const layers = [...cesiumStore.layers];
+    const withBase = Object.fromEntries(
+      ["NaturalEarth", "BlackMarble"].map((base) => {
+        cesiumStore.setLayers(named);
+        cesiumStore.setBaseLayer(base);
+        return [base, [...cesiumStore.layers]];
+      }),
+    );
+    return { named, layers, withBase };
   });
 
   const hourAngles = HOUR_ANGLE_INSTANTS.map((instant) => ({ instant, radians: greenwichHourAngle(Date.parse(instant)) }));
@@ -1362,6 +1481,102 @@ try {
     dates: ["2026-06-19", "2026-11-02T00:00:00Z", "2002-07-04"].map((iso) => ({ iso, text: formats.formatDate(iso) })),
   };
 
+  // What the custom satellites dialog makes of each paste: the satellites it would add,
+  // as its rows list them and where each is 90 minutes on, and why it drops the rest.
+  const customSatellites = await runner.import("/src/modules/customSatellites.ts");
+  // Read from the source: the composable needs the stores and the globe.
+  const SHOW_CAP = Number(/export const SHOW_CAP = (\d+);/.exec(fs.readFileSync(path.join(repoRoot, "src/composables/useCatalogFilters.ts"), "utf8"))[1]);
+  const inputRecords = JSON.parse(input);
+  const customPastes = [
+    { text: `MY ISS\n${CUSTOM_LINE1}\n${CUSTOM_LINE2}` },
+    { text: `${CUSTOM_LINE1}\n${CUSTOM_LINE2}` },
+    {
+      text: `0 MY ISS\r\n${CUSTOM_LINE1}\r\n${CUSTOM_LINE2}\r\n\r\nVANGUARD\n1 00005U 58002B   00179.78495062  .00000023  00000-0  28098-4 0  4753\n2 00005  34.2682 348.7242 1859667 331.7664  19.3264 10.82419157413667`,
+    },
+    { text: `   \n${CUSTOM_LINE1}\n${CUSTOM_LINE2}\n` },
+    { text: JSON.stringify([CUSTOM_OMM]) },
+    {
+      text: JSON.stringify(
+        inputRecords.filter((record) => ["GPS BIIR-5  (PRN 22)", "GOES 19", "POLAR"].includes(record.OBJECT_NAME)),
+        null,
+        2,
+      ),
+    },
+    { text: JSON.stringify({ OBJECT_NAME: "  MY TLE ", TLE_LINE1: CUSTOM_LINE1, TLE_LINE2: CUSTOM_LINE2, metadata: { model: "x" } }) },
+    { text: JSON.stringify([{ OBJECT_NAME: null, TLE_LINE1: CUSTOM_LINE1, TLE_LINE2: CUSTOM_LINE2 }]) },
+    { text: CUSTOM_CSV },
+    { text: `\uFEFF${CUSTOM_CSV}\r\n${CUSTOM_CSV_ROW.replace("MY ISS", "OTHER ISS")}\r\n` },
+    {
+      text: [CUSTOM_CSV, CUSTOM_CSV_ROW.replace("MY ISS", '"MY ISS, COPY"'), CUSTOM_CSV_ROW.replace("MY ISS", "MY~ISS"), CUSTOM_CSV_ROW.replace("MY ISS", '"QUOTED ""ISS"""')].join(
+        "\n",
+      ),
+    },
+    { text: `"OBJECT_NAME", "NORAD_CAT_ID" ,EPOCH\nX,25544,${CUSTOM_OMM.EPOCH}` },
+    { text: customXml(customXmlSegment("MY ISS")) },
+    {
+      text: customXml(customXmlSegment("MY &amp; ISS &#x1F680;"), customXmlSegment("ISS &#55296;"), customXmlSegment("ISS &#1114112;"), customXmlSegment("ISS &lt;&#65;&GT;&foo;")),
+    },
+    { text: customXmlSegment("BARE SEGMENT").replace("<segment>", "<segment id='1'>") },
+    { text: `<OBJECT_NAME>NO SEGMENT</OBJECT_NAME><EPOCH>${CUSTOM_OMM.EPOCH}</EPOCH><NORAD_CAT_ID>25544</NORAD_CAT_ID>` },
+    { text: "<html><body>Not found</body></html>" },
+    { text: customKvn("MY ISS") },
+    { text: [customKvn("MY ISS [DTC]"), customKvn("ISS TWO").replace("CCSDS_OMM_VERS = 2.0\n", ""), "MEAN_MOTION_DOT = 0.00002284 [rev/day**2]"].join("\r\n") },
+    { text: customKvn("BRACKETS").replace("51.6407 [deg]", "51.6407 [x [deg]") },
+    { text: customKvn("BRACKETS TWICE").replace("[rev/day]", "[a] [rev/day]") },
+    { text: CUSTOM_EPOCHS.map((epoch, index) => customKvn(`EPOCH ${index}`, epoch)).join("\n") },
+    { text: "hello" },
+    { text: "  " },
+    { text: `MY ISS\n${CUSTOM_LINE1}\n${CUSTOM_LINE2}\nBROKEN\n${CUSTOM_LINE1}\n` },
+    { text: `ISS (ZARYA)\n${CUSTOM_LINE1}\n${CUSTOM_LINE2}\nMY ISS\n${CUSTOM_LINE1}\n${CUSTOM_LINE2}\nMY ISS\n${CUSTOM_LINE1}\n${CUSTOM_LINE2}`, taken: ["ISS (ZARYA)"] },
+    { text: `MY ISS\n${CUSTOM_LINE1.replace("18342", "AB342")}\n${CUSTOM_LINE2}` },
+    { text: `MY ISS\n${CUSTOM_LINE1}\n${CUSTOM_LINE2.replace("0005166", "       ")}` },
+    { text: `MY ISS\n${CUSTOM_LINE1.slice(0, 33)}  abc     ${CUSTOM_LINE1.slice(43)}\n${CUSTOM_LINE2}` },
+    { text: `MY ISS\n${CUSTOM_LINE1}\n${CUSTOM_LINE2.replace("51.6407", "51.64xx")}` },
+    { text: customOmm({ MEAN_MOTION: undefined, INCLINATION: "" }) },
+    { text: customOmm({ ECCENTRICITY: "1.5" }) },
+    { text: customOmm({ EPOCH: "2018-12-08T16:38:60" }) },
+    { text: customOmm({ EPOCH: 1544287120 }) },
+    { text: customOmm({ NORAD_CAT_ID: null }) },
+    { text: customOmm({ NORAD_CAT_ID: 25544, OBJECT_ID: 7, MEAN_MOTION: 15.54069892, ECCENTRICITY: 5.166e-4 }) },
+    { text: customOmm({ NORAD_CAT_ID: "00025544" }) },
+    { text: customOmm({ OBJECT_NAME: "" }) },
+    { text: customOmm({ OBJECT_NAME: "   ", NORAD_CAT_ID: undefined }) },
+    { text: customOmm({ OBJECT_NAME: "MY ISS \\uDFFF" }).replace("\\\\uDFFF", "\\uDFFF") },
+    { text: customOmm({ OBJECT_NAME: "MY ISS \\uD83D\\uDE80" }).replaceAll("\\\\u", "\\u") },
+    { text: customOmm({ MEAN_MOTION_DOT: "abc", MEAN_MOTION_DDOT: null }) },
+    { text: customOmm({ BSTAR: "abc" }) },
+    { text: customOmm({ BSTAR: "", MEAN_MOTION_DOT: "" }) },
+    { text: customOmm({ MEAN_MOTION: "0xF", INCLINATION: " 51.6407\u00A0", ECCENTRICITY: ".0005166", RA_OF_ASC_NODE: "+229.0798", ARG_OF_PERICENTER: "1.248351e2" }) },
+    { text: customOmm({ MEAN_MOTION: "Infinity" }) },
+    { text: customOmm({ MEAN_MOTION: true, INCLINATION: [51.6407] }) },
+    { text: `[{"OBJECT_NAME": "BROKEN",]` },
+    { text: `[{"OBJECT_NAME": 5}, 1, "x", null, [1, 2], ${customOmm({ OBJECT_NAME: "AFTER" })}]` },
+  ];
+  const customCases = customPastes.map(({ text, taken = [] }) => {
+    const { records: added, problems } = customSatellites.parseCustomElements(text, (name) => taken.includes(name));
+    return {
+      text,
+      taken,
+      satellites: added.map((record) => {
+        const satrec = gp.createSatrec(record);
+        const instantMs = Math.round((satrec.jdsatepoch - 2440587.5) * 1440) * MS_PER_MINUTE + 90 * MS_PER_MINUTE;
+        const { x, y, z } = satellitejs.propagate(satrec, new Date(instantMs)).position;
+        // As the dialog's rows list them (CatalogCustomDialog.vue's customRowOf).
+        const epochMs = gp.epochMsOf(record);
+        return {
+          name: gp.recordName(record).toWellFormed(),
+          satnum: gp.recordSatnum(record),
+          orbitClass: gp.orbitClassOf(record),
+          epoch: Number.isFinite(epochMs) ? new Date(epochMs).toISOString().slice(0, 16).replace("T", " ") : "unknown",
+          instant: new Date(instantMs).toISOString(),
+          temePositionKm: [x, y, z],
+        };
+      }),
+      // A Swift string holds a lone surrogate as U+FFFD.
+      problems: problems.map((problem) => problem.toWellFormed()),
+    };
+  });
+
   const output = {
     generatedBy: "scripts/parity/generate.mjs",
     parsed,
@@ -1385,12 +1600,13 @@ try {
     bookmarks: { now: BOOKMARK_NOW, summaries, ages, openedLimit: bookmarks.OPENED_LIMIT },
     // Each case is [lodSets index, diameter, current level, level].
     modelLevels: { hysteresis: MODEL_LEVEL_HYSTERESIS, lodSets: LOD_SETS, cases: modelLevels },
-    links: { vocabulary, presets: PRESETS, defaults: globalDefaults, fieldKinds, cases: links, sanitized, pixelRatioLadders },
+    links: { vocabulary, presets: PRESETS, defaults: globalDefaults, fieldKinds, cases: links, sanitized, pixelRatioLadders, layerStacks },
     imagery,
     granules,
     passImagery: passImageryCases,
     passTable: { passes: tablePasses, recorded: tableRecorded, nowMs: minutes(200), cases: passTableCases },
     imageryFormats: formatCases,
+    customSatellites: { showCap: SHOW_CAP, cases: customCases },
   };
   fixture(outputPath, `${JSON.stringify(output, null, 2)}\n`);
   fixture(trackingFramesPath, `${JSON.stringify({ generatedBy: "scripts/parity/generate.mjs", frames: trackingFrames }, null, 2)}\n`);

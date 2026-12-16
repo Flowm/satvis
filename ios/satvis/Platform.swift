@@ -39,6 +39,24 @@ enum Platform {
         #endif
     }
 
+    /// The web app's `DeviceDetect.hasTouch`: true on an iPad with a trackpad too.
+    static var hasTouch: Bool {
+        #if os(iOS)
+            true
+        #else
+            false
+        #endif
+    }
+
+    /// The app where the user allows notifications and location.
+    static var settingsApp: String {
+        #if os(iOS)
+            "Settings"
+        #else
+            "System Settings"
+        #endif
+    }
+
     /// The system's version, "26.1".
     static var systemVersion: String {
         let version = ProcessInfo.processInfo.operatingSystemVersion
@@ -154,6 +172,15 @@ extension View {
             self
         #else
             keyboardType(.numbersAndPunctuation)
+        #endif
+    }
+
+    /// The web app's `title`: `help` on a Mac, not on iOS, where it is only a VoiceOver hint.
+    func tooltip(_ text: some StringProtocol) -> some View {
+        #if os(macOS)
+            help(text)
+        #else
+            self
         #endif
     }
 

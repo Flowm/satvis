@@ -101,6 +101,11 @@ describe("parseCustomElements", () => {
     expect(parseCustomElements(JSON.stringify({ ...OMM, ECCENTRICITY: "1.5" })).problems).toEqual(["MY ISS does not propagate: check its numbers"]);
   });
 
+  test("refuses an epoch it cannot read, which SGP4 would start from all the same", () => {
+    expect(parseCustomElements(JSON.stringify({ ...OMM, EPOCH: "2018-12-08T16:38:60" })).problems).toEqual(["MY ISS does not propagate: check its numbers"]);
+    expect(parseCustomElements(`MY ISS\n${LINE1.replace("18342", "AB342")}\n${LINE2}`).problems).toEqual(["MY ISS does not propagate: check its numbers"]);
+  });
+
   test("refuses a catalog satellite's name and a name listed twice", () => {
     const text = `ISS (ZARYA)\n${LINE1}\n${LINE2}\nMY ISS\n${LINE1}\n${LINE2}\nMY ISS\n${LINE1}\n${LINE2}`;
     const { records, problems } = parseCustomElements(text, (name) => name === "ISS (ZARYA)");

@@ -29,6 +29,14 @@ nonisolated class SatvisTestCase: XCTestCase {
         (control.exists ? control : row).tap()
     }
 
+    /// The toolbar button `label`: in the navigation bar, or on a closed Duo's short screen in
+    /// a column beside the sheet, where the panel's own Close, an `xmark`, has the name too.
+    @MainActor
+    func toolbarButton(_ app: XCUIApplication, _ label: String) -> XCUIElement {
+        let inBar = app.navigationBars.buttons[label].firstMatch
+        return inBar.exists ? inBar : app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != 'xmark'", label)).firstMatch
+    }
+
     /// Whether `element`'s value is `value` within five seconds.
     @MainActor
     func waitForValue(_ element: XCUIElement, _ value: String) -> Bool {
@@ -77,10 +85,10 @@ nonisolated class SatvisTestCase: XCTestCase {
         return XCTWaiter().wait(for: [expectation], timeout: timeout) == .completed
     }
 
-    /// Launches and searches the satellite browser.
+    /// Searches the browser for `text` and waits for the button `finding`, by default `text`.
     @MainActor
-    func search(_ name: String) -> XCUIApplication {
-        let app = launch()
+    func search(_ text: String, finding: String? = nil, link: String = "/", time: String? = nil) -> XCUIApplication {
+        let app = launch(link: link, time: time)
 
         openFromMenu(app, "Satellites")
         let search = app.searchFields["Search satellites"]
@@ -92,8 +100,8 @@ nonisolated class SatvisTestCase: XCTestCase {
         }
         XCTAssert(search.waitForExistence(timeout: 5))
         search.tap()
-        search.typeText(name)
-        XCTAssert(app.buttons[name].waitForExistence(timeout: 10))
+        search.typeText(text)
+        XCTAssert(app.buttons[finding ?? text].waitForExistence(timeout: 10))
         return app
     }
 }

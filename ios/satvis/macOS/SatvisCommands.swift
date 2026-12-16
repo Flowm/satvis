@@ -6,13 +6,16 @@ extension FocusedValues {
     /// The window's panels, Bookmarks among them, and Hide UI, while it is in
     /// front: the window's state, not the session's.
     @Entry var windowChrome: Binding<WindowChrome>?
+    /// The sheet the window shows over the globe, for an item to open one.
+    @Entry var appSheet: Binding<AppSheet?>?
 }
 
 /// The Mac's menu bar: the menu column's entries, the projection, the sky view and
-/// the base map, what is selected, the bookmarks and the links, with their shortcuts.
+/// the base map, what is selected, the clock, the bookmarks and the links, with shortcuts.
 struct SatvisCommands: Commands {
     let session: Session
     @FocusedBinding(\.windowChrome) private var window
+    @FocusedBinding(\.appSheet) private var sheet
     @Environment(\.openWindow) private var openWindow
 
     /// The column's panels after Satellites, numbered in its order.
@@ -66,9 +69,14 @@ struct SatvisCommands: Commands {
             Button("Find Satellite…") { window?.reveal(.satellites) }
                 .keyboardShortcut("f")
                 .disabled(window == nil)
+            Button("Add Custom Satellites…") { sheet = AppSheet.customSatellites }
+                .disabled(window == nil)
             Divider()
             track
             info
+        }
+        CommandMenu("Time") {
+            time
         }
         CommandMenu("Bookmarks") {
             Button("Show Bookmarks") { window?.reveal(.bookmarks) }
@@ -99,6 +107,23 @@ struct SatvisCommands: Commands {
             Link("Source Code on GitHub", destination: URL(string: "https://github.com/Flowm/satvis/")!)
             Link("Privacy", destination: session.privacyPolicy)
         }
+    }
+
+    /// The clock deck's controls. Not the bare space bar, which a menu takes from text fields.
+    @ViewBuilder private var time: some View {
+        let clock = session.clock
+        Button(clock.clock.isPlaying ? "Pause" : "Play") { clock.togglePlaying() }
+            .keyboardShortcut("p", modifiers: [.command, .option])
+        Button("Faster") { clock.step(rungs: 1) }
+            .keyboardShortcut("]")
+            .disabled(clock.clock.multiplier(steppedBy: 1) == nil)
+        Button("Slower") { clock.step(rungs: -1) }
+            .keyboardShortcut("[")
+            .disabled(clock.clock.multiplier(steppedBy: -1) == nil)
+        Divider()
+        // As the deck's reset. Never disabled: a paused clock drifts from now unobserved.
+        Button("Back to Now") { clock.goLive() }
+            .keyboardShortcut("\\")
     }
 
     /// Looking up from a place, as the Sky panel's rows do.

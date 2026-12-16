@@ -50,6 +50,22 @@ import Testing
         #expect(!clock.isOffPresent(at: start + 65_000))
     }
 
+    // The Mac's Faster and Slower, from the rung nearest a speed off the ladder.
+    @Test func stepsARungAtATime() {
+        var clock = SimulationClock(real: start)
+        #expect(clock.multiplier(steppedBy: 1) == 2)
+        #expect(clock.multiplier(steppedBy: -1) == -1)
+        clock.setMultiplier(3, at: start)
+        #expect(clock.multiplier(steppedBy: 1) == 5)
+        #expect(clock.multiplier(steppedBy: -1) == 1)
+        clock.setMultiplier(86400, at: start)
+        #expect(clock.multiplier(steppedBy: 1) == nil)
+        #expect(clock.multiplier(steppedBy: -1) == 43200)
+        clock.setMultiplier(-86400, at: start)
+        #expect(clock.multiplier(steppedBy: -1) == nil)
+        #expect(clock.multiplier(steppedBy: 1) == -43200)
+    }
+
     @Test func labelsRatesAsTheWebAppDoes() {
         #expect(SimulationClock.rateLabel(1) == "1 s/s")
         #expect(SimulationClock.rateLabel(-120) == "−2 min/s")

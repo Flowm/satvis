@@ -21,9 +21,8 @@ struct MapCamera: Sendable, Equatable {
     static let radius = ellipsoidRadii.x
     /// Metres from the map's west edge to its east: once round the equator.
     static let mapWidth = 2 * Double.pi * radius
-    /// As close as the 3D free camera comes: its 100 km above the ground, which
-    /// spans what this does across the view's longer side.
-    static let minimumSpan = span(atAltitude: OrbitCamera.minimumAltitude)
+    /// The span of the 3D free camera at its nearest, so a switch from it keeps the scale.
+    static let minimumSpan = span(atAltitude: OrbitCamera.minimumRange)
 
     init(latitude: Double, longitude: Double, span: Double, heading: Double = 0) {
         self.latitude = latitude
@@ -48,7 +47,7 @@ struct MapCamera: Sendable, Equatable {
         MapCamera(latitude: 0, longitude: 0, span: 5 * radius * max(1, 1 / aspectRatio))
     }
 
-    /// Over the place the globe camera looks down on, at the scale its view has
+    /// Over the place the globe camera looks at, at the scale its view has
     /// there, so a switch to 2D keeps the place. From where the globe's whole disc
     /// is in sight, the home view, where the web app's morph lands.
     static func matching(_ globe: OrbitCamera, aspectRatio: Double) -> MapCamera {
@@ -56,7 +55,7 @@ struct MapCamera: Sendable, Equatable {
             return home(aspectRatio: aspectRatio)
         }
         var map = MapCamera(
-            latitude: globe.latitude, longitude: globe.longitude, span: span(atAltitude: globe.altitude), heading: globe.heading)
+            latitude: globe.latitude, longitude: globe.longitude, span: span(atAltitude: globe.range), heading: globe.heading)
         map.clamp(aspectRatio: aspectRatio)
         return map
     }
@@ -65,10 +64,10 @@ struct MapCamera: Sendable, Equatable {
     /// further than the home view: so a switch back to 3D keeps the place, and the
     /// whole map becomes a globe as large as the home view's.
     func globe(aspectRatio: Double) -> OrbitCamera {
-        let altitude = Self.altitude(spanning: span)
-        let home = OrbitCamera.home(aspectRatio: aspectRatio).altitude
-        return OrbitCamera(
-            latitude: latitude, longitude: longitude, altitude: min(max(altitude, OrbitCamera.minimumAltitude), home), heading: heading)
+        var camera = OrbitCamera(latitude: latitude, longitude: longitude, range: Self.altitude(spanning: span), heading: heading)
+        let farthest = OrbitCamera.home(aspectRatio: aspectRatio).radius - ellipsoidRadius(along: camera.up)
+        camera.range = min(max(camera.range, OrbitCamera.minimumRange), farthest)
+        return camera
     }
 
     /// Metres across the view's longer side that a camera `altitude` metres from

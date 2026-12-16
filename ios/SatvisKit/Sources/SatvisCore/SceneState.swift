@@ -27,9 +27,8 @@ public struct SceneState: Sendable, Equatable {
     public var tracked: String?
     /// How a pass is found.
     public var overpassMode: OverpassMode
-    /// The imagery a link names, by provider, in order: the app draws the last of
-    /// its base maps among them.
-    public var layers: [String]
+    /// The imagery a link names (`MapLayers`).
+    public var layers: MapLayers
     /// The instrument imagery drawn on the globe, each `provider:layer` (ADR 0020).
     public var imagery: [String]
     /// The replay station's label and optional occurrence number (ADR 0023).
@@ -60,6 +59,8 @@ public struct SceneState: Sendable, Equatable {
     public var cameraFrame: CameraFrame
     /// Drawable pixels per point: `1`, `1.5`, or `native` for the screen's own.
     public var pixelRatio: String
+    /// Frames a second at most.
+    public var frameRate: FrameRate
     /// The instant the clock is pinned at, nil while it is live.
     public var time: Date?
     /// The parameters the app does not show, kept to be written back.
@@ -69,12 +70,13 @@ public struct SceneState: Sendable, Equatable {
     public init(
         activation: Activation = Activation(), components: SatelliteComponents = [.point, .label], stations: [LinkStation] = [],
         selectedStation: LinkStation? = nil, sky: Bool = false, projection: GlobeProjection = .threeD, observer: LinkStation? = nil, tracked: String? = nil,
-        overpassMode: OverpassMode = .elevation, layers: [String] = ["NaturalEarth"], imagery: [String] = [], replayStation: String = "", replayLayer: String = "",
+        overpassMode: OverpassMode = .elevation, layers: MapLayers = ["NaturalEarth"], imagery: [String] = [], replayStation: String = "", replayLayer: String = "",
         terrain: Bool = false,
         starMap: StarMapName = .tycho1K,
         unseen: UnseenMode = .dim,
         cameraFrame: CameraFrame = .fixed,
         pixelRatio: String = "native",
+        frameRate: FrameRate = .sixty,
         time: Date? = nil, foreign: Foreign = Foreign()
     ) {
         self.activation = activation
@@ -95,6 +97,7 @@ public struct SceneState: Sendable, Equatable {
         self.unseen = unseen
         self.cameraFrame = cameraFrame
         self.pixelRatio = pixelRatio
+        self.frameRate = frameRate
         self.time = time
         self.foreign = foreign
     }
@@ -196,7 +199,7 @@ public struct SceneState: Sendable, Equatable {
             observer: sky ? state.gs.first : nil,
             tracked: state.track.isEmpty ? nil : state.track,
             overpassMode: state.overpass,
-            layers: state.layerProviders,
+            layers: MapLayers(state.layers),
             imagery: state.imagery,
             replayStation: state.replay,
             replayLayer: state.replayLayer,
@@ -205,6 +208,7 @@ public struct SceneState: Sendable, Equatable {
             unseen: state.unseen,
             cameraFrame: state.camera,
             pixelRatio: state.pixelRatio,
+            frameRate: state.frameRate,
             time: state.time.flatMap(date(minuteISO:)),
             foreign: Foreign(read.foreign))
         return (scene, query.items.contains { $0.key == "elements" } ? components : [])
@@ -244,7 +248,7 @@ public struct SceneState: Sendable, Equatable {
             gs: stations,
             track: tracked ?? "",
             overpass: overpassMode,
-            layers: layers,
+            layers: layers.tokens,
             imagery: imagery,
             replay: reference,
             replayLayer: reference.isEmpty && !replayStation.isEmpty ? "" : replayLayer,
@@ -254,6 +258,7 @@ public struct SceneState: Sendable, Equatable {
             unseen: unseen,
             camera: cameraFrame,
             pixelRatio: pixelRatio,
+            frameRate: frameRate,
             time: time.map(minuteISO))
         return Link(preset: preset, query: LinkCodec.write(state, foreign: foreign.query, defaults: defaults))
     }

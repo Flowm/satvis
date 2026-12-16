@@ -9977,7 +9977,18 @@
       ],
       "layers": [
         "NaturalEarth",
+        "ArcGis",
         "VersaTiles",
+        "OSM",
+        "BlackMarble",
+        "Tiles",
+        "Nextrad"
+      ],
+      "baseLayers": [
+        "NaturalEarth",
+        "ArcGis",
+        "VersaTiles",
+        "OSM",
         "BlackMarble"
       ],
       "terrain": [
@@ -10010,6 +10021,11 @@
       "pixelRatioRange": [
         1,
         4
+      ],
+      "frameRates": [
+        "30",
+        "60",
+        "max"
       ],
       "fpsPanels": [
         "false",
@@ -10057,6 +10073,7 @@
       "unseen": "dim",
       "camera": "Fixed",
       "pixelratio": "native",
+      "framerate": "60",
       "time": null
     },
     "fieldKinds": [
@@ -10408,11 +10425,15 @@
             ]
           },
           {
-            "raw": "OSM"
+            "raw": "OSM",
+            "value": [
+              "OSM"
+            ]
           },
           {
             "raw": "OSM,BlackMarble",
             "value": [
+              "OSM",
               "BlackMarble"
             ]
           },
@@ -10422,6 +10443,7 @@
           {
             "raw": "Tiles,NaturalEarth_0.3",
             "value": [
+              "Tiles",
               "NaturalEarth_0.3"
             ]
           }
@@ -10442,7 +10464,8 @@
           {
             "input": [
               "OSM"
-            ]
+            ],
+            "value": "OSM"
           },
           {
             "input": [
@@ -10891,6 +10914,45 @@
             "input": "bogus"
           }
         ]
+      },
+      {
+        "kind": "frameRate",
+        "parses": [
+          {
+            "raw": "30",
+            "value": "30"
+          },
+          {
+            "raw": "60",
+            "value": "60"
+          },
+          {
+            "raw": "max",
+            "value": "max"
+          },
+          {
+            "raw": "120"
+          },
+          {
+            "raw": "Max"
+          },
+          {
+            "raw": ""
+          }
+        ],
+        "formats": [
+          {
+            "input": "max",
+            "value": "max"
+          },
+          {
+            "input": "30",
+            "value": "30"
+          },
+          {
+            "input": "120"
+          }
+        ]
       }
     ],
     "cases": [
@@ -10922,6 +10984,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -10955,6 +11018,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -10991,6 +11055,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -11029,6 +11094,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -11060,6 +11126,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -11095,6 +11162,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -11135,6 +11203,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": "2026-10-04T19:22Z"
         },
         "invalid": [],
@@ -11174,6 +11243,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -11212,6 +11282,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [
@@ -11250,6 +11321,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -11280,6 +11352,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -11318,6 +11391,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [
@@ -11353,6 +11427,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -11387,6 +11462,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -11420,6 +11496,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -11459,6 +11536,7 @@
           "unseen": "hide",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -11492,6 +11570,7 @@
           "unseen": "show",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -11530,6 +11609,7 @@
           "unseen": "dim",
           "camera": "Inertial",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -11563,6 +11643,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [
@@ -11599,6 +11680,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -11632,6 +11714,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -11665,6 +11748,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -11698,6 +11782,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -11731,6 +11816,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [
@@ -11768,6 +11854,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -11801,6 +11888,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "1.5",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -11834,6 +11922,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -11867,10 +11956,186 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "2",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
         "written": "msaa=4&pixelratio=2"
+      },
+      {
+        "preset": "default",
+        "query": "framerate=max&pixelratio=1",
+        "state": {
+          "elements": [
+            "Point",
+            "Label"
+          ],
+          "sats": [],
+          "xsats": [],
+          "tags": [
+            "Weather"
+          ],
+          "gs": [],
+          "track": "",
+          "overpass": "elevation",
+          "layers": [
+            "NaturalEarth"
+          ],
+          "imagery": [],
+          "replay": "",
+          "replaylayer": "",
+          "terrain": "None",
+          "stars": "Tycho1K",
+          "scene": "3D",
+          "unseen": "dim",
+          "camera": "Fixed",
+          "pixelratio": "1",
+          "framerate": "max",
+          "time": null
+        },
+        "invalid": [],
+        "written": "pixelratio=1&framerate=max"
+      },
+      {
+        "preset": "default",
+        "query": "framerate=30&fps=true",
+        "state": {
+          "elements": [
+            "Point",
+            "Label"
+          ],
+          "sats": [],
+          "xsats": [],
+          "tags": [
+            "Weather"
+          ],
+          "gs": [],
+          "track": "",
+          "overpass": "elevation",
+          "layers": [
+            "NaturalEarth"
+          ],
+          "imagery": [],
+          "replay": "",
+          "replaylayer": "",
+          "terrain": "None",
+          "stars": "Tycho1K",
+          "scene": "3D",
+          "unseen": "dim",
+          "camera": "Fixed",
+          "pixelratio": "native",
+          "framerate": "30",
+          "time": null
+        },
+        "invalid": [],
+        "written": "fps=true&framerate=30"
+      },
+      {
+        "preset": "default",
+        "query": "framerate=120",
+        "state": {
+          "elements": [
+            "Point",
+            "Label"
+          ],
+          "sats": [],
+          "xsats": [],
+          "tags": [
+            "Weather"
+          ],
+          "gs": [],
+          "track": "",
+          "overpass": "elevation",
+          "layers": [
+            "NaturalEarth"
+          ],
+          "imagery": [],
+          "replay": "",
+          "replaylayer": "",
+          "terrain": "None",
+          "stars": "Tycho1K",
+          "scene": "3D",
+          "unseen": "dim",
+          "camera": "Fixed",
+          "pixelratio": "native",
+          "framerate": "60",
+          "time": null
+        },
+        "invalid": [
+          "framerate"
+        ],
+        "written": ""
+      },
+      {
+        "preset": "default",
+        "query": "layers=OSM_0.5,Tiles,Nextrad_0.3",
+        "state": {
+          "elements": [
+            "Point",
+            "Label"
+          ],
+          "sats": [],
+          "xsats": [],
+          "tags": [
+            "Weather"
+          ],
+          "gs": [],
+          "track": "",
+          "overpass": "elevation",
+          "layers": [
+            "OSM_0.5",
+            "Tiles",
+            "Nextrad_0.3"
+          ],
+          "imagery": [],
+          "replay": "",
+          "replaylayer": "",
+          "terrain": "None",
+          "stars": "Tycho1K",
+          "scene": "3D",
+          "unseen": "dim",
+          "camera": "Fixed",
+          "pixelratio": "native",
+          "framerate": "60",
+          "time": null
+        },
+        "invalid": [],
+        "written": "layers=OSM_0.5,Tiles,Nextrad_0.3"
+      },
+      {
+        "preset": "default",
+        "query": "layers=Tiles,VersaTiles_0.5,Offline",
+        "state": {
+          "elements": [
+            "Point",
+            "Label"
+          ],
+          "sats": [],
+          "xsats": [],
+          "tags": [
+            "Weather"
+          ],
+          "gs": [],
+          "track": "",
+          "overpass": "elevation",
+          "layers": [
+            "Tiles",
+            "VersaTiles_0.5"
+          ],
+          "imagery": [],
+          "replay": "",
+          "replaylayer": "",
+          "terrain": "None",
+          "stars": "Tycho1K",
+          "scene": "3D",
+          "unseen": "dim",
+          "camera": "Fixed",
+          "pixelratio": "native",
+          "framerate": "60",
+          "time": null
+        },
+        "invalid": [],
+        "written": "layers=Tiles,VersaTiles_0.5"
       },
       {
         "preset": "default",
@@ -11903,6 +12168,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -11937,6 +12203,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -11971,6 +12238,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -12005,6 +12273,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -12038,6 +12307,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -12076,6 +12346,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": "2026-11-20T09:49Z"
         },
         "invalid": [],
@@ -12347,6 +12618,172 @@
           "1.75": null,
           "2.25": "2.25",
           "native": "native"
+        }
+      }
+    ],
+    "layerStacks": [
+      {
+        "named": [],
+        "layers": [],
+        "withBase": {
+          "NaturalEarth": [
+            "NaturalEarth"
+          ],
+          "BlackMarble": [
+            "BlackMarble"
+          ]
+        }
+      },
+      {
+        "named": [
+          "NaturalEarth"
+        ],
+        "layers": [
+          "NaturalEarth"
+        ],
+        "withBase": {
+          "NaturalEarth": [
+            "NaturalEarth"
+          ],
+          "BlackMarble": [
+            "BlackMarble"
+          ]
+        }
+      },
+      {
+        "named": [
+          "OSM"
+        ],
+        "layers": [
+          "OSM"
+        ],
+        "withBase": {
+          "NaturalEarth": [
+            "NaturalEarth"
+          ],
+          "BlackMarble": [
+            "BlackMarble"
+          ]
+        }
+      },
+      {
+        "named": [
+          "Tiles"
+        ],
+        "layers": [
+          "Tiles"
+        ],
+        "withBase": {
+          "NaturalEarth": [
+            "NaturalEarth",
+            "Tiles"
+          ],
+          "BlackMarble": [
+            "BlackMarble",
+            "Tiles"
+          ]
+        }
+      },
+      {
+        "named": [
+          "NaturalEarth",
+          "VersaTiles_0.5",
+          "BlackMarble"
+        ],
+        "layers": [
+          "BlackMarble"
+        ],
+        "withBase": {
+          "NaturalEarth": [
+            "NaturalEarth"
+          ],
+          "BlackMarble": [
+            "BlackMarble"
+          ]
+        }
+      },
+      {
+        "named": [
+          "BlackMarble",
+          "OSM"
+        ],
+        "layers": [
+          "OSM"
+        ],
+        "withBase": {
+          "NaturalEarth": [
+            "NaturalEarth"
+          ],
+          "BlackMarble": [
+            "BlackMarble"
+          ]
+        }
+      },
+      {
+        "named": [
+          "OSM_0.5",
+          "Tiles",
+          "Nextrad_0.3"
+        ],
+        "layers": [
+          "OSM_0.5",
+          "Tiles",
+          "Nextrad_0.3"
+        ],
+        "withBase": {
+          "NaturalEarth": [
+            "NaturalEarth",
+            "Tiles",
+            "Nextrad_0.3"
+          ],
+          "BlackMarble": [
+            "BlackMarble",
+            "Tiles",
+            "Nextrad_0.3"
+          ]
+        }
+      },
+      {
+        "named": [
+          "Tiles",
+          "VersaTiles_0.5",
+          "Nextrad"
+        ],
+        "layers": [
+          "Tiles",
+          "VersaTiles_0.5",
+          "Nextrad"
+        ],
+        "withBase": {
+          "NaturalEarth": [
+            "NaturalEarth",
+            "Tiles",
+            "Nextrad"
+          ],
+          "BlackMarble": [
+            "BlackMarble",
+            "Tiles",
+            "Nextrad"
+          ]
+        }
+      },
+      {
+        "named": [
+          "Bogus",
+          "VersaTiles_2",
+          "BlackMarble_0.25",
+          "Tiles_x"
+        ],
+        "layers": [
+          "BlackMarble_0.25"
+        ],
+        "withBase": {
+          "NaturalEarth": [
+            "NaturalEarth"
+          ],
+          "BlackMarble": [
+            "BlackMarble"
+          ]
         }
       }
     ]
@@ -17568,6 +18005,1032 @@
       {
         "iso": "2002-07-04",
         "text": "Jul 4, 2002"
+      }
+    ]
+  },
+  "customSatellites": {
+    "showCap": 500,
+    "cases": [
+      {
+        "text": "MY ISS\n1 25544U 98067A   18342.69352573  .00002284  00000-0  41838-4 0  9992\n2 25544  51.6407 229.0798 0005166 124.8351 329.3296 15.54069892145658",
+        "taken": [],
+        "satellites": [
+          {
+            "name": "MY ISS",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "2018-12-08 16:38",
+            "instant": "2018-12-08T18:09:00.000Z",
+            "temePositionKm": [
+              2783.8087538751483,
+              -3182.148901850603,
+              5291.585424504485
+            ]
+          }
+        ],
+        "problems": []
+      },
+      {
+        "text": "1 25544U 98067A   18342.69352573  .00002284  00000-0  41838-4 0  9992\n2 25544  51.6407 229.0798 0005166 124.8351 329.3296 15.54069892145658",
+        "taken": [],
+        "satellites": [
+          {
+            "name": "25544",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "2018-12-08 16:38",
+            "instant": "2018-12-08T18:09:00.000Z",
+            "temePositionKm": [
+              2783.8087538751483,
+              -3182.148901850603,
+              5291.585424504485
+            ]
+          }
+        ],
+        "problems": []
+      },
+      {
+        "text": "0 MY ISS\r\n1 25544U 98067A   18342.69352573  .00002284  00000-0  41838-4 0  9992\r\n2 25544  51.6407 229.0798 0005166 124.8351 329.3296 15.54069892145658\r\n\r\nVANGUARD\n1 00005U 58002B   00179.78495062  .00000023  00000-0  28098-4 0  4753\n2 00005  34.2682 348.7242 1859667 331.7664  19.3264 10.82419157413667",
+        "taken": [],
+        "satellites": [
+          {
+            "name": "MY ISS",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "2018-12-08 16:38",
+            "instant": "2018-12-08T18:09:00.000Z",
+            "temePositionKm": [
+              2783.8087538751483,
+              -3182.148901850603,
+              5291.585424504485
+            ]
+          },
+          {
+            "name": "VANGUARD",
+            "satnum": "5",
+            "orbitClass": "MEO",
+            "epoch": "2000-06-27 18:50",
+            "instant": "2000-06-27T20:20:00.000Z",
+            "temePositionKm": [
+              -8256.66082565587,
+              -2638.1976895206017,
+              -2878.6325366431142
+            ]
+          }
+        ],
+        "problems": []
+      },
+      {
+        "text": "   \n1 25544U 98067A   18342.69352573  .00002284  00000-0  41838-4 0  9992\n2 25544  51.6407 229.0798 0005166 124.8351 329.3296 15.54069892145658\n",
+        "taken": [],
+        "satellites": [
+          {
+            "name": "25544",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "2018-12-08 16:38",
+            "instant": "2018-12-08T18:09:00.000Z",
+            "temePositionKm": [
+              2783.8087538751483,
+              -3182.148901850603,
+              5291.585424504485
+            ]
+          }
+        ],
+        "problems": []
+      },
+      {
+        "text": "[{\"OBJECT_NAME\":\"MY ISS\",\"OBJECT_ID\":\"1998-067A\",\"EPOCH\":\"2018-12-08T16:38:40.623072\",\"MEAN_MOTION\":\"15.54069892\",\"ECCENTRICITY\":\"0.0005166\",\"INCLINATION\":\"51.6407\",\"RA_OF_ASC_NODE\":\"229.0798\",\"ARG_OF_PERICENTER\":\"124.8351\",\"MEAN_ANOMALY\":\"329.3296\",\"NORAD_CAT_ID\":\"25544\",\"BSTAR\":\"0.000041838\",\"MEAN_MOTION_DOT\":\"0.00002284\",\"MEAN_MOTION_DDOT\":\"0\"}]",
+        "taken": [],
+        "satellites": [
+          {
+            "name": "MY ISS",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "2018-12-08 16:38",
+            "instant": "2018-12-08T18:09:00.000Z",
+            "temePositionKm": [
+              2783.8087538751483,
+              -3182.148901850603,
+              5291.585424504485
+            ]
+          }
+        ],
+        "problems": []
+      },
+      {
+        "text": "[\n  {\n    \"OBJECT_NAME\": \"GPS BIIR-5  (PRN 22)\",\n    \"OBJECT_ID\": \"2000-040A\",\n    \"EPOCH\": \"2026-10-02T05:51:49.832928\",\n    \"MEAN_MOTION\": 2.00558403,\n    \"ECCENTRICITY\": 0.01172968,\n    \"INCLINATION\": 54.8346,\n    \"RA_OF_ASC_NODE\": 210.914,\n    \"ARG_OF_PERICENTER\": 304.2036,\n    \"MEAN_ANOMALY\": 238.4415,\n    \"EPHEMERIS_TYPE\": 0,\n    \"CLASSIFICATION_TYPE\": \"U\",\n    \"NORAD_CAT_ID\": 26407,\n    \"ELEMENT_SET_NO\": 999,\n    \"REV_AT_EPOCH\": 19209,\n    \"BSTAR\": 0,\n    \"MEAN_MOTION_DOT\": 1.5e-7,\n    \"MEAN_MOTION_DDOT\": 0,\n    \"metadata\": {\n      \"country\": \"USA\",\n      \"operator\": \"US Space Force\",\n      \"category\": \"NAV\",\n      \"class\": \"D\",\n      \"massKg\": 2032,\n      \"lengthM\": 1.9,\n      \"launchDate\": \"2000-07-16\",\n      \"launchSite\": \"AFETR\",\n      \"opsStatus\": \"+\",\n      \"orbitType\": \"ORB\",\n      \"orbitCenter\": \"EA\"\n    }\n  },\n  {\n    \"OBJECT_NAME\": \"GOES 19\",\n    \"OBJECT_ID\": \"2024-119A\",\n    \"EPOCH\": \"2026-10-02T10:54:17.978400\",\n    \"MEAN_MOTION\": 1.00270664,\n    \"ECCENTRICITY\": 0.00009121,\n    \"INCLINATION\": 0.044,\n    \"RA_OF_ASC_NODE\": 23.373,\n    \"ARG_OF_PERICENTER\": 243.1282,\n    \"MEAN_ANOMALY\": 193.0816,\n    \"EPHEMERIS_TYPE\": 0,\n    \"CLASSIFICATION_TYPE\": \"U\",\n    \"NORAD_CAT_ID\": 60133,\n    \"ELEMENT_SET_NO\": 999,\n    \"REV_AT_EPOCH\": 804,\n    \"BSTAR\": 0,\n    \"MEAN_MOTION_DOT\": -0.00000255,\n    \"MEAN_MOTION_DDOT\": 0,\n    \"metadata\": {\n      \"country\": \"USA\",\n      \"operator\": \"NOAA\",\n      \"category\": \"MET?\",\n      \"class\": \"C\",\n      \"massKg\": 2857.1234,\n      \"launchDate\": \"2024-06-25\",\n      \"launchSite\": \"AFETR\",\n      \"opsStatus\": \"+\",\n      \"orbitType\": \"ORB\",\n      \"orbitCenter\": \"EA\",\n      \"instruments\": [\n        {\n          \"name\": \"ABI\",\n          \"fullName\": \"Advanced Baseline Imager\",\n          \"kind\": \"Multi-purpose imaging Vis/IR radiometer\",\n          \"bands\": [\n            \"VIS\",\n            \"NIR\",\n            \"SWIR\",\n            \"MWIR\",\n            \"TIR\"\n          ],\n          \"resolutionM\": 500\n        },\n        {\n          \"name\": \"CCOR-1\",\n          \"fullName\": \"Compact Coronagraph - 1\",\n          \"kind\": \"Space environment monitor\",\n          \"bands\": [\n            \"VIS\"\n          ]\n        },\n        {\n          \"name\": \"EXIS\",\n          \"fullName\": \"Extreme Ultraviolet and X-ray Irradiance Sensors\",\n          \"kind\": \"Solar irradiance monitor\"\n        },\n        {\n          \"name\": \"GLM\",\n          \"fullName\": \"Geostationary Lightning Mapper\",\n          \"kind\": \"Lightning imager\",\n          \"bands\": [\n            \"NIR\"\n          ],\n          \"resolutionM\": 10000\n        },\n        {\n          \"name\": \"Magnetometer (GOES)\",\n          \"kind\": \"Magnetometer\"\n        },\n        {\n          \"name\": \"SEISS\",\n          \"fullName\": \"Space Environment In Situ Suite\",\n          \"kind\": \"Space environment monitor\"\n        },\n        {\n          \"name\": \"SUVI\",\n          \"fullName\": \"Solar Ultraviolet Imager\",\n          \"kind\": \"Solar irradiance monitor\",\n          \"bands\": [\n            \"UV\"\n          ]\n        },\n        {\n          \"name\": \"DCS (GOES)\",\n          \"fullName\": \"Data Collection System (GOES)\",\n          \"kind\": \"Data collection system\"\n        }\n      ],\n      \"imagery\": [\n        {\n          \"instrument\": \"ABI\",\n          \"provider\": \"gibs\",\n          \"layer\": \"GOES-East_ABI_GeoColor\",\n          \"label\": \"GeoColor\",\n          \"kind\": \"rgb\",\n          \"period\": \"PT10M\",\n          \"window\": \"P90D\",\n          \"maxLevel\": 7,\n          \"format\": \"png\"\n        }\n      ]\n    }\n  },\n  {\n    \"OBJECT_NAME\": \"POLAR\",\n    \"OBJECT_ID\": \"1996-013A\",\n    \"EPOCH\": \"2026-09-25T22:32:31.618176\",\n    \"MEAN_MOTION\": 1.29845792,\n    \"ECCENTRICITY\": 0.65662335,\n    \"INCLINATION\": 80.0113,\n    \"RA_OF_ASC_NODE\": 225.8418,\n    \"ARG_OF_PERICENTER\": 205.5949,\n    \"MEAN_ANOMALY\": 97.1375,\n    \"EPHEMERIS_TYPE\": 0,\n    \"CLASSIFICATION_TYPE\": \"U\",\n    \"NORAD_CAT_ID\": 23802,\n    \"ELEMENT_SET_NO\": 999,\n    \"REV_AT_EPOCH\": 14616,\n    \"BSTAR\": 0,\n    \"MEAN_MOTION_DOT\": 0.00000117,\n    \"MEAN_MOTION_DDOT\": 0,\n    \"metadata\": {\n      \"category\": \"SCI?*\",\n      \"class\": \"BD\",\n      \"diameterM\": 2.4,\n      \"launchDate\": \"1996-02-24\",\n      \"launchSite\": \"AFWTR\",\n      \"opsStatus\": \"P\",\n      \"orbitType\": \"ORB\",\n      \"orbitCenter\": \"EA\"\n    }\n  }\n]",
+        "taken": [],
+        "satellites": [
+          {
+            "name": "GPS BIIR-5  (PRN 22)",
+            "satnum": "26407",
+            "orbitClass": "MEO",
+            "epoch": "2026-10-02 05:51",
+            "instant": "2026-10-02T07:22:00.000Z",
+            "temePositionKm": [
+              9933.99161039121,
+              18858.55820262572,
+              -15737.282916552647
+            ]
+          },
+          {
+            "name": "GOES 19",
+            "satnum": "60133",
+            "orbitClass": "GEO",
+            "epoch": "2026-10-02 10:54",
+            "instant": "2026-10-02T12:24:00.000Z",
+            "temePositionKm": [
+              -22371.387751674083,
+              35743.97399640943,
+              18.239300673347742
+            ]
+          },
+          {
+            "name": "POLAR",
+            "satnum": "23802",
+            "orbitClass": "HEO",
+            "epoch": "2026-09-25 22:32",
+            "instant": "2026-09-26T00:03:00.000Z",
+            "temePositionKm": [
+              -36516.02327766071,
+              -40030.89233115989,
+              9559.137604509328
+            ]
+          }
+        ],
+        "problems": []
+      },
+      {
+        "text": "{\"OBJECT_NAME\":\"  MY TLE \",\"TLE_LINE1\":\"1 25544U 98067A   18342.69352573  .00002284  00000-0  41838-4 0  9992\",\"TLE_LINE2\":\"2 25544  51.6407 229.0798 0005166 124.8351 329.3296 15.54069892145658\",\"metadata\":{\"model\":\"x\"}}",
+        "taken": [],
+        "satellites": [
+          {
+            "name": "MY TLE",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "2018-12-08 16:38",
+            "instant": "2018-12-08T18:09:00.000Z",
+            "temePositionKm": [
+              2783.8087538751483,
+              -3182.148901850603,
+              5291.585424504485
+            ]
+          }
+        ],
+        "problems": []
+      },
+      {
+        "text": "[{\"OBJECT_NAME\":null,\"TLE_LINE1\":\"1 25544U 98067A   18342.69352573  .00002284  00000-0  41838-4 0  9992\",\"TLE_LINE2\":\"2 25544  51.6407 229.0798 0005166 124.8351 329.3296 15.54069892145658\"}]",
+        "taken": [],
+        "satellites": [
+          {
+            "name": "25544",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "2018-12-08 16:38",
+            "instant": "2018-12-08T18:09:00.000Z",
+            "temePositionKm": [
+              2783.8087538751483,
+              -3182.148901850603,
+              5291.585424504485
+            ]
+          }
+        ],
+        "problems": []
+      },
+      {
+        "text": "OBJECT_NAME,OBJECT_ID,EPOCH,MEAN_MOTION,ECCENTRICITY,INCLINATION,RA_OF_ASC_NODE,ARG_OF_PERICENTER,MEAN_ANOMALY,NORAD_CAT_ID,BSTAR,MEAN_MOTION_DOT,MEAN_MOTION_DDOT\nMY ISS,1998-067A,2018-12-08T16:38:40.623072,15.54069892,0.0005166,51.6407,229.0798,124.8351,329.3296,25544,0.000041838,0.00002284,0",
+        "taken": [],
+        "satellites": [
+          {
+            "name": "MY ISS",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "2018-12-08 16:38",
+            "instant": "2018-12-08T18:09:00.000Z",
+            "temePositionKm": [
+              2783.8087538751483,
+              -3182.148901850603,
+              5291.585424504485
+            ]
+          }
+        ],
+        "problems": []
+      },
+      {
+        "text": "﻿OBJECT_NAME,OBJECT_ID,EPOCH,MEAN_MOTION,ECCENTRICITY,INCLINATION,RA_OF_ASC_NODE,ARG_OF_PERICENTER,MEAN_ANOMALY,NORAD_CAT_ID,BSTAR,MEAN_MOTION_DOT,MEAN_MOTION_DDOT\nMY ISS,1998-067A,2018-12-08T16:38:40.623072,15.54069892,0.0005166,51.6407,229.0798,124.8351,329.3296,25544,0.000041838,0.00002284,0\r\nOTHER ISS,1998-067A,2018-12-08T16:38:40.623072,15.54069892,0.0005166,51.6407,229.0798,124.8351,329.3296,25544,0.000041838,0.00002284,0\r\n",
+        "taken": [],
+        "satellites": [
+          {
+            "name": "MY ISS",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "2018-12-08 16:38",
+            "instant": "2018-12-08T18:09:00.000Z",
+            "temePositionKm": [
+              2783.8087538751483,
+              -3182.148901850603,
+              5291.585424504485
+            ]
+          },
+          {
+            "name": "OTHER ISS",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "2018-12-08 16:38",
+            "instant": "2018-12-08T18:09:00.000Z",
+            "temePositionKm": [
+              2783.8087538751483,
+              -3182.148901850603,
+              5291.585424504485
+            ]
+          }
+        ],
+        "problems": []
+      },
+      {
+        "text": "OBJECT_NAME,OBJECT_ID,EPOCH,MEAN_MOTION,ECCENTRICITY,INCLINATION,RA_OF_ASC_NODE,ARG_OF_PERICENTER,MEAN_ANOMALY,NORAD_CAT_ID,BSTAR,MEAN_MOTION_DOT,MEAN_MOTION_DDOT\nMY ISS,1998-067A,2018-12-08T16:38:40.623072,15.54069892,0.0005166,51.6407,229.0798,124.8351,329.3296,25544,0.000041838,0.00002284,0\n\"MY ISS, COPY\",1998-067A,2018-12-08T16:38:40.623072,15.54069892,0.0005166,51.6407,229.0798,124.8351,329.3296,25544,0.000041838,0.00002284,0\nMY~ISS,1998-067A,2018-12-08T16:38:40.623072,15.54069892,0.0005166,51.6407,229.0798,124.8351,329.3296,25544,0.000041838,0.00002284,0\n\"QUOTED \"\"ISS\"\"\",1998-067A,2018-12-08T16:38:40.623072,15.54069892,0.0005166,51.6407,229.0798,124.8351,329.3296,25544,0.000041838,0.00002284,0",
+        "taken": [],
+        "satellites": [
+          {
+            "name": "MY ISS",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "2018-12-08 16:38",
+            "instant": "2018-12-08T18:09:00.000Z",
+            "temePositionKm": [
+              2783.8087538751483,
+              -3182.148901850603,
+              5291.585424504485
+            ]
+          },
+          {
+            "name": "QUOTED \"ISS\"",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "2018-12-08 16:38",
+            "instant": "2018-12-08T18:09:00.000Z",
+            "temePositionKm": [
+              2783.8087538751483,
+              -3182.148901850603,
+              5291.585424504485
+            ]
+          }
+        ],
+        "problems": [
+          "MY ISS, COPY needs a valid Unicode name without commas or tildes",
+          "MY~ISS needs a valid Unicode name without commas or tildes"
+        ]
+      },
+      {
+        "text": "\"OBJECT_NAME\", \"NORAD_CAT_ID\" ,EPOCH\nX,25544,2018-12-08T16:38:40.623072",
+        "taken": [],
+        "satellites": [],
+        "problems": [
+          "X lacks MEAN_MOTION, ECCENTRICITY, INCLINATION, RA_OF_ASC_NODE, ARG_OF_PERICENTER, MEAN_ANOMALY"
+        ]
+      },
+      {
+        "text": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<ndm><omm id=\"CCSDS_OMM_VERS\" version=\"2.0\"><header><CREATION_DATE/><ORIGINATOR/></header><body><segment>\n<metadata><OBJECT_NAME>MY ISS</OBJECT_NAME><OBJECT_ID>1998-067A</OBJECT_ID><CENTER_NAME>EARTH</CENTER_NAME></metadata>\n<data><meanElements><EPOCH>2018-12-08T16:38:40.623072</EPOCH><MEAN_MOTION units=\"rev/day\">15.54069892</MEAN_MOTION><ECCENTRICITY>.0005166</ECCENTRICITY>\n<INCLINATION units=\"deg\">51.6407</INCLINATION><RA_OF_ASC_NODE>229.0798</RA_OF_ASC_NODE><ARG_OF_PERICENTER>124.8351</ARG_OF_PERICENTER>\n<MEAN_ANOMALY>329.3296</MEAN_ANOMALY></meanElements><tleParameters><NORAD_CAT_ID>25544</NORAD_CAT_ID><BSTAR>.41838E-4</BSTAR>\n<MEAN_MOTION_DOT>.2284E-4</MEAN_MOTION_DOT><MEAN_MOTION_DDOT>0</MEAN_MOTION_DDOT></tleParameters></data></segment></body></omm></ndm>",
+        "taken": [],
+        "satellites": [
+          {
+            "name": "MY ISS",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "2018-12-08 16:38",
+            "instant": "2018-12-08T18:09:00.000Z",
+            "temePositionKm": [
+              2783.8087538751483,
+              -3182.148901850603,
+              5291.585424504485
+            ]
+          }
+        ],
+        "problems": []
+      },
+      {
+        "text": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<ndm><omm id=\"CCSDS_OMM_VERS\" version=\"2.0\"><header><CREATION_DATE/><ORIGINATOR/></header><body><segment>\n<metadata><OBJECT_NAME>MY &amp; ISS &#x1F680;</OBJECT_NAME><OBJECT_ID>1998-067A</OBJECT_ID><CENTER_NAME>EARTH</CENTER_NAME></metadata>\n<data><meanElements><EPOCH>2018-12-08T16:38:40.623072</EPOCH><MEAN_MOTION units=\"rev/day\">15.54069892</MEAN_MOTION><ECCENTRICITY>.0005166</ECCENTRICITY>\n<INCLINATION units=\"deg\">51.6407</INCLINATION><RA_OF_ASC_NODE>229.0798</RA_OF_ASC_NODE><ARG_OF_PERICENTER>124.8351</ARG_OF_PERICENTER>\n<MEAN_ANOMALY>329.3296</MEAN_ANOMALY></meanElements><tleParameters><NORAD_CAT_ID>25544</NORAD_CAT_ID><BSTAR>.41838E-4</BSTAR>\n<MEAN_MOTION_DOT>.2284E-4</MEAN_MOTION_DOT><MEAN_MOTION_DDOT>0</MEAN_MOTION_DDOT></tleParameters></data></segment>\n<segment>\n<metadata><OBJECT_NAME>ISS &#55296;</OBJECT_NAME><OBJECT_ID>1998-067A</OBJECT_ID><CENTER_NAME>EARTH</CENTER_NAME></metadata>\n<data><meanElements><EPOCH>2018-12-08T16:38:40.623072</EPOCH><MEAN_MOTION units=\"rev/day\">15.54069892</MEAN_MOTION><ECCENTRICITY>.0005166</ECCENTRICITY>\n<INCLINATION units=\"deg\">51.6407</INCLINATION><RA_OF_ASC_NODE>229.0798</RA_OF_ASC_NODE><ARG_OF_PERICENTER>124.8351</ARG_OF_PERICENTER>\n<MEAN_ANOMALY>329.3296</MEAN_ANOMALY></meanElements><tleParameters><NORAD_CAT_ID>25544</NORAD_CAT_ID><BSTAR>.41838E-4</BSTAR>\n<MEAN_MOTION_DOT>.2284E-4</MEAN_MOTION_DOT><MEAN_MOTION_DDOT>0</MEAN_MOTION_DDOT></tleParameters></data></segment>\n<segment>\n<metadata><OBJECT_NAME>ISS &#1114112;</OBJECT_NAME><OBJECT_ID>1998-067A</OBJECT_ID><CENTER_NAME>EARTH</CENTER_NAME></metadata>\n<data><meanElements><EPOCH>2018-12-08T16:38:40.623072</EPOCH><MEAN_MOTION units=\"rev/day\">15.54069892</MEAN_MOTION><ECCENTRICITY>.0005166</ECCENTRICITY>\n<INCLINATION units=\"deg\">51.6407</INCLINATION><RA_OF_ASC_NODE>229.0798</RA_OF_ASC_NODE><ARG_OF_PERICENTER>124.8351</ARG_OF_PERICENTER>\n<MEAN_ANOMALY>329.3296</MEAN_ANOMALY></meanElements><tleParameters><NORAD_CAT_ID>25544</NORAD_CAT_ID><BSTAR>.41838E-4</BSTAR>\n<MEAN_MOTION_DOT>.2284E-4</MEAN_MOTION_DOT><MEAN_MOTION_DDOT>0</MEAN_MOTION_DDOT></tleParameters></data></segment>\n<segment>\n<metadata><OBJECT_NAME>ISS &lt;&#65;&GT;&foo;</OBJECT_NAME><OBJECT_ID>1998-067A</OBJECT_ID><CENTER_NAME>EARTH</CENTER_NAME></metadata>\n<data><meanElements><EPOCH>2018-12-08T16:38:40.623072</EPOCH><MEAN_MOTION units=\"rev/day\">15.54069892</MEAN_MOTION><ECCENTRICITY>.0005166</ECCENTRICITY>\n<INCLINATION units=\"deg\">51.6407</INCLINATION><RA_OF_ASC_NODE>229.0798</RA_OF_ASC_NODE><ARG_OF_PERICENTER>124.8351</ARG_OF_PERICENTER>\n<MEAN_ANOMALY>329.3296</MEAN_ANOMALY></meanElements><tleParameters><NORAD_CAT_ID>25544</NORAD_CAT_ID><BSTAR>.41838E-4</BSTAR>\n<MEAN_MOTION_DOT>.2284E-4</MEAN_MOTION_DOT><MEAN_MOTION_DDOT>0</MEAN_MOTION_DDOT></tleParameters></data></segment></body></omm></ndm>",
+        "taken": [],
+        "satellites": [
+          {
+            "name": "MY & ISS 🚀",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "2018-12-08 16:38",
+            "instant": "2018-12-08T18:09:00.000Z",
+            "temePositionKm": [
+              2783.8087538751483,
+              -3182.148901850603,
+              5291.585424504485
+            ]
+          },
+          {
+            "name": "ISS &#1114112;",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "2018-12-08 16:38",
+            "instant": "2018-12-08T18:09:00.000Z",
+            "temePositionKm": [
+              2783.8087538751483,
+              -3182.148901850603,
+              5291.585424504485
+            ]
+          },
+          {
+            "name": "ISS <A>&foo;",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "2018-12-08 16:38",
+            "instant": "2018-12-08T18:09:00.000Z",
+            "temePositionKm": [
+              2783.8087538751483,
+              -3182.148901850603,
+              5291.585424504485
+            ]
+          }
+        ],
+        "problems": [
+          "ISS � needs a valid Unicode name without commas or tildes"
+        ]
+      },
+      {
+        "text": "<segment id='1'>\n<metadata><OBJECT_NAME>BARE SEGMENT</OBJECT_NAME><OBJECT_ID>1998-067A</OBJECT_ID><CENTER_NAME>EARTH</CENTER_NAME></metadata>\n<data><meanElements><EPOCH>2018-12-08T16:38:40.623072</EPOCH><MEAN_MOTION units=\"rev/day\">15.54069892</MEAN_MOTION><ECCENTRICITY>.0005166</ECCENTRICITY>\n<INCLINATION units=\"deg\">51.6407</INCLINATION><RA_OF_ASC_NODE>229.0798</RA_OF_ASC_NODE><ARG_OF_PERICENTER>124.8351</ARG_OF_PERICENTER>\n<MEAN_ANOMALY>329.3296</MEAN_ANOMALY></meanElements><tleParameters><NORAD_CAT_ID>25544</NORAD_CAT_ID><BSTAR>.41838E-4</BSTAR>\n<MEAN_MOTION_DOT>.2284E-4</MEAN_MOTION_DOT><MEAN_MOTION_DDOT>0</MEAN_MOTION_DDOT></tleParameters></data></segment>",
+        "taken": [],
+        "satellites": [
+          {
+            "name": "BARE SEGMENT",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "2018-12-08 16:38",
+            "instant": "2018-12-08T18:09:00.000Z",
+            "temePositionKm": [
+              2783.8087538751483,
+              -3182.148901850603,
+              5291.585424504485
+            ]
+          }
+        ],
+        "problems": []
+      },
+      {
+        "text": "<OBJECT_NAME>NO SEGMENT</OBJECT_NAME><EPOCH>2018-12-08T16:38:40.623072</EPOCH><NORAD_CAT_ID>25544</NORAD_CAT_ID>",
+        "taken": [],
+        "satellites": [],
+        "problems": [
+          "NO SEGMENT lacks MEAN_MOTION, ECCENTRICITY, INCLINATION, RA_OF_ASC_NODE, ARG_OF_PERICENTER, MEAN_ANOMALY"
+        ]
+      },
+      {
+        "text": "<html><body>Not found</body></html>",
+        "taken": [],
+        "satellites": [],
+        "problems": [
+          "NORAD ? has no name"
+        ]
+      },
+      {
+        "text": "CCSDS_OMM_VERS = 2.0\nCOMMENT made by hand\nOBJECT_NAME = MY ISS\nOBJECT_ID = 1998-067A\nEPOCH = 2018-12-08T16:38:40.623072\nMEAN_MOTION = 15.54069892 [rev/day]\nECCENTRICITY = 0.0005166\nINCLINATION = 51.6407 [deg]\nRA_OF_ASC_NODE = 229.0798 [deg]\nARG_OF_PERICENTER = 124.8351 [deg]\nMEAN_ANOMALY = 329.3296 [deg]\nNORAD_CAT_ID = 25544",
+        "taken": [],
+        "satellites": [
+          {
+            "name": "MY ISS",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "2018-12-08 16:38",
+            "instant": "2018-12-08T18:09:00.000Z",
+            "temePositionKm": [
+              2783.8059334482955,
+              -3182.1527001976497,
+              5291.585907605113
+            ]
+          }
+        ],
+        "problems": []
+      },
+      {
+        "text": "CCSDS_OMM_VERS = 2.0\nCOMMENT made by hand\nOBJECT_NAME = MY ISS [DTC]\nOBJECT_ID = 1998-067A\nEPOCH = 2018-12-08T16:38:40.623072\nMEAN_MOTION = 15.54069892 [rev/day]\nECCENTRICITY = 0.0005166\nINCLINATION = 51.6407 [deg]\nRA_OF_ASC_NODE = 229.0798 [deg]\nARG_OF_PERICENTER = 124.8351 [deg]\nMEAN_ANOMALY = 329.3296 [deg]\nNORAD_CAT_ID = 25544\r\nCOMMENT made by hand\nOBJECT_NAME = ISS TWO\nOBJECT_ID = 1998-067A\nEPOCH = 2018-12-08T16:38:40.623072\nMEAN_MOTION = 15.54069892 [rev/day]\nECCENTRICITY = 0.0005166\nINCLINATION = 51.6407 [deg]\nRA_OF_ASC_NODE = 229.0798 [deg]\nARG_OF_PERICENTER = 124.8351 [deg]\nMEAN_ANOMALY = 329.3296 [deg]\nNORAD_CAT_ID = 25544\r\nMEAN_MOTION_DOT = 0.00002284 [rev/day**2]",
+        "taken": [],
+        "satellites": [
+          {
+            "name": "MY ISS [DTC]",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "2018-12-08 16:38",
+            "instant": "2018-12-08T18:09:00.000Z",
+            "temePositionKm": [
+              2783.8059334482955,
+              -3182.1527001976497,
+              5291.585907605113
+            ]
+          },
+          {
+            "name": "ISS TWO",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "2018-12-08 16:38",
+            "instant": "2018-12-08T18:09:00.000Z",
+            "temePositionKm": [
+              2783.8059334482955,
+              -3182.1527001976497,
+              5291.585907605113
+            ]
+          }
+        ],
+        "problems": []
+      },
+      {
+        "text": "CCSDS_OMM_VERS = 2.0\nCOMMENT made by hand\nOBJECT_NAME = BRACKETS\nOBJECT_ID = 1998-067A\nEPOCH = 2018-12-08T16:38:40.623072\nMEAN_MOTION = 15.54069892 [rev/day]\nECCENTRICITY = 0.0005166\nINCLINATION = 51.6407 [x [deg]\nRA_OF_ASC_NODE = 229.0798 [deg]\nARG_OF_PERICENTER = 124.8351 [deg]\nMEAN_ANOMALY = 329.3296 [deg]\nNORAD_CAT_ID = 25544",
+        "taken": [],
+        "satellites": [
+          {
+            "name": "BRACKETS",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "2018-12-08 16:38",
+            "instant": "2018-12-08T18:09:00.000Z",
+            "temePositionKm": [
+              2783.8059334482955,
+              -3182.1527001976497,
+              5291.585907605113
+            ]
+          }
+        ],
+        "problems": []
+      },
+      {
+        "text": "CCSDS_OMM_VERS = 2.0\nCOMMENT made by hand\nOBJECT_NAME = BRACKETS TWICE\nOBJECT_ID = 1998-067A\nEPOCH = 2018-12-08T16:38:40.623072\nMEAN_MOTION = 15.54069892 [a] [rev/day]\nECCENTRICITY = 0.0005166\nINCLINATION = 51.6407 [deg]\nRA_OF_ASC_NODE = 229.0798 [deg]\nARG_OF_PERICENTER = 124.8351 [deg]\nMEAN_ANOMALY = 329.3296 [deg]\nNORAD_CAT_ID = 25544",
+        "taken": [],
+        "satellites": [],
+        "problems": [
+          "BRACKETS TWICE does not propagate: check its numbers"
+        ]
+      },
+      {
+        "text": "CCSDS_OMM_VERS = 2.0\nCOMMENT made by hand\nOBJECT_NAME = EPOCH 0\nOBJECT_ID = 1998-067A\nEPOCH = 2018-12-08T16:38:40\nMEAN_MOTION = 15.54069892 [rev/day]\nECCENTRICITY = 0.0005166\nINCLINATION = 51.6407 [deg]\nRA_OF_ASC_NODE = 229.0798 [deg]\nARG_OF_PERICENTER = 124.8351 [deg]\nMEAN_ANOMALY = 329.3296 [deg]\nNORAD_CAT_ID = 25544\nCCSDS_OMM_VERS = 2.0\nCOMMENT made by hand\nOBJECT_NAME = EPOCH 1\nOBJECT_ID = 1998-067A\nEPOCH = 2018-12-08T16:38:40.6\nMEAN_MOTION = 15.54069892 [rev/day]\nECCENTRICITY = 0.0005166\nINCLINATION = 51.6407 [deg]\nRA_OF_ASC_NODE = 229.0798 [deg]\nARG_OF_PERICENTER = 124.8351 [deg]\nMEAN_ANOMALY = 329.3296 [deg]\nNORAD_CAT_ID = 25544\nCCSDS_OMM_VERS = 2.0\nCOMMENT made by hand\nOBJECT_NAME = EPOCH 2\nOBJECT_ID = 1998-067A\nEPOCH = 2018-12-08T16:38:40.1234567890123\nMEAN_MOTION = 15.54069892 [rev/day]\nECCENTRICITY = 0.0005166\nINCLINATION = 51.6407 [deg]\nRA_OF_ASC_NODE = 229.0798 [deg]\nARG_OF_PERICENTER = 124.8351 [deg]\nMEAN_ANOMALY = 329.3296 [deg]\nNORAD_CAT_ID = 25544\nCCSDS_OMM_VERS = 2.0\nCOMMENT made by hand\nOBJECT_NAME = EPOCH 3\nOBJECT_ID = 1998-067A\nEPOCH = 2018-12-08T16:38:40.623072Z\nMEAN_MOTION = 15.54069892 [rev/day]\nECCENTRICITY = 0.0005166\nINCLINATION = 51.6407 [deg]\nRA_OF_ASC_NODE = 229.0798 [deg]\nARG_OF_PERICENTER = 124.8351 [deg]\nMEAN_ANOMALY = 329.3296 [deg]\nNORAD_CAT_ID = 25544\nCCSDS_OMM_VERS = 2.0\nCOMMENT made by hand\nOBJECT_NAME = EPOCH 4\nOBJECT_ID = 1998-067A\nEPOCH = 2018-12-08T16:38\nMEAN_MOTION = 15.54069892 [rev/day]\nECCENTRICITY = 0.0005166\nINCLINATION = 51.6407 [deg]\nRA_OF_ASC_NODE = 229.0798 [deg]\nARG_OF_PERICENTER = 124.8351 [deg]\nMEAN_ANOMALY = 329.3296 [deg]\nNORAD_CAT_ID = 25544\nCCSDS_OMM_VERS = 2.0\nCOMMENT made by hand\nOBJECT_NAME = EPOCH 5\nOBJECT_ID = 1998-067A\nEPOCH = 2018-12-08 16:38:40.623072\nMEAN_MOTION = 15.54069892 [rev/day]\nECCENTRICITY = 0.0005166\nINCLINATION = 51.6407 [deg]\nRA_OF_ASC_NODE = 229.0798 [deg]\nARG_OF_PERICENTER = 124.8351 [deg]\nMEAN_ANOMALY = 329.3296 [deg]\nNORAD_CAT_ID = 25544\nCCSDS_OMM_VERS = 2.0\nCOMMENT made by hand\nOBJECT_NAME = EPOCH 6\nOBJECT_ID = 1998-067A\nEPOCH = 2018-12-08 16:38\nMEAN_MOTION = 15.54069892 [rev/day]\nECCENTRICITY = 0.0005166\nINCLINATION = 51.6407 [deg]\nRA_OF_ASC_NODE = 229.0798 [deg]\nARG_OF_PERICENTER = 124.8351 [deg]\nMEAN_ANOMALY = 329.3296 [deg]\nNORAD_CAT_ID = 25544\nCCSDS_OMM_VERS = 2.0\nCOMMENT made by hand\nOBJECT_NAME = EPOCH 7\nOBJECT_ID = 1998-067A\nEPOCH = 2018-12-08\t16:38:40\nMEAN_MOTION = 15.54069892 [rev/day]\nECCENTRICITY = 0.0005166\nINCLINATION = 51.6407 [deg]\nRA_OF_ASC_NODE = 229.0798 [deg]\nARG_OF_PERICENTER = 124.8351 [deg]\nMEAN_ANOMALY = 329.3296 [deg]\nNORAD_CAT_ID = 25544\nCCSDS_OMM_VERS = 2.0\nCOMMENT made by hand\nOBJECT_NAME = EPOCH 8\nOBJECT_ID = 1998-067A\nEPOCH = 2018-12-08t16:38:40\nMEAN_MOTION = 15.54069892 [rev/day]\nECCENTRICITY = 0.0005166\nINCLINATION = 51.6407 [deg]\nRA_OF_ASC_NODE = 229.0798 [deg]\nARG_OF_PERICENTER = 124.8351 [deg]\nMEAN_ANOMALY = 329.3296 [deg]\nNORAD_CAT_ID = 25544\nCCSDS_OMM_VERS = 2.0\nCOMMENT made by hand\nOBJECT_NAME = EPOCH 9\nOBJECT_ID = 1998-067A\nEPOCH = 2018-12-08\nMEAN_MOTION = 15.54069892 [rev/day]\nECCENTRICITY = 0.0005166\nINCLINATION = 51.6407 [deg]\nRA_OF_ASC_NODE = 229.0798 [deg]\nARG_OF_PERICENTER = 124.8351 [deg]\nMEAN_ANOMALY = 329.3296 [deg]\nNORAD_CAT_ID = 25544\nCCSDS_OMM_VERS = 2.0\nCOMMENT made by hand\nOBJECT_NAME = EPOCH 10\nOBJECT_ID = 1998-067A\nEPOCH = 2018-12\nMEAN_MOTION = 15.54069892 [rev/day]\nECCENTRICITY = 0.0005166\nINCLINATION = 51.6407 [deg]\nRA_OF_ASC_NODE = 229.0798 [deg]\nARG_OF_PERICENTER = 124.8351 [deg]\nMEAN_ANOMALY = 329.3296 [deg]\nNORAD_CAT_ID = 25544\nCCSDS_OMM_VERS = 2.0\nCOMMENT made by hand\nOBJECT_NAME = EPOCH 11\nOBJECT_ID = 1998-067A\nEPOCH = 2018\nMEAN_MOTION = 15.54069892 [rev/day]\nECCENTRICITY = 0.0005166\nINCLINATION = 51.6407 [deg]\nRA_OF_ASC_NODE = 229.0798 [deg]\nARG_OF_PERICENTER = 124.8351 [deg]\nMEAN_ANOMALY = 329.3296 [deg]\nNORAD_CAT_ID = 25544\nCCSDS_OMM_VERS = 2.0\nCOMMENT made by hand\nOBJECT_NAME = EPOCH 12\nOBJECT_ID = 1998-067A\nEPOCH = 2018-12-08T24:00:00\nMEAN_MOTION = 15.54069892 [rev/day]\nECCENTRICITY = 0.0005166\nINCLINATION = 51.6407 [deg]\nRA_OF_ASC_NODE = 229.0798 [deg]\nARG_OF_PERICENTER = 124.8351 [deg]\nMEAN_ANOMALY = 329.3296 [deg]\nNORAD_CAT_ID = 25544\nCCSDS_OMM_VERS = 2.0\nCOMMENT made by hand\nOBJECT_NAME = EPOCH 13\nOBJECT_ID = 1998-067A\nEPOCH = 2018-04-31T00:00:00\nMEAN_MOTION = 15.54069892 [rev/day]\nECCENTRICITY = 0.0005166\nINCLINATION = 51.6407 [deg]\nRA_OF_ASC_NODE = 229.0798 [deg]\nARG_OF_PERICENTER = 124.8351 [deg]\nMEAN_ANOMALY = 329.3296 [deg]\nNORAD_CAT_ID = 25544\nCCSDS_OMM_VERS = 2.0\nCOMMENT made by hand\nOBJECT_NAME = EPOCH 14\nOBJECT_ID = 1998-067A\nEPOCH = 1999-12-31T23:59:59.9999999\nMEAN_MOTION = 15.54069892 [rev/day]\nECCENTRICITY = 0.0005166\nINCLINATION = 51.6407 [deg]\nRA_OF_ASC_NODE = 229.0798 [deg]\nARG_OF_PERICENTER = 124.8351 [deg]\nMEAN_ANOMALY = 329.3296 [deg]\nNORAD_CAT_ID = 25544\nCCSDS_OMM_VERS = 2.0\nCOMMENT made by hand\nOBJECT_NAME = EPOCH 15\nOBJECT_ID = 1998-067A\nEPOCH = 2018-12-8T16:38:40\nMEAN_MOTION = 15.54069892 [rev/day]\nECCENTRICITY = 0.0005166\nINCLINATION = 51.6407 [deg]\nRA_OF_ASC_NODE = 229.0798 [deg]\nARG_OF_PERICENTER = 124.8351 [deg]\nMEAN_ANOMALY = 329.3296 [deg]\nNORAD_CAT_ID = 25544\nCCSDS_OMM_VERS = 2.0\nCOMMENT made by hand\nOBJECT_NAME = EPOCH 16\nOBJECT_ID = 1998-067A\nEPOCH = 2018-342T16:38:40\nMEAN_MOTION = 15.54069892 [rev/day]\nECCENTRICITY = 0.0005166\nINCLINATION = 51.6407 [deg]\nRA_OF_ASC_NODE = 229.0798 [deg]\nARG_OF_PERICENTER = 124.8351 [deg]\nMEAN_ANOMALY = 329.3296 [deg]\nNORAD_CAT_ID = 25544\nCCSDS_OMM_VERS = 2.0\nCOMMENT made by hand\nOBJECT_NAME = EPOCH 17\nOBJECT_ID = 1998-067A\nEPOCH = 2018-12-08T16\nMEAN_MOTION = 15.54069892 [rev/day]\nECCENTRICITY = 0.0005166\nINCLINATION = 51.6407 [deg]\nRA_OF_ASC_NODE = 229.0798 [deg]\nARG_OF_PERICENTER = 124.8351 [deg]\nMEAN_ANOMALY = 329.3296 [deg]\nNORAD_CAT_ID = 25544\nCCSDS_OMM_VERS = 2.0\nCOMMENT made by hand\nOBJECT_NAME = EPOCH 18\nOBJECT_ID = 1998-067A\nEPOCH = 2018-12-08T1:02:03\nMEAN_MOTION = 15.54069892 [rev/day]\nECCENTRICITY = 0.0005166\nINCLINATION = 51.6407 [deg]\nRA_OF_ASC_NODE = 229.0798 [deg]\nARG_OF_PERICENTER = 124.8351 [deg]\nMEAN_ANOMALY = 329.3296 [deg]\nNORAD_CAT_ID = 25544\nCCSDS_OMM_VERS = 2.0\nCOMMENT made by hand\nOBJECT_NAME = EPOCH 19\nOBJECT_ID = 1998-067A\nEPOCH = 2018-12-08T24:00:01\nMEAN_MOTION = 15.54069892 [rev/day]\nECCENTRICITY = 0.0005166\nINCLINATION = 51.6407 [deg]\nRA_OF_ASC_NODE = 229.0798 [deg]\nARG_OF_PERICENTER = 124.8351 [deg]\nMEAN_ANOMALY = 329.3296 [deg]\nNORAD_CAT_ID = 25544\nCCSDS_OMM_VERS = 2.0\nCOMMENT made by hand\nOBJECT_NAME = EPOCH 20\nOBJECT_ID = 1998-067A\nEPOCH = 2018-12-08T23:60:00\nMEAN_MOTION = 15.54069892 [rev/day]\nECCENTRICITY = 0.0005166\nINCLINATION = 51.6407 [deg]\nRA_OF_ASC_NODE = 229.0798 [deg]\nARG_OF_PERICENTER = 124.8351 [deg]\nMEAN_ANOMALY = 329.3296 [deg]\nNORAD_CAT_ID = 25544\nCCSDS_OMM_VERS = 2.0\nCOMMENT made by hand\nOBJECT_NAME = EPOCH 21\nOBJECT_ID = 1998-067A\nEPOCH = 2018-12-08T16:38:60\nMEAN_MOTION = 15.54069892 [rev/day]\nECCENTRICITY = 0.0005166\nINCLINATION = 51.6407 [deg]\nRA_OF_ASC_NODE = 229.0798 [deg]\nARG_OF_PERICENTER = 124.8351 [deg]\nMEAN_ANOMALY = 329.3296 [deg]\nNORAD_CAT_ID = 25544\nCCSDS_OMM_VERS = 2.0\nCOMMENT made by hand\nOBJECT_NAME = EPOCH 22\nOBJECT_ID = 1998-067A\nEPOCH = 2018-12-00T00:00:00\nMEAN_MOTION = 15.54069892 [rev/day]\nECCENTRICITY = 0.0005166\nINCLINATION = 51.6407 [deg]\nRA_OF_ASC_NODE = 229.0798 [deg]\nARG_OF_PERICENTER = 124.8351 [deg]\nMEAN_ANOMALY = 329.3296 [deg]\nNORAD_CAT_ID = 25544\nCCSDS_OMM_VERS = 2.0\nCOMMENT made by hand\nOBJECT_NAME = EPOCH 23\nOBJECT_ID = 1998-067A\nEPOCH = 2018-13-01T00:00:00\nMEAN_MOTION = 15.54069892 [rev/day]\nECCENTRICITY = 0.0005166\nINCLINATION = 51.6407 [deg]\nRA_OF_ASC_NODE = 229.0798 [deg]\nARG_OF_PERICENTER = 124.8351 [deg]\nMEAN_ANOMALY = 329.3296 [deg]\nNORAD_CAT_ID = 25544\nCCSDS_OMM_VERS = 2.0\nCOMMENT made by hand\nOBJECT_NAME = EPOCH 24\nOBJECT_ID = 1998-067A\nEPOCH = 2018-12-32T00:00:00\nMEAN_MOTION = 15.54069892 [rev/day]\nECCENTRICITY = 0.0005166\nINCLINATION = 51.6407 [deg]\nRA_OF_ASC_NODE = 229.0798 [deg]\nARG_OF_PERICENTER = 124.8351 [deg]\nMEAN_ANOMALY = 329.3296 [deg]\nNORAD_CAT_ID = 25544\nCCSDS_OMM_VERS = 2.0\nCOMMENT made by hand\nOBJECT_NAME = EPOCH 25\nOBJECT_ID = 1998-067A\nEPOCH = 2018-12-08T16:38:40.\nMEAN_MOTION = 15.54069892 [rev/day]\nECCENTRICITY = 0.0005166\nINCLINATION = 51.6407 [deg]\nRA_OF_ASC_NODE = 229.0798 [deg]\nARG_OF_PERICENTER = 124.8351 [deg]\nMEAN_ANOMALY = 329.3296 [deg]\nNORAD_CAT_ID = 25544\nCCSDS_OMM_VERS = 2.0\nCOMMENT made by hand\nOBJECT_NAME = EPOCH 26\nOBJECT_ID = 1998-067A\nEPOCH = 2018-12-08T16:38:40,5\nMEAN_MOTION = 15.54069892 [rev/day]\nECCENTRICITY = 0.0005166\nINCLINATION = 51.6407 [deg]\nRA_OF_ASC_NODE = 229.0798 [deg]\nARG_OF_PERICENTER = 124.8351 [deg]\nMEAN_ANOMALY = 329.3296 [deg]\nNORAD_CAT_ID = 25544\nCCSDS_OMM_VERS = 2.0\nCOMMENT made by hand\nOBJECT_NAME = EPOCH 27\nOBJECT_ID = 1998-067A\nEPOCH = 2018-12-08T16:38:40+01:00\nMEAN_MOTION = 15.54069892 [rev/day]\nECCENTRICITY = 0.0005166\nINCLINATION = 51.6407 [deg]\nRA_OF_ASC_NODE = 229.0798 [deg]\nARG_OF_PERICENTER = 124.8351 [deg]\nMEAN_ANOMALY = 329.3296 [deg]\nNORAD_CAT_ID = 25544\nCCSDS_OMM_VERS = 2.0\nCOMMENT made by hand\nOBJECT_NAME = EPOCH 28\nOBJECT_ID = 1998-067A\nEPOCH = 2018-12-08T16:38:40.623072z\nMEAN_MOTION = 15.54069892 [rev/day]\nECCENTRICITY = 0.0005166\nINCLINATION = 51.6407 [deg]\nRA_OF_ASC_NODE = 229.0798 [deg]\nARG_OF_PERICENTER = 124.8351 [deg]\nMEAN_ANOMALY = 329.3296 [deg]\nNORAD_CAT_ID = 25544\nCCSDS_OMM_VERS = 2.0\nCOMMENT made by hand\nOBJECT_NAME = EPOCH 29\nOBJECT_ID = 1998-067A\nEPOCH = 20181208T163840\nMEAN_MOTION = 15.54069892 [rev/day]\nECCENTRICITY = 0.0005166\nINCLINATION = 51.6407 [deg]\nRA_OF_ASC_NODE = 229.0798 [deg]\nARG_OF_PERICENTER = 124.8351 [deg]\nMEAN_ANOMALY = 329.3296 [deg]\nNORAD_CAT_ID = 25544",
+        "taken": [],
+        "satellites": [
+          {
+            "name": "EPOCH 0",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "2018-12-08 16:38",
+            "instant": "2018-12-08T18:09:00.000Z",
+            "temePositionKm": [
+              2787.129046910405,
+              -3178.72841694665,
+              5291.891998477028
+            ]
+          },
+          {
+            "name": "EPOCH 1",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "2018-12-08 16:38",
+            "instant": "2018-12-08T18:09:00.000Z",
+            "temePositionKm": [
+              2783.929123821428,
+              -3182.0258129980352,
+              5291.597299380805
+            ]
+          },
+          {
+            "name": "EPOCH 2",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "2018-12-08 16:38",
+            "instant": "2018-12-08T18:09:00.000Z",
+            "temePositionKm": [
+              2786.4706280326,
+              -3179.407119616608,
+              5291.831550975374
+            ]
+          },
+          {
+            "name": "EPOCH 3",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "2018-12-08 16:38",
+            "instant": "2018-12-08T18:09:00.000Z",
+            "temePositionKm": [
+              2783.8059334482955,
+              -3182.1527001976497,
+              5291.585907605113
+            ]
+          },
+          {
+            "name": "EPOCH 4",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "2018-12-08 16:38",
+            "instant": "2018-12-08T18:08:00.000Z",
+            "temePositionKm": [
+              2679.781859552142,
+              -3287.844232841406,
+              5280.752707678141
+            ]
+          },
+          {
+            "name": "EPOCH 5",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "2018-12-08 16:38",
+            "instant": "2018-12-08T18:09:00.000Z",
+            "temePositionKm": [
+              2783.8059334482955,
+              -3182.1527001976497,
+              5291.585907605113
+            ]
+          },
+          {
+            "name": "EPOCH 6",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "2018-12-08 16:38",
+            "instant": "2018-12-08T18:08:00.000Z",
+            "temePositionKm": [
+              2679.781859552142,
+              -3287.844232841406,
+              5280.752707678141
+            ]
+          },
+          {
+            "name": "EPOCH 7",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "2018-12-08 16:38",
+            "instant": "2018-12-08T18:09:00.000Z",
+            "temePositionKm": [
+              2787.129046910405,
+              -3178.72841694665,
+              5291.891998477028
+            ]
+          },
+          {
+            "name": "EPOCH 8",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "2018-12-08 16:38",
+            "instant": "2018-12-08T18:09:00.000Z",
+            "temePositionKm": [
+              2787.129046910405,
+              -3178.72841694665,
+              5291.891998477028
+            ]
+          },
+          {
+            "name": "EPOCH 9",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "2018-12-08 00:00",
+            "instant": "2018-12-08T01:30:00.000Z",
+            "temePositionKm": [
+              2679.781859552142,
+              -3287.844232841406,
+              5280.752707678141
+            ]
+          },
+          {
+            "name": "EPOCH 10",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "2018-12-01 00:00",
+            "instant": "2018-12-01T01:30:00.000Z",
+            "temePositionKm": [
+              2679.781859552142,
+              -3287.844232841406,
+              5280.752707678141
+            ]
+          },
+          {
+            "name": "EPOCH 11",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "2018-01-01 00:00",
+            "instant": "2018-01-01T01:30:00.000Z",
+            "temePositionKm": [
+              2679.781859552142,
+              -3287.844232841406,
+              5280.752707678141
+            ]
+          },
+          {
+            "name": "EPOCH 12",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "2018-12-09 00:00",
+            "instant": "2018-12-09T01:30:00.000Z",
+            "temePositionKm": [
+              2679.781859552142,
+              -3287.844232841406,
+              5280.752707678141
+            ]
+          },
+          {
+            "name": "EPOCH 13",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "2018-05-01 00:00",
+            "instant": "2018-05-01T01:30:00.000Z",
+            "temePositionKm": [
+              2679.781859552142,
+              -3287.844232841406,
+              5280.752707678141
+            ]
+          },
+          {
+            "name": "EPOCH 14",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "1999-12-31 23:59",
+            "instant": "2000-01-01T01:30:00.000Z",
+            "temePositionKm": [
+              2679.781859552142,
+              -3287.844232841406,
+              5280.752707678141
+            ]
+          }
+        ],
+        "problems": [
+          "EPOCH 15 does not propagate: check its numbers",
+          "EPOCH 16 does not propagate: check its numbers",
+          "EPOCH 17 does not propagate: check its numbers",
+          "EPOCH 18 does not propagate: check its numbers",
+          "EPOCH 19 does not propagate: check its numbers",
+          "EPOCH 20 does not propagate: check its numbers",
+          "EPOCH 21 does not propagate: check its numbers",
+          "EPOCH 22 does not propagate: check its numbers",
+          "EPOCH 23 does not propagate: check its numbers",
+          "EPOCH 24 does not propagate: check its numbers",
+          "EPOCH 25 does not propagate: check its numbers",
+          "EPOCH 26 does not propagate: check its numbers",
+          "EPOCH 27 does not propagate: check its numbers",
+          "EPOCH 28 does not propagate: check its numbers",
+          "EPOCH 29 does not propagate: check its numbers"
+        ]
+      },
+      {
+        "text": "hello",
+        "taken": [],
+        "satellites": [],
+        "problems": [
+          "Skipping malformed TLE block at line 1: expected name + 2 TLE lines",
+          "No element set found: paste a TLE, or an OMM as JSON, CSV, XML or KVN"
+        ]
+      },
+      {
+        "text": "  ",
+        "taken": [],
+        "satellites": [],
+        "problems": []
+      },
+      {
+        "text": "MY ISS\n1 25544U 98067A   18342.69352573  .00002284  00000-0  41838-4 0  9992\n2 25544  51.6407 229.0798 0005166 124.8351 329.3296 15.54069892145658\nBROKEN\n1 25544U 98067A   18342.69352573  .00002284  00000-0  41838-4 0  9992\n",
+        "taken": [],
+        "satellites": [
+          {
+            "name": "MY ISS",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "2018-12-08 16:38",
+            "instant": "2018-12-08T18:09:00.000Z",
+            "temePositionKm": [
+              2783.8087538751483,
+              -3182.148901850603,
+              5291.585424504485
+            ]
+          }
+        ],
+        "problems": [
+          "Skipping malformed TLE block at line 4: expected name + 2 TLE lines",
+          "Skipping malformed TLE block at line 5: line 2 missing or invalid"
+        ]
+      },
+      {
+        "text": "ISS (ZARYA)\n1 25544U 98067A   18342.69352573  .00002284  00000-0  41838-4 0  9992\n2 25544  51.6407 229.0798 0005166 124.8351 329.3296 15.54069892145658\nMY ISS\n1 25544U 98067A   18342.69352573  .00002284  00000-0  41838-4 0  9992\n2 25544  51.6407 229.0798 0005166 124.8351 329.3296 15.54069892145658\nMY ISS\n1 25544U 98067A   18342.69352573  .00002284  00000-0  41838-4 0  9992\n2 25544  51.6407 229.0798 0005166 124.8351 329.3296 15.54069892145658",
+        "taken": [
+          "ISS (ZARYA)"
+        ],
+        "satellites": [
+          {
+            "name": "MY ISS",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "2018-12-08 16:38",
+            "instant": "2018-12-08T18:09:00.000Z",
+            "temePositionKm": [
+              2783.8087538751483,
+              -3182.148901850603,
+              5291.585424504485
+            ]
+          }
+        ],
+        "problems": [
+          "ISS (ZARYA) is the name of a catalog satellite; rename it",
+          "MY ISS is listed twice"
+        ]
+      },
+      {
+        "text": "MY ISS\n1 25544U 98067A   AB342.69352573  .00002284  00000-0  41838-4 0  9992\n2 25544  51.6407 229.0798 0005166 124.8351 329.3296 15.54069892145658",
+        "taken": [],
+        "satellites": [],
+        "problems": [
+          "MY ISS does not propagate: check its numbers"
+        ]
+      },
+      {
+        "text": "MY ISS\n1 25544U 98067A   18342.69352573  .00002284  00000-0  41838-4 0  9992\n2 25544  51.6407 229.0798         124.8351 329.3296 15.54069892145658",
+        "taken": [],
+        "satellites": [
+          {
+            "name": "MY ISS",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "2018-12-08 16:38",
+            "instant": "2018-12-08T18:09:00.000Z",
+            "temePositionKm": [
+              2788.026600017385,
+              -3180.205635886704,
+              5293.973200109274
+            ]
+          }
+        ],
+        "problems": []
+      },
+      {
+        "text": "MY ISS\n1 25544U 98067A   18342.69352573   abc       00000-0  41838-4 0  9992\n2 25544  51.6407 229.0798 0005166 124.8351 329.3296 15.54069892145658",
+        "taken": [],
+        "satellites": [
+          {
+            "name": "MY ISS",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "2018-12-08 16:38",
+            "instant": "2018-12-08T18:09:00.000Z",
+            "temePositionKm": [
+              2783.8087538751483,
+              -3182.148901850603,
+              5291.585424504485
+            ]
+          }
+        ],
+        "problems": []
+      },
+      {
+        "text": "MY ISS\n1 25544U 98067A   18342.69352573  .00002284  00000-0  41838-4 0  9992\n2 25544  51.64xx 229.0798 0005166 124.8351 329.3296 15.54069892145658",
+        "taken": [],
+        "satellites": [],
+        "problems": [
+          "MY ISS does not propagate: check its numbers"
+        ]
+      },
+      {
+        "text": "{\"OBJECT_NAME\":\"MY ISS\",\"OBJECT_ID\":\"1998-067A\",\"EPOCH\":\"2018-12-08T16:38:40.623072\",\"ECCENTRICITY\":\"0.0005166\",\"INCLINATION\":\"\",\"RA_OF_ASC_NODE\":\"229.0798\",\"ARG_OF_PERICENTER\":\"124.8351\",\"MEAN_ANOMALY\":\"329.3296\",\"NORAD_CAT_ID\":\"25544\",\"BSTAR\":\"0.000041838\",\"MEAN_MOTION_DOT\":\"0.00002284\",\"MEAN_MOTION_DDOT\":\"0\"}",
+        "taken": [],
+        "satellites": [],
+        "problems": [
+          "MY ISS lacks MEAN_MOTION, INCLINATION"
+        ]
+      },
+      {
+        "text": "{\"OBJECT_NAME\":\"MY ISS\",\"OBJECT_ID\":\"1998-067A\",\"EPOCH\":\"2018-12-08T16:38:40.623072\",\"MEAN_MOTION\":\"15.54069892\",\"ECCENTRICITY\":\"1.5\",\"INCLINATION\":\"51.6407\",\"RA_OF_ASC_NODE\":\"229.0798\",\"ARG_OF_PERICENTER\":\"124.8351\",\"MEAN_ANOMALY\":\"329.3296\",\"NORAD_CAT_ID\":\"25544\",\"BSTAR\":\"0.000041838\",\"MEAN_MOTION_DOT\":\"0.00002284\",\"MEAN_MOTION_DDOT\":\"0\"}",
+        "taken": [],
+        "satellites": [],
+        "problems": [
+          "MY ISS does not propagate: check its numbers"
+        ]
+      },
+      {
+        "text": "{\"OBJECT_NAME\":\"MY ISS\",\"OBJECT_ID\":\"1998-067A\",\"EPOCH\":\"2018-12-08T16:38:60\",\"MEAN_MOTION\":\"15.54069892\",\"ECCENTRICITY\":\"0.0005166\",\"INCLINATION\":\"51.6407\",\"RA_OF_ASC_NODE\":\"229.0798\",\"ARG_OF_PERICENTER\":\"124.8351\",\"MEAN_ANOMALY\":\"329.3296\",\"NORAD_CAT_ID\":\"25544\",\"BSTAR\":\"0.000041838\",\"MEAN_MOTION_DOT\":\"0.00002284\",\"MEAN_MOTION_DDOT\":\"0\"}",
+        "taken": [],
+        "satellites": [],
+        "problems": [
+          "MY ISS does not propagate: check its numbers"
+        ]
+      },
+      {
+        "text": "{\"OBJECT_NAME\":\"MY ISS\",\"OBJECT_ID\":\"1998-067A\",\"EPOCH\":1544287120,\"MEAN_MOTION\":\"15.54069892\",\"ECCENTRICITY\":\"0.0005166\",\"INCLINATION\":\"51.6407\",\"RA_OF_ASC_NODE\":\"229.0798\",\"ARG_OF_PERICENTER\":\"124.8351\",\"MEAN_ANOMALY\":\"329.3296\",\"NORAD_CAT_ID\":\"25544\",\"BSTAR\":\"0.000041838\",\"MEAN_MOTION_DOT\":\"0.00002284\",\"MEAN_MOTION_DDOT\":\"0\"}",
+        "taken": [],
+        "satellites": [],
+        "problems": [
+          "MY ISS does not propagate: check its numbers"
+        ]
+      },
+      {
+        "text": "{\"OBJECT_NAME\":\"MY ISS\",\"OBJECT_ID\":\"1998-067A\",\"EPOCH\":\"2018-12-08T16:38:40.623072\",\"MEAN_MOTION\":\"15.54069892\",\"ECCENTRICITY\":\"0.0005166\",\"INCLINATION\":\"51.6407\",\"RA_OF_ASC_NODE\":\"229.0798\",\"ARG_OF_PERICENTER\":\"124.8351\",\"MEAN_ANOMALY\":\"329.3296\",\"NORAD_CAT_ID\":null,\"BSTAR\":\"0.000041838\",\"MEAN_MOTION_DOT\":\"0.00002284\",\"MEAN_MOTION_DDOT\":\"0\"}",
+        "taken": [],
+        "satellites": [],
+        "problems": [
+          "MY ISS does not propagate: check its numbers"
+        ]
+      },
+      {
+        "text": "{\"OBJECT_NAME\":\"MY ISS\",\"OBJECT_ID\":7,\"EPOCH\":\"2018-12-08T16:38:40.623072\",\"MEAN_MOTION\":15.54069892,\"ECCENTRICITY\":0.0005166,\"INCLINATION\":\"51.6407\",\"RA_OF_ASC_NODE\":\"229.0798\",\"ARG_OF_PERICENTER\":\"124.8351\",\"MEAN_ANOMALY\":\"329.3296\",\"NORAD_CAT_ID\":25544,\"BSTAR\":\"0.000041838\",\"MEAN_MOTION_DOT\":\"0.00002284\",\"MEAN_MOTION_DDOT\":\"0\"}",
+        "taken": [],
+        "satellites": [
+          {
+            "name": "MY ISS",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "2018-12-08 16:38",
+            "instant": "2018-12-08T18:09:00.000Z",
+            "temePositionKm": [
+              2783.8087538751483,
+              -3182.148901850603,
+              5291.585424504485
+            ]
+          }
+        ],
+        "problems": []
+      },
+      {
+        "text": "{\"OBJECT_NAME\":\"MY ISS\",\"OBJECT_ID\":\"1998-067A\",\"EPOCH\":\"2018-12-08T16:38:40.623072\",\"MEAN_MOTION\":\"15.54069892\",\"ECCENTRICITY\":\"0.0005166\",\"INCLINATION\":\"51.6407\",\"RA_OF_ASC_NODE\":\"229.0798\",\"ARG_OF_PERICENTER\":\"124.8351\",\"MEAN_ANOMALY\":\"329.3296\",\"NORAD_CAT_ID\":\"00025544\",\"BSTAR\":\"0.000041838\",\"MEAN_MOTION_DOT\":\"0.00002284\",\"MEAN_MOTION_DDOT\":\"0\"}",
+        "taken": [],
+        "satellites": [
+          {
+            "name": "MY ISS",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "2018-12-08 16:38",
+            "instant": "2018-12-08T18:09:00.000Z",
+            "temePositionKm": [
+              2783.8087538751483,
+              -3182.148901850603,
+              5291.585424504485
+            ]
+          }
+        ],
+        "problems": []
+      },
+      {
+        "text": "{\"OBJECT_NAME\":\"\",\"OBJECT_ID\":\"1998-067A\",\"EPOCH\":\"2018-12-08T16:38:40.623072\",\"MEAN_MOTION\":\"15.54069892\",\"ECCENTRICITY\":\"0.0005166\",\"INCLINATION\":\"51.6407\",\"RA_OF_ASC_NODE\":\"229.0798\",\"ARG_OF_PERICENTER\":\"124.8351\",\"MEAN_ANOMALY\":\"329.3296\",\"NORAD_CAT_ID\":\"25544\",\"BSTAR\":\"0.000041838\",\"MEAN_MOTION_DOT\":\"0.00002284\",\"MEAN_MOTION_DDOT\":\"0\"}",
+        "taken": [],
+        "satellites": [],
+        "problems": [
+          "NORAD 25544 has no name"
+        ]
+      },
+      {
+        "text": "{\"OBJECT_NAME\":\"   \",\"OBJECT_ID\":\"1998-067A\",\"EPOCH\":\"2018-12-08T16:38:40.623072\",\"MEAN_MOTION\":\"15.54069892\",\"ECCENTRICITY\":\"0.0005166\",\"INCLINATION\":\"51.6407\",\"RA_OF_ASC_NODE\":\"229.0798\",\"ARG_OF_PERICENTER\":\"124.8351\",\"MEAN_ANOMALY\":\"329.3296\",\"BSTAR\":\"0.000041838\",\"MEAN_MOTION_DOT\":\"0.00002284\",\"MEAN_MOTION_DDOT\":\"0\"}",
+        "taken": [],
+        "satellites": [],
+        "problems": [
+          "NORAD ? has no name"
+        ]
+      },
+      {
+        "text": "{\"OBJECT_NAME\":\"MY ISS \\uDFFF\",\"OBJECT_ID\":\"1998-067A\",\"EPOCH\":\"2018-12-08T16:38:40.623072\",\"MEAN_MOTION\":\"15.54069892\",\"ECCENTRICITY\":\"0.0005166\",\"INCLINATION\":\"51.6407\",\"RA_OF_ASC_NODE\":\"229.0798\",\"ARG_OF_PERICENTER\":\"124.8351\",\"MEAN_ANOMALY\":\"329.3296\",\"NORAD_CAT_ID\":\"25544\",\"BSTAR\":\"0.000041838\",\"MEAN_MOTION_DOT\":\"0.00002284\",\"MEAN_MOTION_DDOT\":\"0\"}",
+        "taken": [],
+        "satellites": [],
+        "problems": [
+          "MY ISS � needs a valid Unicode name without commas or tildes"
+        ]
+      },
+      {
+        "text": "{\"OBJECT_NAME\":\"MY ISS \\uD83D\\uDE80\",\"OBJECT_ID\":\"1998-067A\",\"EPOCH\":\"2018-12-08T16:38:40.623072\",\"MEAN_MOTION\":\"15.54069892\",\"ECCENTRICITY\":\"0.0005166\",\"INCLINATION\":\"51.6407\",\"RA_OF_ASC_NODE\":\"229.0798\",\"ARG_OF_PERICENTER\":\"124.8351\",\"MEAN_ANOMALY\":\"329.3296\",\"NORAD_CAT_ID\":\"25544\",\"BSTAR\":\"0.000041838\",\"MEAN_MOTION_DOT\":\"0.00002284\",\"MEAN_MOTION_DDOT\":\"0\"}",
+        "taken": [],
+        "satellites": [
+          {
+            "name": "MY ISS 🚀",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "2018-12-08 16:38",
+            "instant": "2018-12-08T18:09:00.000Z",
+            "temePositionKm": [
+              2783.8087538751483,
+              -3182.148901850603,
+              5291.585424504485
+            ]
+          }
+        ],
+        "problems": []
+      },
+      {
+        "text": "{\"OBJECT_NAME\":\"MY ISS\",\"OBJECT_ID\":\"1998-067A\",\"EPOCH\":\"2018-12-08T16:38:40.623072\",\"MEAN_MOTION\":\"15.54069892\",\"ECCENTRICITY\":\"0.0005166\",\"INCLINATION\":\"51.6407\",\"RA_OF_ASC_NODE\":\"229.0798\",\"ARG_OF_PERICENTER\":\"124.8351\",\"MEAN_ANOMALY\":\"329.3296\",\"NORAD_CAT_ID\":\"25544\",\"BSTAR\":\"0.000041838\",\"MEAN_MOTION_DOT\":\"abc\",\"MEAN_MOTION_DDOT\":null}",
+        "taken": [],
+        "satellites": [
+          {
+            "name": "MY ISS",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "2018-12-08 16:38",
+            "instant": "2018-12-08T18:09:00.000Z",
+            "temePositionKm": [
+              2783.8087538751483,
+              -3182.148901850603,
+              5291.585424504485
+            ]
+          }
+        ],
+        "problems": []
+      },
+      {
+        "text": "{\"OBJECT_NAME\":\"MY ISS\",\"OBJECT_ID\":\"1998-067A\",\"EPOCH\":\"2018-12-08T16:38:40.623072\",\"MEAN_MOTION\":\"15.54069892\",\"ECCENTRICITY\":\"0.0005166\",\"INCLINATION\":\"51.6407\",\"RA_OF_ASC_NODE\":\"229.0798\",\"ARG_OF_PERICENTER\":\"124.8351\",\"MEAN_ANOMALY\":\"329.3296\",\"NORAD_CAT_ID\":\"25544\",\"BSTAR\":\"abc\",\"MEAN_MOTION_DOT\":\"0.00002284\",\"MEAN_MOTION_DDOT\":\"0\"}",
+        "taken": [],
+        "satellites": [],
+        "problems": [
+          "MY ISS does not propagate: check its numbers"
+        ]
+      },
+      {
+        "text": "{\"OBJECT_NAME\":\"MY ISS\",\"OBJECT_ID\":\"1998-067A\",\"EPOCH\":\"2018-12-08T16:38:40.623072\",\"MEAN_MOTION\":\"15.54069892\",\"ECCENTRICITY\":\"0.0005166\",\"INCLINATION\":\"51.6407\",\"RA_OF_ASC_NODE\":\"229.0798\",\"ARG_OF_PERICENTER\":\"124.8351\",\"MEAN_ANOMALY\":\"329.3296\",\"NORAD_CAT_ID\":\"25544\",\"BSTAR\":\"\",\"MEAN_MOTION_DOT\":\"\",\"MEAN_MOTION_DDOT\":\"0\"}",
+        "taken": [],
+        "satellites": [
+          {
+            "name": "MY ISS",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "2018-12-08 16:38",
+            "instant": "2018-12-08T18:09:00.000Z",
+            "temePositionKm": [
+              2783.8059334482955,
+              -3182.1527001976497,
+              5291.585907605113
+            ]
+          }
+        ],
+        "problems": []
+      },
+      {
+        "text": "{\"OBJECT_NAME\":\"MY ISS\",\"OBJECT_ID\":\"1998-067A\",\"EPOCH\":\"2018-12-08T16:38:40.623072\",\"MEAN_MOTION\":\"0xF\",\"ECCENTRICITY\":\".0005166\",\"INCLINATION\":\" 51.6407 \",\"RA_OF_ASC_NODE\":\"+229.0798\",\"ARG_OF_PERICENTER\":\"1.248351e2\",\"MEAN_ANOMALY\":\"329.3296\",\"NORAD_CAT_ID\":\"25544\",\"BSTAR\":\"0.000041838\",\"MEAN_MOTION_DOT\":\"0.00002284\",\"MEAN_MOTION_DDOT\":\"0\"}",
+        "taken": [],
+        "satellites": [
+          {
+            "name": "MY ISS",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "2018-12-08 16:38",
+            "instant": "2018-12-08T18:09:00.000Z",
+            "temePositionKm": [
+              1763.8003139036487,
+              -4237.428398977511,
+              5200.342425573214
+            ]
+          }
+        ],
+        "problems": []
+      },
+      {
+        "text": "{\"OBJECT_NAME\":\"MY ISS\",\"OBJECT_ID\":\"1998-067A\",\"EPOCH\":\"2018-12-08T16:38:40.623072\",\"MEAN_MOTION\":\"Infinity\",\"ECCENTRICITY\":\"0.0005166\",\"INCLINATION\":\"51.6407\",\"RA_OF_ASC_NODE\":\"229.0798\",\"ARG_OF_PERICENTER\":\"124.8351\",\"MEAN_ANOMALY\":\"329.3296\",\"NORAD_CAT_ID\":\"25544\",\"BSTAR\":\"0.000041838\",\"MEAN_MOTION_DOT\":\"0.00002284\",\"MEAN_MOTION_DDOT\":\"0\"}",
+        "taken": [],
+        "satellites": [],
+        "problems": [
+          "MY ISS does not propagate: check its numbers"
+        ]
+      },
+      {
+        "text": "{\"OBJECT_NAME\":\"MY ISS\",\"OBJECT_ID\":\"1998-067A\",\"EPOCH\":\"2018-12-08T16:38:40.623072\",\"MEAN_MOTION\":true,\"ECCENTRICITY\":\"0.0005166\",\"INCLINATION\":[51.6407],\"RA_OF_ASC_NODE\":\"229.0798\",\"ARG_OF_PERICENTER\":\"124.8351\",\"MEAN_ANOMALY\":\"329.3296\",\"NORAD_CAT_ID\":\"25544\",\"BSTAR\":\"0.000041838\",\"MEAN_MOTION_DOT\":\"0.00002284\",\"MEAN_MOTION_DDOT\":\"0\"}",
+        "taken": [],
+        "satellites": [
+          {
+            "name": "MY ISS",
+            "satnum": "25544",
+            "orbitClass": "GEO",
+            "epoch": "2018-12-08 16:38",
+            "instant": "2018-12-08T18:09:00.000Z",
+            "temePositionKm": [
+              30078.265725270496,
+              -1031.7948477868551,
+              29601.89226128508
+            ]
+          }
+        ],
+        "problems": []
+      },
+      {
+        "text": "[{\"OBJECT_NAME\": \"BROKEN\",]",
+        "taken": [],
+        "satellites": [],
+        "problems": [
+          "Failed to parse GP JSON payload",
+          "No element set found: paste a TLE, or an OMM as JSON, CSV, XML or KVN"
+        ]
+      },
+      {
+        "text": "[{\"OBJECT_NAME\": 5}, 1, \"x\", null, [1, 2], {\"OBJECT_NAME\":\"AFTER\",\"OBJECT_ID\":\"1998-067A\",\"EPOCH\":\"2018-12-08T16:38:40.623072\",\"MEAN_MOTION\":\"15.54069892\",\"ECCENTRICITY\":\"0.0005166\",\"INCLINATION\":\"51.6407\",\"RA_OF_ASC_NODE\":\"229.0798\",\"ARG_OF_PERICENTER\":\"124.8351\",\"MEAN_ANOMALY\":\"329.3296\",\"NORAD_CAT_ID\":\"25544\",\"BSTAR\":\"0.000041838\",\"MEAN_MOTION_DOT\":\"0.00002284\",\"MEAN_MOTION_DDOT\":\"0\"}]",
+        "taken": [],
+        "satellites": [
+          {
+            "name": "AFTER",
+            "satnum": "25544",
+            "orbitClass": "LEO",
+            "epoch": "2018-12-08 16:38",
+            "instant": "2018-12-08T18:09:00.000Z",
+            "temePositionKm": [
+              2783.8087538751483,
+              -3182.148901850603,
+              5291.585424504485
+            ]
+          }
+        ],
+        "problems": [
+          "Skipping GP record with a non-text OBJECT_NAME",
+          "Skipping unrecognized GP record",
+          "Skipping unrecognized GP record",
+          "Skipping unrecognized GP record",
+          "NORAD ? has no name"
+        ]
       }
     ]
   }

@@ -85,6 +85,7 @@ struct ToolEntry: View {
         // Named even where the column shows the icon alone.
         .accessibilityLabel(Text(title))
         .accessibilityHint(hint)
+        .help(hint)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

@@ -8,6 +8,8 @@ nonisolated final class ClockTests: SatvisTestCase {
         let app = launch()
         let stamp = app.buttons.matching(NSPredicate(format: "label CONTAINS 'UTC'")).firstMatch
         XCTAssert(stamp.waitForExistence(timeout: 30))
+        // Folded at launch on a touch screen, an iPad's too; a Mac's opens.
+        XCTAssertFalse(app.buttons["Pause"].exists)
         stamp.tap()
         XCTAssert(app.buttons["Pause"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Back to now"].exists)

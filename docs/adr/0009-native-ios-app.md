@@ -69,6 +69,27 @@ SwiftUI draws all the controls over the `MTKView`.
   terrain tile that fails is stood in for by its nearest loaded ancestor, and
   tried again a minute later.
 
+**The free camera is CesiumJS's, with the web app's defaults.** It tilts about the
+ground under the view's centre, from straight down to the horizon: two fingers
+dragged up or down on a touch screen, a middle drag or a Control-drag on a Mac,
+where a right drag zooms. It comes down to a metre over the ground, CesiumJS's
+`minimumZoomDistance`, and is lifted out of it as CesiumJS's collision detection
+lifts its camera, with the terrain on or off. A pinch closes in by a share of the
+distance to that ground, so it slows as the ground comes near.
+Untilted, it looks at the Earth's centre, as the first camera did; that one
+stopped 100 km up, so terrain and close imagery showed only from the sky view or
+a followed station. CesiumJS's inertia, its zoom towards the cursor and its pan
+that holds the point grabbed under the pointer were not ported: the native camera
+zooms and tilts about the view's centre and pans the ground there.
+
+A tilted view asks Re:Earth for fewer terrain tiles than the web app's in the
+same view, so the requests are neither capped nor thinned further. Counted over
+the Bernese Oberland on an iPhone's screen until each settled, native against
+web: 65 against 105 from 5 km at 20° below the horizon, 62 against 106 at 5°,
+52 against 72 from 30 km at 10°, and 50 against 44 straight down. CesiumJS's
+fog, which the web app leaves on, coarsens the far tiles by their distance; taken
+into the native selection it saved only 5 to 13 % more, and was dropped.
+
 **A ground-track swath is drawn into an overlay texture.** The globe shader samples
 a cube map around the Earth's centre, six faces of 2048 texels, about 5 km per
 texel, so the swath follows terrain at no extra cost, and the cost does not grow
@@ -120,6 +141,22 @@ from the web's:
 - The app keeps its view as a link and reopens on it, but live: a clock found
   paused hours later reads as broken.
 
+A link the app writes says what the web app's would, though the app draws less: the
+layers it does not draw (overlays, opacities, the OSM and ArcGIS base maps, for
+which it draws the preset's) and the parameters it does not honour go back out as
+they came. The frame rate is the link's `framerate`, as the pixel ratio is its
+`pixelratio`: kept on the device at first, as the web app had no frame rate then, it
+moved into links once the web's Graphics panel had one, so a shared view keeps it
+and the device keeps it with its kept view.
+
+Undo and Redo are the web app's Back and Forward. Each change to what a link carries
+but the clock is a step, kept by the system's undo manager, so that Edit > Undo,
+⌘Z, a shake and a three-finger swipe take it back, each where its platform has it.
+Taking a step back opens its link, so its stations come back as visits, never saved.
+Keeping the steps in a stack of the app's own was the alternative, with the undo
+manager only to trigger them: two histories to keep in step, for nothing the undo
+manager's lacks, as it caps them (50, a browser tab's) and names them for its menu.
+
 **The sky view is the web's (ADR 0003, 0004), with two native differences.**
 Compass aiming reads CoreMotion's attitude, referenced to true north where the
 location is known and to magnetic north where it is not: either way a measured
@@ -167,6 +204,9 @@ it off.
   depends on `tile.openstreetmap.org`, and Esri's terms for published apps were
   not worth checking for a second satellite basemap.
 - MSAA and the scene effects in the Graphics panel, WebVR and the embed mode
+- The Graphics panel's "Render only on change": the app always renders only
+  on a change, except while the FPS overlay or the benchmark measures
+  (`GraphicsPanel.swift`)
 - The Tycho star map
 
 These come later: a Live Activity for a pass. The 2D view mode, once among them,

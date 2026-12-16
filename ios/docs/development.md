@@ -13,7 +13,9 @@ Run `pnpm ci` at the repository root to install the web dependencies.
 `make check` in `ios/` runs Swift lint, package tests, offline Store script
 tests and the web parity check. It compiles the iOS app and UI tests for a
 generic simulator and builds the Mac app. It needs no simulator or Store
-credentials. GitHub Actions uses this command. Xcode Cloud runs the UI tests.
+credentials. GitHub Actions uses this command. No CI runs the UI tests:
+Xcode Cloud only archives both platforms for TestFlight, so run `make test`
+before a release.
 
 `make test-kit` runs the package tests on macOS. `make test-ios` runs the
 simulator suites in `satvisUITests/`. `make test` runs both in that order.
@@ -82,6 +84,12 @@ when changing `PassFinder`.
 - **Gestures or screenshots fail on an open Duo.** App-wide gestures and
   `XCUIScreen.main` reach the dark cover. Gesture on `app.windows.firstMatch`
   and choose the screen matching the window as `StoreScreenshots` does.
+- **A sheet's Close or More is missing on a closed Duo.** Its toolbar sits in
+  a column beside the sheet, outside the navigation bar. Find it with
+  `toolbarButton`. A row hanging off the window's edge fails `isHittable`
+  instead of answering false, which a list on an open Duo can leave.
+- **A test that undoes by shaking stops at a tip.** A simulator's first shake
+  shows the three-finger gesture tip, which holds the undo until dismissed.
 - **Mac benchmark output is missing.** AppKit buffers output until exit.
   Use `open -n --env NSUnbufferedIO=YES --env SATVIS_BENCHMARK=print --stdout <file> <app>`.
   Keep the window uncovered so the globe draws frames. The benchmark can

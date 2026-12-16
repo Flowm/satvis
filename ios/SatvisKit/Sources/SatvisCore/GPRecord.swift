@@ -17,6 +17,8 @@ public struct GPRecord: Sendable, Hashable {
     public var meanElements: MeanElements
     /// Static facts attached by the worker. Absent fields fall back to app defaults.
     public var metadata: [String: JSONValue]
+    /// A custom satellite's (`CustomSatellites`), whose catalog id is its own.
+    public var isCustom = false
 
     /// The catalog number, without leading zeros when numeric.
     public var satnum: String {
@@ -74,7 +76,7 @@ extension GPRecord {
     /// JSONSerialization refuses a whole document over one number past a double's
     /// range, such as `1e309`, where Codable failed only that field: a document it
     /// refuses is read again with every such number as null.
-    private static func jsonObject(_ data: Data) throws -> Any {
+    static func jsonObject(_ data: Data) throws -> Any {
         do {
             return try JSONSerialization.jsonObject(with: data)
         } catch {

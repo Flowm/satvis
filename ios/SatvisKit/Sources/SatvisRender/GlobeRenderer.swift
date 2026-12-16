@@ -427,6 +427,25 @@ public final class GlobeRenderer: NSObject, MTKViewDelegate {
         rig.levelSky()
     }
 
+    /// Called with where the sky view's observer stands once a walk has come to rest.
+    var onSkyWalk: (@MainActor @Sendable (GeoCoordinate) -> Void)?
+
+    /// A key down for the sky view's walk (`SkyWalk.press`): `sprint` with Shift, `shortcut`
+    /// with Control, Option or Command. False outside the sky view.
+    public func pressWalkKey(_ key: SkyWalk.Key?, sprint: Bool, shortcut: Bool) -> Bool {
+        rig.pressWalkKey(key, sprint: sprint, shortcut: shortcut)
+    }
+
+    /// A key up for the sky view's walk (`SkyWalk.release`).
+    public func releaseWalkKey(_ key: SkyWalk.Key?, sprint: Bool) {
+        rig.releaseWalkKey(key, sprint: sprint)
+    }
+
+    /// Every key of the walk let go, as when the keyboard goes elsewhere.
+    public func releaseWalkKeys() {
+        rig.releaseWalkKeys()
+    }
+
     /// What fetches a 3D model's bytes by its path under /data/models/; models
     /// are not drawn without one.
     var modelLoader: (@Sendable (String) async -> Data?)? {
@@ -542,8 +561,7 @@ public final class GlobeRenderer: NSObject, MTKViewDelegate {
         }
     }
 
-    /// Ends the broadcast, flying to the free camera over where it looks, which can
-    /// only look straight down; nothing where none runs. Drops one still waiting.
+    /// Ends the broadcast, the free camera taking over its view, and drops one still waiting.
     func stopBroadcast() {
         pendingBroadcast = nil
         guard rig.isBroadcasting else {
@@ -588,19 +606,31 @@ public final class GlobeRenderer: NSObject, MTKViewDelegate {
     /// the globe, circles what is followed, or turns the sky view.
     public func drag(by points: SIMD2<Double>, viewSize size: CGSize) {
         stopBroadcast()
-        rig.drag(by: points, viewSize: size)
+        rig.drag(by: points, viewSize: size, groundHeight: surface.groundHeight)
     }
 
     /// A pinch: nearer for a scale above 1.
     public func zoom(by scale: Double) {
         stopBroadcast()
-        rig.zoom(by: scale)
+        rig.zoom(by: scale, groundHeight: surface.groundHeight)
     }
 
     /// A twist, in radians.
     public func rotate(by radians: Double) {
         stopBroadcast()
-        rig.rotate(by: radians)
+        rig.rotate(by: radians, groundHeight: surface.groundHeight)
+    }
+
+    /// Whether two fingers tilt the camera rather than move it (`CameraRig.canTilt`).
+    public var takesTilt: Bool { rig.canTilt }
+
+    /// A tilt in radians towards the horizon (`TiltGesture`), for the free camera alone.
+    public func tilt(by radians: Double) {
+        guard takesTilt else {
+            return
+        }
+        stopBroadcast()
+        rig.tilt(by: radians, groundHeight: surface.groundHeight)
     }
 
     private func position(of id: String, at time: Double) -> SIMD3<Double>? {
@@ -697,9 +727,12 @@ public final class GlobeRenderer: NSObject, MTKViewDelegate {
         let now = clock(shown - ProcessInfo.processInfo.systemUptime)
         let size = SIMD2(Double(hdr.width), Double(hdr.height))
         settlePendingBroadcast(uptime: shown)
+        if let place = rig.stepWalk(uptime: shown) {
+            onSkyWalk?(place)
+        }
         let pose = rig.pose(
             uptime: shown, time: now, model: { self.trackedModel($0) },
-            target: { self.position(of: $0, at: $1) }, groundHeight: { self.surface.groundHeight($0) })
+            target: { self.position(of: $0, at: $1) }, groundHeight: surface.groundHeight)
         let paced = isPaced
         guard let pose, mustDraw(pose: pose, time: now, size: size, paced: paced) else {
             if measuring {

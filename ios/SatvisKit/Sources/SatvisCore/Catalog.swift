@@ -3,7 +3,7 @@ import Foundation
 /// One known satellite: the web app's `CatalogEntry`. A satellite served by two
 /// groups is one entry carrying both groups' tags.
 public struct CatalogEntry: Sendable, Hashable, Identifiable {
-    /// `satnum|name`, the web app's identity.
+    /// `satnum|name`, the web app's identity; a custom satellite's `custom|satnum|name`.
     public let id: String
     public var record: GPRecord
     public var tags: Set<String>
@@ -25,9 +25,10 @@ public struct Catalog: Sendable {
 
     public init() {}
 
-    /// An entry's id, `satnum|name`: the web app's identity.
+    /// An entry's id, `satnum|name`: the web app's identity. A custom satellite's prefix
+    /// sets it apart from a group's entry of its name and number (ADR 0014).
     public static func id(of record: GPRecord) -> String {
-        "\(record.satnum)|\(record.name)"
+        record.isCustom ? "\(CustomSatellites.idPrefix)\(record.satnum)|\(record.name)" : "\(record.satnum)|\(record.name)"
     }
 
     /// The catalog number an id was made from.
@@ -44,14 +45,14 @@ public struct Catalog: Sendable {
 
     /// `entry(orSuccessorOf:)` for many ids, walking the catalog once at most. Where
     /// two entries share the catalog number, the newest element set's is the
-    /// successor, then the lesser id.
+    /// successor, then the lesser id. A custom satellite has none, and is none.
     public func entries(orSuccessorsOf ids: some Sequence<String>) -> [String: CatalogEntry] {
         var found: [String: CatalogEntry] = [:]
         var lost: [Substring: [String]] = [:]
         for id in ids {
             if let entry = entries[id] {
                 found[id] = entry
-            } else {
+            } else if !id.hasPrefix(CustomSatellites.idPrefix) {
                 lost[Self.satnum(of: id), default: []].append(id)
             }
         }
@@ -147,14 +148,39 @@ public struct Catalog: Sendable {
             changed = true
         }
         if arrived {
-            let values = Array(entries.values)
-            byName = values.indices.sorted { values[$0].name != values[$1].name ? values[$0].name < values[$1].name : values[$0].id < values[$1].id }
-                .map { values[$0] }
+            sortByName()
         } else if changed {
             byName = byName.map { entries[$0.id]! }
         }
         members[group] = served
         return changed
+    }
+
+    /// Replaces the custom satellites, which no group serves; whether anything changed.
+    @discardableResult
+    public mutating func setCustom(_ satellites: [CustomSatellite]) -> Bool {
+        var next: [String: CatalogEntry] = [:]
+        for satellite in satellites {
+            let id = Self.id(of: satellite.record)
+            next[id] = CatalogEntry(id: id, record: satellite.record, tags: [CustomSatellites.tag])
+        }
+        let gone = entries.keys.filter { $0.hasPrefix(CustomSatellites.idPrefix) && next[$0] == nil }
+        let changed = next.filter { entries[$0.key] != $0.value }
+        guard !gone.isEmpty || !changed.isEmpty else {
+            return false
+        }
+        for id in gone {
+            entries[id] = nil
+        }
+        entries.merge(changed) { $1 }
+        sortByName()
+        return true
+    }
+
+    private mutating func sortByName() {
+        let values = Array(entries.values)
+        byName = values.indices.sorted { values[$0].name != values[$1].name ? values[$0].name < values[$1].name : values[$0].id < values[$1].id }
+            .map { values[$0] }
     }
 
     /// The entries that pass `isIncluded`, by name.
@@ -171,14 +197,48 @@ public struct Catalog: Sendable {
         entriesByName { $0.tags.contains(tag) }
     }
 
-    /// By name or catalog number, ignoring case: what the browser's search box finds.
-    public func search(_ query: String) -> [CatalogEntry] {
-        let needle = query.trimmingCharacters(in: .whitespaces).uppercased()
+    /// What the browser's search box finds, as the web app's: the `tags` that hold the
+    /// query, then the satellites whose "NAME SATNUM" does, ignoring case, one a name,
+    /// as a name switches one on. None that only `searchOnly` tags carry when a group
+    /// row has its number: a group can rename it, and the catalog holds both names.
+    public func search(_ query: String, tags: [String] = [], searchOnly: Set<String> = []) -> CatalogMatches {
+        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         guard !needle.isEmpty else {
-            return []
+            return CatalogMatches()
         }
-        return entriesByName { $0.name.uppercased().contains(needle) || $0.satnum == needle }
+        // Without a space the needle lies wholly in the name or in the number.
+        let spans = needle.contains(" ")
+        var found = entriesByName { entry in
+            spans ? "\(entry.name.uppercased()) \(entry.satnum)".contains(needle) : entry.name.uppercased().contains(needle) || entry.satnum.contains(needle)
+        }
+        let isSearchOnly = { (entry: CatalogEntry) in !entry.tags.isEmpty && entry.tags.isSubset(of: searchOnly) }
+        let searchOnlySatnums = Set(found.lazy.filter(isSearchOnly).map(\.satnum))
+        if !searchOnlySatnums.isEmpty {
+            let pickable = Set(entries.values.lazy.filter { searchOnlySatnums.contains($0.satnum) && !isSearchOnly($0) }.map(\.satnum))
+            found.removeAll { isSearchOnly($0) && pickable.contains($0.satnum) }
+        }
+        // A custom satellite's name wins, as the web app's catalog takes them in first.
+        let customNames = Set(found.lazy.filter(\.record.isCustom).map(\.name))
+        found.removeAll { !$0.record.isCustom && customNames.contains($0.name) }
+        var names = Set<String>()
+        found.removeAll { !names.insert($0.name).inserted }
+        return CatalogMatches(tags: tags.filter { $0.uppercased().contains(needle) }, entries: found)
     }
+}
+
+/// What `Catalog.search` finds: groups, then satellites, as the web app lists them.
+public struct CatalogMatches: Sendable, Equatable {
+    /// The tags that hold the query, in the order they were given.
+    public var tags: [String]
+    /// The satellites, by name.
+    public var entries: [CatalogEntry]
+
+    public init(tags: [String] = [], entries: [CatalogEntry] = []) {
+        self.tags = tags
+        self.entries = entries
+    }
+
+    public var isEmpty: Bool { tags.isEmpty && entries.isEmpty }
 }
 
 /// Which catalog entries are live satellites (CONTEXT.md, Activation): those an
@@ -249,6 +309,19 @@ public struct Activation: Sendable, Equatable {
                 disabledSatellites.insert(entry.name)
             }
         }
+    }
+
+    /// Satellites on by name, whatever their tags, as a link names them.
+    public mutating func enable(named names: some Sequence<String>) {
+        let names = Set(names)
+        enabledSatellites.formUnion(names)
+        disabledSatellites.subtract(names)
+    }
+
+    /// Drops a name from both lists, for a satellite no longer in the catalog.
+    public mutating func forget(_ name: String) {
+        enabledSatellites.remove(name)
+        disabledSatellites.remove(name)
     }
 
     public mutating func clear() {

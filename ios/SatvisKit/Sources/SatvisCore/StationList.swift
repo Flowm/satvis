@@ -128,6 +128,20 @@ public struct StationList {
         setSaved(saved.map { $0.id == station.id ? station : $0 })
     }
 
+    /// Moves the station with this id, saved or a link's, keeping its name and place:
+    /// where a sky-view walk came to rest, as the web's `repositionObserver`. A move
+    /// within the coordinates' four decimals changes nothing.
+    public mutating func relocate(_ id: UUID, latitude: Double, longitude: Double) {
+        let moved = { (station: GroundStation) in
+            station.id == id ? GroundStation(latitude: latitude, longitude: longitude, name: station.name, id: id) : station
+        }
+        if visiting.contains(where: { $0.id == id }) {
+            visiting = GroundStations.normalized(visiting.map(moved))
+            combine()
+        }
+        setSaved(saved.map(moved))
+    }
+
     /// Moves a saved station into the place of `target`, which moves aside.
     public mutating func move(_ id: UUID, onto target: UUID) {
         guard let from = saved.firstIndex(where: { $0.id == id }),

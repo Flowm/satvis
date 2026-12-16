@@ -168,17 +168,11 @@ func isAboveHorizon(_ point: SIMD3<Double>, from eye: SIMD3<Double>) -> Bool {
     dot(point / (ellipsoidRadii * ellipsoidRadii), eye - point) > 0
 }
 
-/// Whether the line of sight to a point passes through the Earth, taken as a
-/// sphere of its polar radius.
+/// Whether the line of sight to a point meets the ellipsoid, as Labels.msl's `isBehindEarth`.
+/// A sphere of the polar radius lies kilometres under an eye near the ground.
 func isHiddenByEarth(_ point: SIMD3<Double>, from eye: SIMD3<Double>) -> Bool {
-    let direction = point - eye
-    let length = simd.length(direction)
-    let unit = direction / length
-    let closest = -dot(eye, unit)
-    guard closest > 0, closest < length else {
-        return false
-    }
-    return simd.length(eye + closest * unit) < ellipsoidRadii.z
+    let length = simd.distance(point, eye)
+    return distanceToEllipsoid(from: eye, along: (point - eye) / length).map { $0 < length } ?? false
 }
 
 /// Metres above the WGS84 ellipsoid along the radius, near enough for a horizon.

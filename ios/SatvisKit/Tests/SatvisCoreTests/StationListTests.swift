@@ -119,6 +119,27 @@ import Testing
         #expect(list.saved.map(\.id) == [munich.id])
     }
 
+    // A sky-view walk moves its station; a step within four decimals writes nothing.
+    @Test func relocatesTheStationAWalkStoodOn() {
+        let storage = storage()
+        var list = StationList(storage: storage)
+        list.setSaved([munich, berlin])
+        list.relocate(munich.id, latitude: 48.137_21, longitude: 11.575_64)
+        #expect(list.saved.map(\.id) == [munich.id, berlin.id])
+        #expect(list.saved.first == GroundStation(latitude: 48.1372, longitude: 11.5756, name: "Munich", id: munich.id))
+        #expect(storage.stations() == list.saved)
+
+        let before = list.saved
+        list.relocate(munich.id, latitude: 48.137_24, longitude: 11.575_63)
+        #expect(list.saved == before)
+
+        let vienna = GroundStation(latitude: 48.2082, longitude: 16.3738, name: "Vienna")
+        list.setVisiting([vienna])
+        list.relocate(vienna.id, latitude: 48.21, longitude: 16.37)
+        #expect(list.visiting == [GroundStation(latitude: 48.21, longitude: 16.37, name: "Vienna", id: vienna.id)])
+        #expect(storage.stations() == before)
+    }
+
     // A drop takes the target's place, from above or below; the arrows stop at the ends.
     @Test func movesASavedStation() {
         let paris = GroundStation(latitude: 48.8566, longitude: 2.3522, name: "Paris")

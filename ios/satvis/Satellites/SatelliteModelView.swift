@@ -15,7 +15,7 @@ struct CloseUpContext {
 }
 
 /// The model on the info panel's Spacecraft tab, as the web app's SatelliteModelView:
-/// it turns until dragged, pinches to zoom, and puts its view back on a button. It
+/// it turns until dragged, zooms by pinch or scroll, and puts its view back on a button. It
 /// exists only while the tab shows, so its renderer lives no longer than it is looked at.
 struct SatelliteModelView: View {
     /// Path under /data/models/, from the satellite's metadata.
@@ -106,17 +106,22 @@ private struct CloseUpMetalView {
     let onCloseUp: (Result<ModelCloseUp, Error>) -> Void
 
     func makeView() -> MTKView {
-        let view = MTKView(frame: .zero, device: MTLCreateSystemDefaultDevice())
         #if os(macOS)
+            let view = WheelZoomingView(frame: .zero, device: MTLCreateSystemDefaultDevice())
             view.layer?.isOpaque = false
         #else
+            let view = MTKView(frame: .zero, device: MTLCreateSystemDefaultDevice())
             view.isOpaque = false
             view.backgroundColor = .clear
         #endif
         view.preferredFramesPerSecond = frameRate
         Task {
             do {
-                onCloseUp(.success(try await ModelCloseUp.make(view: view)))
+                let closeUp = try await ModelCloseUp.make(view: view)
+                #if os(macOS)
+                    view.closeUp = closeUp
+                #endif
+                onCloseUp(.success(closeUp))
             } catch {
                 onCloseUp(.failure(error))
             }
@@ -132,6 +137,15 @@ private struct CloseUpMetalView {
 }
 
 #if os(macOS)
+    /// Zooms by a scroll, as the globe does (`ScrollZoom`): SwiftUI has no wheel gesture.
+    private final class WheelZoomingView: MTKView {
+        weak var closeUp: ModelCloseUp?
+
+        override func scrollWheel(with event: NSEvent) {
+            closeUp?.zoom(by: ScrollZoom.scale(deltaY: Double(event.scrollingDeltaY), precise: event.hasPreciseScrollingDeltas))
+        }
+    }
+
     extension CloseUpMetalView: NSViewRepresentable {
         func makeNSView(context: Context) -> MTKView { makeView() }
         func updateNSView(_ view: MTKView, context: Context) { update(view) }

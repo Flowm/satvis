@@ -14,6 +14,7 @@ The individual panels live with the views and models for their features in
 `iOS/` and `macOS/` so the target's source exclusions still apply.
 
 `Session.swift` coordinates launch, links, focus and model observation.
+`Session+Undo.swift` keeps each change to the view as an undo step,
 `Bookmarks/Session+Bookmarks.swift` handles the scenes and their pictures,
 `Passes/Session+Passes.swift` refreshes predictions and station links, and
 `Globe/GlobeResources.swift` supplies the renderer's tile and model loaders.
@@ -36,9 +37,11 @@ The individual panels live with the views and models for their features in
   memory warning drops what the last frame does not use
   (`GlobeRenderer.trimMemory`), about 175 MB after the sky view. The cameras that
   reach the ground keep the eye over it: the sky view's stands on the finest terrain
-  loaded, and the one following something is lifted out of it
-  (`TrackingCamera.keepAboveGround`), as a followed station stands on the
-  ellipsoid, inside any mountain.
+  loaded, and the free one and the one following something are lifted out of it,
+  as CesiumJS's collision detection lifts its camera (`OrbitCamera.keepAboveGround`,
+  `TrackingCamera.keepAboveGround`): a followed station stands on the ellipsoid,
+  inside any mountain, and terrain loads under a free camera a metre over the
+  ellipsoid.
 - The credits are About's Acknowledgements (`AcknowledgementsView`), the map's
   from `Credit.map`. Only OpenStreetMap wants its name in sight of the map, and
   of the maps only the terrain uses its data: `OpenStreetMapCredit` shows it on
@@ -145,7 +148,9 @@ The individual panels live with the views and models for their features in
   preset's defaults, `SceneState` turns that into the app's terms and back, and
   `Session.open` applies it, replacing what is shown; `Session.link` writes the
   view back. Parameters the app does not honour (`surface`, `msaa`…) are kept as
-  they came and written into every link it makes. Past a component's budget it
+  they came and written into every link it makes, and so are the layers it does
+  not draw (`MapLayers`): overlays, opacities, and the OSM and ArcGIS base maps,
+  for which it draws the preset's. Past a component's budget it
   switches off once, on the crossing, as on the web (ADR 0001,
   `ComponentBudgets`); switched back on, labels draw at any count, a quad per
   glyph from one glyph atlas (`LabelText`). Sharing is the Bookmarks sheet's,
@@ -163,6 +168,23 @@ The individual panels live with the views and models for their features in
   here are unsigned and carry no entitlements, so a universal link needs a
   signed build on a device; `SATVIS_LINK` takes the same path from
   `Session.run`: applied and recorded as an opened link.
+- Every change to the view is a step back, as on the web every change to the url
+  but the clock's pushes a history entry: the window's undo manager keeps them
+  (`Session.undoManager`, the environment's), so Edit > Undo and Redo, ⌘Z and
+  ⇧⌘Z and the system's undo gestures take them back and forth, named for what
+  changed ("Undo Track", `ViewHistory`). The session watches its link as the
+  analytics do, so a panel needs nothing of its own. A link opened is one step,
+  taken once what it sets is shown, before its groups load, so a change made
+  meanwhile is a step of its own; the satellite it follows and the sky it stands
+  in, which wait for them or the location, join it. A benchmark's scenes are no
+  step, and a step is taken by opening its link, whose stations come back as
+  visits. A field being edited keeps its own undo: a UIKit field has an undo
+  manager of its own, and on the Mac the field editor's typing, the latest on the
+  window's, is undone first. Shake to Undo and the three-finger gestures act
+  only through a first responder, so on iOS too the globe's view takes the
+  keyboard wherever no field has it, and back from a field that ends editing:
+  iOS key commands come from its responder chain. The UI test shakes the
+  simulator, which hands ⌘Z only to the first launch after it boots.
 - The globe's gestures are SwiftUI's, not UIKit recognizers on the MTKView, so
   the controls laid over it take the touches that land on them. They go to the
   renderer, which steers whichever camera its `CameraMode` says is in use: the
@@ -171,6 +193,23 @@ The individual panels live with the views and models for their features in
   meet, RotateGesture reports NaN, and a NaN heading drew a black globe until
   relaunch (TestFlight build 15). A camera that is not finite anyway is put back
   home and logged as a fault.
+- The free camera is CesiumJS's (`OrbitCamera`, ADR 0009): it looks at the ground
+  under the view's centre, the pivot, from its range, turned by its heading and
+  tilted from straight down to the horizon. A drag moves the pivot, the ground
+  ahead foreshortened by the tilt; a pinch the range, a share of the distance to
+  the ground each step, down to a metre; a twist turns about the pivot; and two
+  fingers dragged up or down tilt it, at a quarter of their midpoint's travel, as
+  CesiumJS's pinch does (`TiltGesture`), and move nothing else meanwhile. Each
+  gesture first moves the pivot along the line of sight onto the terrain loaded
+  (`pivotOnGround`), as CesiumJS picks the ground to turn about, so a pinch slows
+  as the ground comes near. Untilted, it looks at the Earth's centre as it always
+  did, so the home view's pixels are as they were. Only the free camera tilts: the
+  map, what is followed and the sky view do not, as on the web. The view kept for
+  the next launch and the bookmarks are links, which hold no free camera; a
+  replay's view to go back to (`CameraView`) keeps the tilt, and so does the
+  free camera a broadcast leaves (`OrbitCamera.facing`). Picking hides what the
+  ellipsoid hides, as the labels' shader does: a sphere of the polar radius lay
+  kilometres under an eye near the ground.
 - One finger held still for half a second opens the globe menu where it
   touched (`GlobeMenu`), as a right click does on the web: a station placed or
   looked up from there, or the station under it looked up from or removed. It is
@@ -205,16 +244,31 @@ The individual panels live with the views and models for their features in
   in double precision. The camera's picture can show behind it (ADR 0013,
   `SkyPassthrough`, `CameraLens`); whatever stops the compass stops the camera,
   in `SkyAim.watchAiming`. The simulator has no camera: check it on a device.
+- Walking (ADR 0003) is the web app's `SkyMovement`, as `SkyWalk`, on a Mac's
+  keyboard: W, A, S and D along the aim's azimuth, by their places on the
+  keyboard as the web's `code`, E and Q the eye height (`SkyCamera.eyeHeight`,
+  2 m to 5 km, reset on entry), Shift eight times faster. The rig moves the
+  camera each frame (`CameraRig.stepWalk`), and once the keys have been still for
+  0.35 s the renderer reports where it stands (`GlobeBinding.onSkyWalk`) and the
+  station it stands on moves there, keeping its name and place
+  (`StationList.relocate`): one station move, one prediction and one link a walk.
+  Leaving drops a walk not yet reported. Where the web left room: the ground under
+  a walk is the finest terrain loaded, read every frame as the sky view's always
+  is, so there is no throttled measurement to finish; a station is rounded to
+  four decimals, and the camera stays where it walked rather than step the few
+  metres to the rounded place (`GlobeBinding.moveObserver`); a link's station
+  moves without being saved.
 
 ## The 2D map
 
 - 2D is the web app's flat map (ADR 0009), the Globe panel's 3D | 2D and a
   link's `scene=2D`: CesiumJS's SCENE2D in its geographic projection, drawn from
   `MapCamera` (centre, span across the view's longer side, heading). The rig
-  keeps it beside the globe camera; a switch keeps the place, from the globe's
-  centre at its scale, or the web app's opening view (five radii across, 287°)
-  from where the whole disc shows, and back. The map repeats east and west and
-  zooms out to its whole width across the view, no further, so a point is drawn
+  keeps it beside the globe camera; a switch keeps the place, the middle of the
+  globe's view at its scale there, its tilt dropped, or the web app's opening view
+  (five radii across, 287°) from where the whole disc shows, and back, straight
+  down. The map repeats east and west, zooms in as close as the free camera comes,
+  and out to its whole width across the view, no further, so a point is drawn
   once, at the copy nearest the centre (`MapCamera.maximumSpan`). Each pass has
   a 2D vertex function in `Shaders/Map.msl`, so 3D's are untouched, and
   `ScenePass` draws the map with them: positions are metres of the map from the
@@ -255,7 +309,9 @@ The individual panels live with the views and models for their features in
   the room above the clock deck.
 - The sheets over the globe are one `sheet(item:)` (`AppSheet`): SwiftUI presents
   one at a time from a view, and a changed item swaps one for the next, as a menu
-  entry tapped under an iPhone's info sheet does.
+  entry tapped under an iPhone's info sheet does. Each closes the open panel, the
+  custom satellites' too, opened from the Satellites panel: left open under it on
+  an iPad, the panel's list measured itself in a loop as the sheet's keyboard came up.
 - Bookmarks are the web app's (ADR 0011, `BookmarksView.swift`): the code that
   describes and names them (`Bookmarks` in SatvisCore) is held to its
   `src/modules/util/bookmarks.ts` by the parity fixtures. The featured ones are
@@ -322,6 +378,7 @@ The individual panels live with the views and models for their features in
   the screen's steps in 99 % of the frames rather than 30 %. The rate stays the
   one chosen, not a steady divisor below it: at 45 fps the eye trails a
   satellite 12.6 ms on average, at 30 16.7.
+  Links keep it as `framerate`, as on the web.
 - The Graphics panel's "Benchmark" is the web app's `bench=true`, kept in links
   the same way (`Benchmark.swift`, `Benchmark/BenchmarkPanel.swift`,
   `BenchmarkReport.swift`, ADR 0016): the route's benchmark scenes, served with
@@ -357,6 +414,18 @@ The individual panels live with the views and models for their features in
 - Every element set reaches SGP4 as OMM keywords (`MeanElements`). The worker's
   pseudo element sets still arrive as TLE lines; they are read into the same
   keywords at parse time, and Vallado's `twoline2rv` is never called.
+- Custom satellites (ADR 0014) are read by `CustomSatellites` in SatvisCore,
+  a port of `customSatellites.ts` down to JavaScript's whitespace, `Number()`
+  and `Date` parsing, held to it by the parity fixtures. They are kept in
+  `customSatellites.json` in Application Support (`CustomSatelliteStorage`),
+  synced nowhere, and enter the catalog as `CatalogModel` starts, before any
+  group, so a link naming only custom satellites loads no group to find them.
+  `GPRecord.isCustom` gives one the catalog id `custom|<satnum>|<name>`, and
+  everything keyed by catalog id, the renderer's satellites, `TrajectoryStore`'s
+  samples and `PassStore`'s passes, keeps it apart from a catalog satellite of
+  its NORAD id; a successor is never looked for across the prefix. `PassAlerts`
+  builds its catalog without the session's, so it reads the file itself. A
+  launch on the test catalog keeps them in a file of its own.
 - Ground stations are kept in `UserDefaults` and synced nowhere (ADR 0009). A
   station has an id, and everything that refers to one holds the id, not its
   place in the list or its name: the open panel, the renderer's marker
@@ -416,28 +485,65 @@ The individual panels live with the views and models for their features in
   the screen the window is on (`GlobeRenderer.window`), as a Mac's displays each
   have their own.
 - On the Mac the globe takes AppKit's events itself (`GlobePointer` in
-  `GlobeView.swift`) rather than SwiftUI's touch gestures: a drag turns it past a
-  3-point slop, a click selects once the double-click interval has passed, a
-  right click, a Control-click or a force click opens the globe menu, where the
-  iPhone holds a finger still, and a scroll zooms as a browser's wheel zooms the
-  web app's globe (`ScrollZoom`); the trackpad's pinch and twist are the
-  iPhone's. The globe takes the keyboard wherever no field has it, and back
-  from a field that closes (the window's first responder, watched): the arrows
-  move it, + and - zoom, the space bar plays or pauses the clock, and Escape
-  shows the UI, else closes the panel, else the selection, as the web app's
-  Escape does.
+  `GlobeView.swift`) rather than SwiftUI's touch gestures, as CesiumJS takes a
+  mouse: past a 3-point slop a drag turns it, a right drag zooms (`DragZoom`), and
+  a middle drag or one with Control held tilts it (`TiltGesture`); a click selects
+  once the double-click interval has passed; a right click or a Control-click
+  lifted without a drag, or a force click, opens the globe menu, where the iPhone
+  holds a finger still, as the web app opens it on Cesium's right click rather
+  than on the press, which would open it at the start of every right drag; and a
+  scroll zooms as a browser's wheel zooms the web app's globe (`ScrollZoom`). The
+  trackpad's pinch and twist are the iPhone's. The Spacecraft tab's model
+  zooms by the scroll too (`WheelZoomingView` in `SatelliteModelView.swift`), as
+  the web app's does with a mouse: SwiftUI has no wheel gesture. The globe takes the keyboard
+  wherever no field has it, and back from a field that closes (the window's
+  first responder, watched): the arrows move it, + and - zoom, the space bar
+  plays or pauses the clock, and Escape shows the UI, else closes the panel,
+  else the selection, as the web app's Escape does; in the sky view W, A, S, D,
+  E and Q walk (The sky view).
+- The clock deck's scale row takes the keys from a click, as the web app's
+  timeline and ladder take focus: SwiftUI's focus, which makes the hosting view
+  the first responder, so the globe leaves it be. Its arrows move the timeline 10
+  minutes, an hour with Shift, or the ladder a rung, and the space bar plays or
+  pauses. Escape, folding the deck or a click on the globe gives the keys back:
+  the first two to the window (`makeFirstResponder(nil)`), from which the globe
+  takes them. The other keys wait for that. A Mac's scroll view follows a
+  trackpad's swipe but neither a mouse's drag nor its wheel, so the ladder steps
+  a rung for each rung's width a drag moves, and a rung a notch
+  (`WheelSteps`, which watches the window's wheel events rather than taking them,
+  so clicks and sideways swipes still reach the scroll view). An iPad's hardware
+  keyboard has none of these keys: the globe's are AppKit's `keyDown`, which a
+  `UIView` would have to take again from SwiftUI's own focus system.
+- Edit > Undo and Redo are AppKit's own, on the window's undo manager, which the
+  globe's view reaches as the first responder.
 - The menu bar (`SatvisCommands`) holds the menu column's panels, the
   projection, the sky view, the base map, the way home and Hide UI (⇧⌘H) under
-  View; Find, Track and Info under Satellite; the bookmarks; the view's link
-  (⇧⌘C: ⌘C copies a field's text) and the site's links under Help. What only the
-  window holds, its panels, Bookmarks among them, and Hide UI (`WindowChrome`),
-  reaches it as a focused scene binding.
+  View; Find, Add Custom Satellites…, Track and Info under Satellite; the clock deck's controls under
+  Time: play or pause (⌥⌘P), a rung of the speed ladder up or down (Faster ⌘],
+  Slower ⌘[, `ViewerClock.step`, as the web app's ladder steps under its arrow
+  keys) and Back to Now (⌘\), the time and the speed together as the deck's
+  reset; the bookmarks; the view's link (⇧⌘C: ⌘C copies a field's text) and the
+  site's links under Help. The space bar alone stays the globe's: as a menu's key
+  it would be taken from every text field. What only the window holds, its
+  panels, Bookmarks among them, and Hide UI (`WindowChrome`), reaches it as a
+  focused scene binding, as the window's sheet does.
+- The clock deck opens at launch, as the web app's does on a desktop; on a touch
+  screen, an iPad's too, it starts folded (`Platform.hasTouch`, the web app's
+  `DeviceDetect.hasTouch`). What the app tells the user to do is worded for a
+  pointer there, in the web app's words for one, and sends them to System
+  Settings (`Platform.settingsApp`). The web app's hover titles are its
+  tooltips, in the same words (`tooltip` in `Platform.swift`): `help` on a Mac
+  alone, since on an iPhone `help` is only the accessibility hint, which
+  VoiceOver reads after a name it mostly repeats. The menu column's entries and
+  an old element set's warning have that hint anyway, and take `help`.
 - The info card draws its title and buttons in a bar of its own
   (`cardHeader` in `InfoPanel.swift`), as the tool panels' title row with their
   bezel-less buttons (`titleRowButton`): a Mac's navigation stack has no bar, and
   hands a toolbar and title to the window's.
 - Bookmarks is a panel beside the column, as the web app's, rather than a sheet
-  over the globe, and About a window of its own. The Bookmarks share stays
+  over the globe, and About a window of its own, which replaces the standard
+  About panel and so shows the version under the app's name, as the panel
+  would (an iPhone's About sheet too). The Bookmarks share stays
   `NSSharingServicePicker`, as iOS's stays `UIActivityViewController`, rather
   than `ShareLink`: the link is made as it is tapped, for the clock's minute then.
 - The window hides its title bar, and the globe is drawn up to its top edge

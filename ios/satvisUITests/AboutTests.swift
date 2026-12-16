@@ -10,13 +10,14 @@ nonisolated final class AboutTests: SatvisTestCase {
         XCTAssertFalse(app.buttons["© OpenStreetMap"].exists)
         openFromMenu(app, "About")
         XCTAssert(app.navigationBars["About Satvis"].waitForExistence(timeout: 5))
+        XCTAssert(app.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES %@", ".*Version [0-9.]+ \\([0-9]+\\).*")).firstMatch.exists)
         // At the foot of a lazy list, which has no rows off screen.
-        let sharing = app.switches["Share usage data"]
-        for _ in 0..<6 where !sharing.exists {
+        let acknowledgements = app.buttons["Acknowledgements"]
+        for _ in 0..<6 where !acknowledgements.exists {
             app.windows.firstMatch.swipeUp()
         }
-        XCTAssert(sharing.exists)
-        app.buttons["Acknowledgements"].tap()
+        XCTAssert(app.switches["Share usage data"].exists)
+        acknowledgements.tap()
         XCTAssert(app.descendants(matching: .any)["Imagery courtesy Natural Earth"].waitForExistence(timeout: 5))
     }
 }

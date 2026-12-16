@@ -54,6 +54,13 @@ final class ViewerClock {
         clock.setMultiplier(multiplier, at: Self.real())
     }
 
+    /// `rungs` up the speed ladder, down where negative; nothing past its ends.
+    func step(rungs: Int) {
+        if let multiplier = clock.multiplier(steppedBy: rungs) {
+            setMultiplier(multiplier)
+        }
+    }
+
     func scrub(to time: Double) {
         clock.scrub(to: time, at: Self.real())
     }

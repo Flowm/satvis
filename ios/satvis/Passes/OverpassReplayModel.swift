@@ -67,6 +67,9 @@ final class OverpassReplayModel {
     private(set) var camera = ReplayCamera.nadir
     /// The steps a replay was started with from a Passes table.
     private var steps: [RecordedOverpass]?
+    /// Counts replays started from a pass's row or Last imaged, after which the Passes
+    /// table scrolls to now, as the web app's after `replayRow` and `replayRecorded`.
+    private(set) var started = 0
     /// A layer's overpasses by day over a station, as fetched for a replay opened from a link.
     private var listed: (key: String, steps: [RecordedOverpass])?
     @ObservationIgnored private var asking: Task<Void, Never>?
@@ -264,6 +267,7 @@ final class OverpassReplayModel {
     /// through the table's others, `all`.
     func replay(_ entry: RecordedOverpass, among all: [RecordedOverpass]) {
         start(entry, steps: RecordedOverpass.replaySteps(all, started: entry))
+        started += 1
     }
 
     /// Replays a pass over its station: one recorded by day as `replay(_:among:)`; any other
@@ -278,5 +282,6 @@ final class OverpassReplayModel {
         }
         stop(returnView: false)
         session.replay(OverpassReplay.stationReplay(start: pass.start, station: point, satellite: pass.satelliteName), camera: camera)
+        started += 1
     }
 }

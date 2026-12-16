@@ -34,6 +34,8 @@ struct PassesSections: View {
     let passes: PassModel
     let recorded: RecordedOverpasses
     let replay: OverpassReplayModel
+    /// The list the sections are in.
+    let scroller: ScrollViewProxy
     @AppStorage("showPastPasses") private var showsPast = false
     /// Only the passes recorded with a granule layer by day.
     @State private var onlyImaged = false
@@ -42,8 +44,15 @@ struct PassesSections: View {
     @State private var picked: Double?
     /// The last settled passes, which `top` stands in while new ones are predicted.
     @State private var held = Held()
+    /// Set until there are passes around the clock to scroll to, which a replay may outrun.
+    @State private var scrollsToNow = false
+    /// A row's width, measured, which the table's columns have to fit.
+    @State private var rowWidth: CGFloat?
     /// Regular on an iPad and a Mac, where the list is a table, as the web app's.
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The table's text size, which its columns' widths follow.
+    @ScaledMetric(relativeTo: .caption) private var scale = 1.0
 
     var body: some View {
         let (all, settled, progress) = subject.passes(in: passes, at: now)
@@ -54,9 +63,10 @@ struct PassesSections: View {
         let topVisible = top?.passes.visible(at: now, past: showsPast) ?? []
         let overpasses = recorded.recorded
         let table = PassTableRow.table(visible, recorded: overpasses, now: now, past: showsPast).filter { !onlyImaged || $0.recorded?.isDay == true }
-        // Columns under headings, as the web app's table, where there is room for them and
-        // no column of names: on an iPad and a Mac, for one satellite.
-        let columns = sizeClass == .regular && subjects.count <= 1 && !isStation ? PassColumns(mode: passes.mode, marks: !overpasses.isEmpty) : nil
+        let layout = PassColumns(mode: passes.mode, marks: !overpasses.isEmpty, subject: subjects.count > 1 ? (isStation ? "Satellite" : "Station") : nil)
+        // Columns as the web app's table where they fit, else a phone's two-line rows.
+        let columns = sizeClass == .regular && (rowWidth ?? .infinity) >= layout.leastWidth(scale: scale) ? layout : nil
+        let nowRow = scrollsToNow && settled ? Self.nowRow(in: table, next: next, now: now) : nil
         Section {
             Group {
                 if let top, !top.passes.isEmpty, let next = topVisible.first(where: { $0.end >= now }) {
@@ -97,11 +107,32 @@ struct PassesSections: View {
                     }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .onGeometryChange(for: CGFloat.self, of: \.size.width) { rowWidth = $0 }
         }
         // Imaged passes are past ones.
         .onChange(of: onlyImaged) {
             if onlyImaged {
                 showsPast = true
+            }
+            scrollsToNow = true
+        }
+        // With Past, a day of passes and a month of recorded overpasses lie above now.
+        .onChange(of: showsPast) { scrollsToNow = true }
+        .onChange(of: replay.started) {
+            // The new time now, or the last tick's passes would choose the row.
+            now = clock.now()
+            scrollsToNow = true
+        }
+        .onChange(of: nowRow) { _, row in
+            if let row {
+                scrollsToNow = false
+                scroll(to: row, anchor: .center)
+            }
+        }
+        .onChange(of: picked) {
+            if let row = table.first(where: { $0.start == picked }) {
+                scroll(to: row.id, anchor: nil)
             }
         }
         .task(id: clock.clock) {
@@ -129,27 +160,30 @@ struct PassesSections: View {
             }
             ForEach(table) { row in
                 let mark = row.recorded.map { PassImageryMark(imagery: recorded.imagery(of: $0), replays: $0.isDay) }
-                switch row {
-                case .pass(let pass, let entry):
-                    PassRow(
-                        pass: pass, now: now, subject: subjects.count > 1 ? subjectName(pass) : nil, isNext: pass == next, isPicked: pass.start == picked,
-                        mark: mark, columns: columns
-                    ) {
-                        replay.replay(pass, recorded: entry, among: overpasses)
-                    }
-                    .task(id: entry?.id) {
-                        if let entry {
+                // One view a row. With a bare switch of two row views, a Mac's list rebuilt every
+                // row each second and asked each its id a hundred times: 750 rows kept it busy.
+                ZStack {
+                    switch row {
+                    case .pass(let pass, let entry):
+                        PassRow(pass: pass, now: now, subject: subjects.count > 1 ? subjectName(pass) : nil, isNext: pass == next, mark: mark, columns: columns) {
+                            replay.replay(pass, recorded: entry, among: overpasses)
+                        }
+                        .task(id: entry?.id) {
+                            if let entry {
+                                await recorded.ask(entry)
+                            }
+                        }
+                    case .recorded(let entry):
+                        RecordedRow(entry: entry, now: now, subject: subjects.count > 1 || isStation ? recordedName(entry) : nil, mark: mark, columns: columns) {
+                            replay.replay(entry, among: overpasses)
+                        }
+                        .task(id: entry.id) {
                             await recorded.ask(entry)
                         }
                     }
-                case .recorded(let entry):
-                    RecordedRow(entry: entry, now: now, subject: subjects.count > 1 || isStation ? recordedName(entry) : nil, mark: mark, columns: columns) {
-                        replay.replay(entry, among: overpasses)
-                    }
-                    .task(id: entry.id) {
-                        await recorded.ask(entry)
-                    }
                 }
+                // Out here: inside the stack, the list never sees it.
+                .listRowBackground(row.start == picked ? Color.timelineHigh.opacity(0.2) : Color.panelRaised)
             }
         } header: {
             if let columns, !table.isEmpty {
@@ -160,7 +194,25 @@ struct PassesSections: View {
                     .textCase(nil)
             }
         }
-        .onChange(of: subjectID) { picked = nil }
+        .onChange(of: subjectID) {
+            picked = nil
+            scrollsToNow = false
+        }
+    }
+
+    /// The row at the clock, as `scrollToNow` on the web: the next pass's, else the last.
+    private static func nowRow(in table: [PassTableRow], next: Pass?, now: Double) -> PassTableRow.ID? {
+        let at = next?.start ?? now
+        return (table.first { $0.start >= at } ?? table.last)?.id
+    }
+
+    /// Scrolls to `row`, just into view for a nil `anchor`, once the change's rows are in.
+    private func scroll(to row: PassTableRow.ID, anchor: UnitPoint?) {
+        Task { @MainActor in
+            withAnimation(reduceMotion ? nil : .snappy) {
+                scroller.scrollTo(row, anchor: anchor)
+            }
+        }
     }
 
     /// What the headline and the strip show: the settled passes, or until they
@@ -253,7 +305,6 @@ private struct PassRow: View {
     let now: Double
     let subject: String?
     let isNext: Bool
-    let isPicked: Bool
     /// What a granule layer recorded of it, where one did.
     let mark: PassImageryMark?
     /// The table's columns, where the list is one.
@@ -265,15 +316,15 @@ private struct PassRow: View {
         Button(action: onTap) {
             if let columns {
                 columns.row(
-                    into: Text(pass.countdown(at: now)).foregroundStyle(isNext ? .green : .primary), start: pass.startLabel, end: pass.endLabel,
-                    primary: measures.primary, secondary: measures.secondary, mark: mark)
+                    name: subject, into: Text(pass.countdown(at: now)).foregroundStyle(isNext ? .green : .primary), start: pass.startLabel,
+                    end: pass.endLabel, primary: measures.primary, secondary: measures.secondary, mark: mark)
             } else {
                 twoLines(measures)
             }
         }
         .buttonStyle(.plain)
-        .listRowBackground(isPicked ? Color.timelineHigh.opacity(0.2) : Color.panelRaised)
         .accessibilityHint(mark?.replays == true ? "Replays the pass, with its granules" : "Replays the pass")
+        .tooltip(mark?.replays == true ? "Replay this pass, with its granules" : "Replay this pass")
     }
 
     /// A phone's row: who and when, then how long until it and how it measures.
@@ -319,14 +370,15 @@ private struct RecordedRow: View {
         Button(action: onTap) {
             if let columns {
                 columns.row(
-                    into: Text(entry.overpass.end < now ? "ended" : "ongoing"), start: entry.overpass.startLabel, end: entry.overpass.endLabel,
-                    primary: "–", secondary: "–", mark: mark)
+                    name: subject, into: Text(entry.overpass.end < now ? "ended" : "ongoing"), start: entry.overpass.startLabel,
+                    end: entry.overpass.endLabel, primary: "–", secondary: "–", mark: mark)
             } else {
                 twoLines
             }
         }
         .buttonStyle(.plain)
         .accessibilityHint("Replays the pass, with its granules")
+        .tooltip("Replay this pass, with its granules")
     }
 
     /// A phone's row, as a pass's.
@@ -363,12 +415,28 @@ struct PassColumns {
     let mode: OverpassMode
     /// Whether there is a column for the recorded imagery.
     let marks: Bool
+    /// The first column's heading, Satellite or Station, where there is one.
+    let subject: String?
+
+    /// In, Start, End and the two measures, in points at the default text size.
+    static let widths: [CGFloat] = [64, 100, 60, 40, 60]
+    /// The least the first column is left, in points at the default text size.
+    static let nameWidth: CGFloat = 60
+    static let markWidth: CGFloat = 22
+    static let spacing: CGFloat = 6
+
+    /// The narrowest row the columns fit, at the text size's `scale`.
+    func leastWidth(scale: CGFloat) -> CGFloat {
+        // A gap after each column but the last, counting the name column or the spacer.
+        let gaps = CGFloat(Self.widths.count + (marks ? 1 : 0)) * Self.spacing
+        return (Self.widths.reduce(0, +) + (subject == nil ? 0 : Self.nameWidth)) * scale + (marks ? Self.markWidth : 0) + gaps
+    }
 
     /// The headings, as the web app's.
     var header: some View {
         row(
-            into: Text("In"), start: "Start", end: "End", primary: mode == .swath ? "Dist" : "El", secondary: mode == .swath ? "Swath" : "Az",
-            mark: nil, heading: true
+            name: subject, into: Text("In"), start: "Start", end: "End", primary: mode == .swath ? "Dist" : "El",
+            secondary: mode == .swath ? "Swath" : "Az", mark: nil, heading: true
         )
         .foregroundStyle(.secondary)
         .textCase(nil)
@@ -376,13 +444,18 @@ struct PassColumns {
     }
 
     /// A row's cells, at the headings' widths.
-    func row(into: Text, start: String, end: String, primary: String, secondary: String, mark: PassImageryMark?, heading: Bool = false) -> some View {
-        PassColumnsRow(into: into, cells: [start, end, primary, secondary], mark: mark, marks: marks, heading: heading)
+    func row(
+        name: String?, into: Text, start: String, end: String, primary: String, secondary: String, mark: PassImageryMark?, heading: Bool = false
+    ) -> some View {
+        PassColumnsRow(
+            name: subject == nil ? nil : name ?? "", into: into, cells: [start, end, primary, secondary], mark: mark, marks: marks, heading: heading)
     }
 }
 
 /// A row of `PassColumns`.
 private struct PassColumnsRow: View {
+    /// The first column's, where the table has one.
+    let name: String?
     let into: Text
     /// Start, end and the two measures.
     let cells: [String]
@@ -392,20 +465,27 @@ private struct PassColumnsRow: View {
     @ScaledMetric(relativeTo: .caption) private var scale = 1.0
 
     var body: some View {
-        HStack(spacing: 6) {
-            into.frame(width: 64 * scale, alignment: .leading)
-            Text(cells[0]).frame(width: 100 * scale, alignment: .leading)
-            Text(cells[1]).frame(width: 60 * scale, alignment: .leading)
-            Spacer(minLength: 0)
-            Text(cells[2]).frame(width: 40 * scale, alignment: .trailing)
-            Text(cells[3]).frame(width: 60 * scale, alignment: .trailing)
+        let widths = PassColumns.widths.map { $0 * scale }
+        HStack(spacing: PassColumns.spacing) {
+            if let name {
+                Text(name).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            into.frame(width: widths[0], alignment: .leading)
+            Text(cells[0]).frame(width: widths[1], alignment: .leading)
+            Text(cells[1]).frame(width: widths[2], alignment: .leading)
+            if name == nil {
+                Spacer(minLength: 0)
+            }
+            Text(cells[2]).frame(width: widths[3], alignment: .trailing)
+            Text(cells[3]).frame(width: widths[4], alignment: .trailing)
             if marks {
                 if heading {
-                    Image(systemName: "photo").frame(width: 22)
+                    Image(systemName: "photo").frame(width: PassColumns.markWidth)
+                        .tooltip("What the satellite recorded of the station")
                 } else if let mark {
                     mark
                 } else {
-                    Color.clear.frame(width: 22, height: 1)
+                    Color.clear.frame(width: PassColumns.markWidth, height: 1)
                 }
             }
         }
@@ -425,8 +505,9 @@ struct PassImageryMark: View {
         Image(systemName: symbol)
             .font(.panelNote)
             .foregroundStyle(color)
-            .frame(width: 22)
+            .frame(width: PassColumns.markWidth)
             .accessibilityLabel(imagery.title)
+            .tooltip(replays ? "\(imagery.title). Replay it, with its granules" : imagery.title)
     }
 
     private var symbol: String {
@@ -513,9 +594,12 @@ private struct TimelineStrip: View {
                             }
                             .frame(width: block.width * width, height: blockHeight)
                             .offset(x: block.left * width, y: height - blockHeight)
-                            .onTapGesture { picked = picked == block.start ? nil : block.start }
+                            .onTapGesture { pick(block.start) }
                             .accessibilityLabel(passes.first { $0.start == block.start }?.summary ?? "")
+                            .tooltip(title(of: block.start))
                             .accessibilityAddTraits(.isButton)
+                            // A tap gesture is no action to a Mac's VoiceOver, which found nothing to press.
+                            .accessibilityAction { pick(block.start) }
                     }
                     Rectangle()
                         .fill(.green)
@@ -539,6 +623,20 @@ private struct TimelineStrip: View {
             .font(.panelCaption2)
             .foregroundStyle(.secondary)
         }
+    }
+
+    /// Picks the pass starting at `start`, or lets it go if it is picked.
+    private func pick(_ start: Double) {
+        picked = picked == start ? nil : start
+    }
+
+    /// The web app's hover title: whose pass, when, and what it is like.
+    private func title(of start: Double) -> String {
+        guard let pass = passes.first(where: { $0.start == start }) else {
+            return ""
+        }
+        let countdown = pass.countdown(at: now)
+        return "\(pass.station) · \(pass.start > now ? "in \(countdown)" : countdown) · \(pass.summary)"
     }
 
     /// Worded for what the mode measures.

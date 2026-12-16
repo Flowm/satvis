@@ -1,56 +1,95 @@
 import Foundation
+import SatvisCore
 import simd
 
-/// A camera above a point on the globe looking straight down at the centre of the
-/// Earth, in the Earth-fixed frame. Dragging moves the point, pinching the height,
-/// twisting the heading.
+/// The free camera over the globe, in the Earth-fixed frame, as CesiumJS's: it looks
+/// at the pivot on the ground from `range` metres, tilted and turned by its heading.
 struct OrbitCamera: Sendable, Equatable {
-    /// Radians.
+    /// Radians: the pivot's direction from the Earth's centre, as an ellipsoid normal.
     var latitude: Double
     var longitude: Double
-    /// Metres above a sphere of the equatorial radius.
-    var altitude: Double
+    /// Metres from the pivot to the eye.
+    var range: Double
     /// Radians clockwise from north at the top of the screen.
     var heading: Double
+    /// Radians from straight down towards the horizon.
+    var tilt: Double
+    /// Metres the pivot stands above the ellipsoid along its direction.
+    var elevation: Double
 
-    static let minimumAltitude = 100_000.0
-    static let maximumAltitude = 100_000_000.0
+    /// CesiumJS's `minimumZoomDistance`: as near to the pivot as a pinch brings the eye.
+    static let minimumRange = 1.0
+    static let maximumRange = 100_000_000.0
+    /// The horizon, as far as CesiumJS's tilt goes.
+    static let maximumTilt = Double.pi / 2
+    /// Metres the eye keeps over the ground: CesiumJS's `minimumZoomDistance`.
+    static let groundClearance = 1.0
+    /// The least foreshortening of a drag up the screen, so a tilted view does not race off.
+    private static let minimumForeshortening = 0.1
+    /// Metres the pivot may stand off the ground before a gesture moves it there.
+    private static let pivotSlack = 0.1
     /// CesiumJS's default: the field of view across the longer side of the screen.
     static let fieldOfView = 60.0 * Double.pi / 180
 
-    init(latitude: Double, longitude: Double, altitude: Double, heading: Double = 0) {
+    init(latitude: Double, longitude: Double, range: Double, heading: Double = 0, tilt: Double = 0, elevation: Double = 0) {
         self.latitude = latitude
         self.longitude = longitude
-        self.altitude = altitude
+        self.range = range
         self.heading = heading
+        self.tilt = tilt
+        self.elevation = elevation
     }
 
     /// Where the web app opens (`CesiumController.setDefaultView`): above 25° N 15° E,
     /// far enough that the globe fills 82 % of the screen's narrow side.
     static func home(aspectRatio: Double) -> OrbitCamera {
         let distance = ellipsoidRadii.x / sin(0.82 * halfNarrowFieldOfView(aspectRatio: aspectRatio))
-        return OrbitCamera(latitude: 25 * .pi / 180, longitude: 15 * .pi / 180, altitude: distance - ellipsoidRadii.x)
+        let (latitude, longitude) = (25 * Double.pi / 180, 15 * Double.pi / 180)
+        let ground = ellipsoidRadius(along: eastNorthUp(latitude: latitude, longitude: longitude).up)
+        return OrbitCamera(latitude: latitude, longitude: longitude, range: distance - ground)
     }
 
-    var radius: Double { ellipsoidRadii.x + altitude }
-
+    /// The pivot's direction from the Earth's centre.
     var up: SIMD3<Double> { eastNorthUp(latitude: latitude, longitude: longitude).up }
 
-    var position: SIMD3<Double> { up * radius }
+    /// Metres from the Earth's centre to the pivot.
+    private var pivotRadius: Double { ellipsoidRadius(along: up) + elevation }
 
-    /// The camera `t` of the way from one to another, eased: along the great
-    /// circle between the points below them, the height evenly in its logarithm,
-    /// the heading the shorter way round.
+    /// What the camera looks at and turns about, in the fixed frame.
+    var pivot: SIMD3<Double> { up * pivotRadius }
+
+    var position: SIMD3<Double> { pose().position }
+
+    /// Metres from the Earth's centre to the eye.
+    var radius: Double { length(position) }
+
+    /// The camera at `pose`'s eye about the point `distance` metres ahead, without its roll.
+    init(pose: CameraPose, pivotDistance distance: Double) {
+        let pivot = pose.position - distance * pose.back
+        let up = normalize(pivot)
+        latitude = asin(min(max(up.z, -1), 1))
+        longitude = atan2(up.y, up.x)
+        elevation = length(pivot) - ellipsoidRadius(along: up)
+        range = distance
+        let (east, north, _) = eastNorthUp(latitude: latitude, longitude: longitude)
+        let level = pose.right - dot(pose.right, up) * up
+        let right = length(level) > 1e-9 ? normalize(level) : east
+        let screenUp = cross(up, right)
+        heading = atan2(-dot(screenUp, east), dot(screenUp, north))
+        tilt = min(max(atan2(-dot(pose.back, screenUp), dot(pose.back, up)), 0), Self.maximumTilt)
+    }
+
+    /// The camera `t` of the way from one to another, eased.
     static func between(_ from: OrbitCamera, _ to: OrbitCamera, t: Double) -> OrbitCamera {
         let eased = SkyFlight.ease(t)
         let unit = greatCircle(from: from.up, to: to.up, t: eased)
-        let altitude = logarithmicMix(from.altitude, to.altitude, t: eased)
         return OrbitCamera(
-            latitude: asin(min(max(unit.z, -1), 1)), longitude: atan2(unit.y, unit.x), altitude: altitude,
-            heading: headingMix(from.heading, to.heading, t: eased))
+            latitude: asin(min(max(unit.z, -1), 1)), longitude: atan2(unit.y, unit.x), range: logarithmicMix(from.range, to.range, t: eased),
+            heading: headingMix(from.heading, to.heading, t: eased), tilt: from.tilt + (to.tilt - from.tilt) * eased,
+            elevation: from.elevation + (to.elevation - from.elevation) * eased)
     }
 
-    /// The screen's up and right on the globe, as unit vectors in the fixed frame.
+    /// The screen's up and right, level at the pivot, as unit vectors in the fixed frame.
     private var screenAxes: (up: SIMD3<Double>, right: SIMD3<Double>) {
         let (east, north, _) = eastNorthUp(latitude: latitude, longitude: longitude)
         let screenUp = cos(heading) * north - sin(heading) * east
@@ -58,9 +97,15 @@ struct OrbitCamera: Sendable, Equatable {
         return (screenUp, screenRight)
     }
 
+    /// The near plane closes in within 10 m of the pivot, for an eye a metre off the ground.
     func pose() -> CameraPose {
         let (screenUp, screenRight) = screenAxes
-        return CameraPose(position: position, right: screenRight, up: screenUp, back: up)
+        let near = min(1, range / 10)
+        guard tilt != 0 else {
+            return CameraPose(position: up * (pivotRadius + range), right: screenRight, up: screenUp, back: up, near: near)
+        }
+        let back = cos(tilt) * up - sin(tilt) * screenUp
+        return CameraPose(position: pivot + range * back, right: screenRight, up: cos(tilt) * screenUp + sin(tilt) * up, back: back, near: near)
     }
 
     /// Half the field of view across the screen's narrower side.
@@ -88,19 +133,29 @@ struct OrbitCamera: Sendable, Equatable {
         guard points.isFinite, longerSide > 0 else {
             return
         }
-        let radiansPerPoint = 2 * tan(Self.fieldOfView / 2) * altitude / (longerSide * ellipsoidRadii.x)
+        let radiansPerPoint = 2 * tan(Self.fieldOfView / 2) * range / (longerSide * pivotRadius)
+        let ahead = points.y / max(cos(tilt), Self.minimumForeshortening)
         let (screenUp, screenRight) = screenAxes
-        let target = up - (points.x * screenRight - points.y * screenUp) * radiansPerPoint
+        let target = up - (points.x * screenRight - ahead * screenUp) * radiansPerPoint
         let unit = normalize(target)
         latitude = min(max(asin(unit.z), -89.0 * .pi / 180), 89.0 * .pi / 180)
         longitude = atan2(unit.y, unit.x)
     }
 
+    /// Nearer to the pivot for a scale above 1, slowing near it as CesiumJS's zoom does.
     mutating func zoom(by scale: Double) {
         guard scale.isFinite, scale > 0 else {
             return
         }
-        altitude = min(max(altitude / scale, Self.minimumAltitude), Self.maximumAltitude)
+        range = min(max(range / scale, Self.minimumRange), Self.maximumRange)
+    }
+
+    /// Tilts the view about the pivot, towards the horizon for positive `radians`.
+    mutating func tilt(by radians: Double) {
+        guard radians.isFinite else {
+            return
+        }
+        tilt = min(max(tilt + radians, 0), Self.maximumTilt)
     }
 
     /// Keeps the camera where it was against the stars while the Earth turns from
@@ -113,12 +168,70 @@ struct OrbitCamera: Sendable, Equatable {
     /// A twist of `radians` clockwise on the screen turns the globe with the fingers.
     /// SwiftUI's RotateGesture reports NaN once two fingertips meet, and a NaN
     /// heading drew nothing until the app was relaunched: such a twist is ignored,
-    /// as is a pinch or drag that is not finite.
+    /// as is a pinch, drag or tilt that is not finite.
     mutating func rotate(by radians: Double) {
         guard radians.isFinite else {
             return
         }
         heading += radians
+    }
+
+    /// Lifts the eye to `groundClearance` over the ground, as CesiumJS's collision detection
+    /// does, about the same pivot. `groundHeight` is in metres, or nil where none has loaded.
+    mutating func keepAboveGround(_ groundHeight: (GeoCoordinate) -> Double?) {
+        let eye = position
+        let place = geodeticPosition(eye)
+        let floor = (groundHeight(GeoCoordinate(place)) ?? 0) + Self.groundClearance
+        // Within a millimetre, so the lift itself, a micrometre short, is not lifted again.
+        guard place.height < floor - 0.001 else {
+            return
+        }
+        // Up the pivot's direction, off the ground's normal by up to 0.19°.
+        let up = self.up
+        let normal = eastNorthUp(latitude: place.latitude, longitude: place.longitude).up
+        let offset = eye - pivot
+        let rise = dot(offset, up) + (floor - place.height) / dot(up, normal)
+        let level = length(offset - dot(offset, up) * up)
+        tilt = atan2(level, rise)
+        range = (rise * rise + level * level).squareRoot()
+    }
+
+    /// Moves the pivot along the line of sight onto the ground, keeping the view, as
+    /// CesiumJS tilts and zooms about the ground under the screen's centre.
+    mutating func pivotOnGround(_ groundHeight: (GeoCoordinate) -> Double?) {
+        func offGround(_ point: SIMD3<Double>) -> Double? {
+            let place = geodeticPosition(point)
+            return groundHeight(GeoCoordinate(place)).map { place.height - $0 }
+        }
+        guard let off = offGround(pivot), abs(off) > Self.pivotSlack else {
+            return
+        }
+        let pose = pose()
+        let direction = -pose.back
+        // The raised ellipsoid is not quite a surface of one height, and the ground changes
+        // along the line: each pass corrects by how far off the ground the last one met it.
+        var raised = elevation - off
+        var distance: Double?
+        for _ in 0..<5 {
+            guard let along = distanceToEllipsoid(from: pose.position, along: direction, raisedBy: raised),
+                let miss = offGround(pose.position + along * direction)
+            else {
+                break
+            }
+            distance = along
+            guard abs(miss) > Self.pivotSlack else {
+                break
+            }
+            raised -= miss
+        }
+        guard let distance else {
+            return
+        }
+        let moved = OrbitCamera(pose: pose, pivotDistance: distance)
+        // Past the pivot's horizon the ground met is a far slope's, not what is looked at.
+        if moved.tilt < Self.maximumTilt {
+            self = moved
+        }
     }
 }
 

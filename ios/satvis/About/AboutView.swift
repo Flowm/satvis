@@ -3,7 +3,7 @@ import SatvisRender
 import SwiftUI
 
 /// The web app's About dialog (`about.html`), for the app, in its order: the app's
-/// name, what Satvis is, its featured bookmarks, what it does, where its data comes from, and
+/// name and version, what Satvis is, its featured bookmarks, what it does, where its data comes from, and
 /// the links and credits.
 struct AboutView: View {
     let session: Session
@@ -22,6 +22,12 @@ struct AboutView: View {
         ? "Find satellites overhead in the ground-level sky view, aimed by dragging or by pointing your \(Platform.deviceKind), with the camera's picture of the sky behind them"
         : "Find satellites overhead in the ground-level sky view, aimed by dragging"
 
+    /// "Version 2.2 (73)", as a Mac's standard About panel reads; this view stands in for it.
+    private static let version: String = {
+        let info = Bundle.main.infoDictionary ?? [:]
+        return "Version \(info["CFBundleShortVersionString"] as? String ?? "") (\(info["CFBundleVersion"] as? String ?? ""))"
+    }()
+
     /// The web app's feature rows, each with the Lucide icon the about page gives it.
     private static let features: [(icon: ImageResource, text: LocalizedStringKey)] = [
         (.lucideOrbit, "Visualize satellites on a 3D globe in real time, propagated on the device with SGP4 from CelesTrak's element sets"),
@@ -29,9 +35,16 @@ struct AboutView: View {
             .lucideSatellite,
             "Show points, labels, orbits, orbit tracks, ground tracks, sensor cones, 3D models and ground station links per satellite, colored by orbit class (LEO, MEO, GEO, HEO)"
         ),
-        (.lucideSearch, "Switch catalog groups on and off (Starlink, GNSS, weather, Earth observation, crewed stations), or search for a single satellite"),
+        (
+            .lucideSearch,
+            "Switch catalog groups on and off (Starlink, GNSS, weather, Earth observation, crewed stations), search for a single satellite, or add your own from a TLE or an OMM"
+        ),
         (.lucideInfo, "Select a satellite to see its orbit, its next passes over your locations and its spacecraft details: country, operator, manufacturer, bus, mass and size"),
         (.lucideCrosshair, "Track a satellite: the camera flies to it and follows it along its orbit"),
+        (
+            .lucideImages,
+            "See what weather and Earth observation satellites record: their imagery on the globe, the instruments that took it, and a replay of any pass as it was recorded"
+        ),
         (.lucideMapPin, "Save your location or any point you pick on the map, then list the upcoming passes over it and get a notification before one starts"),
         (.lucideTelescope, skyViewFeature),
         (.lucideEye, "See which satellites you could spot: the sky view dims those in Earth's shadow, too far away or in a daylit sky"),
@@ -123,7 +136,7 @@ struct AboutView: View {
         }
     }
 
-    /// The app's icon, its name and the about page's tagline.
+    /// The app's icon, its name, the about page's tagline and the version.
     private var hero: some View {
         HStack(spacing: 14) {
             if let icon = Platform.appIcon {
@@ -139,6 +152,9 @@ struct AboutView: View {
                 Text("3D satellite tracker and pass predictor")
                     .font(.panelLabel)
                     .foregroundStyle(.secondary)
+                Text(Self.version)
+                    .font(.panelNote.monospacedDigit())
+                    .foregroundStyle(.tertiary)
             }
         }
         .accessibilityElement(children: .combine)

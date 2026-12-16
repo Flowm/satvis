@@ -57,6 +57,13 @@ runs up to 2026-11-15 is `manual-verification.md` in git history
   rock from 2 m above it, never black or seen from below. In
   `log show --predicate 'process == "satvis"'`, no 429 from Re:Earth. On
   Natural Earth the Lauterbrunnen cliffs still stand.
+- **Tilt.** The same link, untracked: pinch in on the Zugspitze, then two fingers
+  dragged up tilt the view about the middle of the screen to the horizon, the
+  Alps standing against the sky: no cracks, no black band, never under the
+  ground; dragged down, straight down again. Pinched in to the limit, the ground
+  a metre away; tilted there, the eye stays over it. With the terrain off, the
+  same over the ellipsoid. The globe button flies home straight down; Track and
+  back returns to the tilted view. No 429 from Re:Earth.
 - **Instrument imagery.** `imagery=` links for METEOSAT-12, TERRA and GOES 19.
   METEOSAT-12's GeoColour over Black Marble pinched in three times and out: no
   base map showing through on the way out, no tiles asked for levels passed.
@@ -77,15 +84,30 @@ runs up to 2026-11-15 is `manual-verification.md` in git history
   turning, not rolling.
 - **The sky view.** The about page's sky link,
   `?scene=Sky&gs=46.5935,7.9091,Lauterbrunnen&terrain=ReEarth&layers=VersaTiles&stars=DeepStar2K&tags=Active`,
-  at 2026-10-04T19:22:00Z: with no drag, the crosshair takes METEOSAT-11
-  (MSG-4), its card reading "178° S · 33° up". The card has four lines on a
-  phone, seven on an iPad. Munich at 2026-10-05T17:45:00Z dims what is
+  at 2026-10-04T19:22:00Z: with no drag, the crosshair takes a satellite
+  near due south and its card reads its direction and height. Which one moves
+  with the day's element sets: METEOSAT-11 at "178° S · 33° up" in October,
+  STARLINK-35567 at "177° S · 28° up" on 2026-12-16. The card has four lines on
+  a phone, seven on an iPad. Munich at 2026-10-05T17:45:00Z dims what is
   in the Earth's shadow.
+- **Undo.** Switch to 2D, then track the ISS: a shake offers "Undo Track", then
+  "Undo 2D Map"; a three-finger swipe left undoes and right redoes; with the
+  search field typed in, both undo the typing first. On an iPad with a keyboard,
+  ⌘Z and ⇧⌘Z do the same, and ⌘ held lists Undo and Redo.
 - **Layout**, on a phone and an iPad: the burger and the cross swap in one
   frame; each panel opens beside the column, Satellites too on an iPad; the
   Graphics panel shows whole at the XXL text size; the Map panel's imagery
   names fit; the Instruments table without full names on a phone and with them
   aligned on an iPad.
+- **The Passes table's scroll**, which needs CMR's recorded overpasses: a replay
+  started from a row, stepped on the replay bar and exited scrolls the table to the
+  pass it is at, then back to now; with Reduce Motion it jumps. On a Mac too, with a
+  station's table, its Satellite column first, scrolled to now by Past.
+- **Custom satellites from a file.** Satellites → Add custom, on the Mac
+  Satellite → Add Custom Satellites… too: Open a file takes a `.tle`, `.3le`,
+  `.json`, `.csv`, `.xml` and `.kvn` and puts its text in the box. On the Mac, a
+  file dragged from the Finder onto the sheet outlines it and does the same,
+  dropped on the box too, where it must be the file's text and not its path.
 - **Bookmarks' pictures.** Recent pictured from the frame, the demos with the
   site's pictures, both still there on a launch with no network.
 - **Launch.** A never-used simulator, launched twice and the second recorded
@@ -94,13 +116,48 @@ runs up to 2026-11-15 is `manual-verification.md` in git history
   with Reduce Motion, nothing moves.
 - **iPhone Duo.** `make fold` and `make unfold` under the running app: closed,
   the column folds; open, it opens as on an iPad. The UI tests on both.
-- **The Mac.** `make run-mac`: drag, scroll, pinch and twist; clicks, double and
-  triple; right-, Control- and force-click for the globe menu; the arrows, + and
-  -, space and Escape without clicking first; the globe under the title bar,
-  which still drags the window; the View, Satellite, Bookmarks and Help menus,
-  Copy Link (⇧⌘C) and Bookmarks (⌘B) as a panel; no compass or camera in the sky
-  view; GPU use falls to nothing when the window is covered; the window, its
-  size and tracking restored after quitting; closing it quits.
+- **The Mac.** `make run-mac`, then the TestFlight build, which runs in the
+  sandbox (the location prompt, notifications and its own folders):
+  - **Pointer.** Drag, scroll, pinch and twist; clicks, double and triple; a
+    right click and a Control-click, each lifted without moving, and a force
+    click open the globe menu, which opens as the button lifts; a right drag down
+    zooms in and up out, with no menu after it; a middle drag and a Control-drag
+    up tilt towards the horizon and down back, the Control-drag with no menu
+    after it; a middle click does nothing; on the map and while following a
+    satellite the tilt drags do nothing; the globe under the title bar, which
+    still drags the window.
+  - **Keys.** The arrows, + and -, space and Escape without clicking first. The
+    clock deck open at launch, with no focus ring on its timeline and the arrows
+    on the globe; a click on the timeline, its ring, then ← and → 10 minutes,
+    an hour with Shift, space, and Escape giving the arrows back to the globe; a
+    click on the ladder and the arrows a rung, a mouse drag and a wheel notch a
+    rung, a click on the globe taking the arrows back. In the sky view, the Sky
+    panel's movement note, W, A, S and D along the aim with Shift faster, E and Q
+    the eye, the station's coordinates and the link (⇧⌘C) changing once the keys
+    stop, not while held.
+  - **Menus.** View, Satellite, Time, Bookmarks and Help; Copy Link (⇧⌘C) and
+    Bookmarks (⌘B) as a panel. Time's Play and Pause (⌥⌘P), Faster and Slower
+    (⌘] and ⌘[) a rung each with the ladder following, greyed at 86,400× and
+    −86,400×, and Back to Now (⌘\) putting back the time and the speed, each
+    with the deck folded too and none of them taken from the Satellites search
+    field while it is typed in. Edit > Undo and Redo, ⌘Z and ⇧⌘Z, after 3D
+    Globe → 2D Map and Track: the items read "Undo Track", then "Undo 2D Map"
+    and "Redo Track"; in the Find field (⌘F) ⌘Z undoes the typing first, and
+    once the field is left no typing comes back. Satellite → Add Custom
+    Satellites… opens its sheet. Satvis → About Satvis shows "Version 2.2 (1)"
+    under the name in a local build.
+  - **Look and words.** Tooltips on the corner's buttons, the column's entries,
+    Graphics' Hide UI, the info card's Notify, Track and View the sky, an old
+    element set's warning (`SATVIS_TIME` a year back), a Satellites row's orbit
+    class and info button, a satellite's pass strip and imagery marks, the
+    Instruments tab's bands and imagery button, and the Map panel's imagery
+    names. The ISS's model on its Spacecraft tab zoomed by a mouse's wheel and a
+    trackpad's scroll begun on it, while a scroll begun on the card's list runs
+    on past the model, and "scroll to zoom" under it. Locations' Pick on globe
+    banner reading "Choose a spot on the globe for the station".
+  - **The window.** No compass or camera in the sky view; GPU use falls to
+    nothing when the window is covered; the window, its size and tracking
+    restored after quitting; closing it quits.
 
 ## Cost, on the iPad mini
 

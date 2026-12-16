@@ -105,11 +105,11 @@ nonisolated final class SkyViewTests: SatvisTestCase {
         let show = app.buttons["Show passes"].firstMatch
         XCTAssert(show.waitForExistence(timeout: 5))
         show.tap()
-        // In the bar, or on a phone in its More menu.
-        let more = app.navigationBars.buttons["More"]
         XCTAssert(app.navigationBars["Munich"].waitForExistence(timeout: 10))
         // Its name in the bar: a phone's buttons had left it no room.
         XCTAssert(app.navigationBars["Munich"].staticTexts["Munich"].exists)
+        // In the bar, or on a phone in its More menu.
+        let more = toolbarButton(app, "More")
         if more.exists {
             more.tap()
         }

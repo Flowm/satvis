@@ -108,7 +108,7 @@ nonisolated final class ImageryTests: SatvisTestCase {
         XCTAssert(app.staticTexts["Every 10 min"].firstMatch.waitForExistence(timeout: 5))
         XCTAssert(app.staticTexts["Back to 2024"].firstMatch.exists)
         XCTAssert(app.links["Open in EUMETView"].firstMatch.exists)
-        app.navigationBars.buttons["Close"].firstMatch.tap()
+        toolbarButton(app, "Close").tap()
         openFromMenu(app, "Map")
         let listed = app.buttons["Live view of METEOSAT-12 (MTG-I1)"]
         XCTAssert(listed.waitForExistence(timeout: 10))
@@ -169,7 +169,7 @@ nonisolated final class ImageryTests: SatvisTestCase {
         }
         XCTAssert(mosaic.exists)
 
-        app.navigationBars.buttons["Close"].firstMatch.tap()
+        toolbarButton(app, "Close").tap()
         openFromMenu(app, "Map")
         // Open again on no group, as no layer is on.
         XCTAssert(geo.waitForExistence(timeout: 10))

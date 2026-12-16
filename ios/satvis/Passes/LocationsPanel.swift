@@ -61,7 +61,7 @@ struct LocationsPanel: View {
         .alert("Location unavailable", isPresented: $locationFailed) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text("No position came back. Check that Satvis may use your location in Settings.")
+            Text("No position came back. Check that Satvis may use your location in \(Platform.settingsApp).")
         }
     }
 }
@@ -113,9 +113,11 @@ private struct StationRow: View {
             Button("Show passes", systemImage: "chevron.right", action: onShow)
                 .labelStyle(.iconOnly)
                 .foregroundStyle(.secondary)
+                .tooltip("Show passes")
             Button("Remove \(station.displayName)", systemImage: "xmark") { passes.remove(station.id) }
                 .labelStyle(.iconOnly)
                 .foregroundStyle(.secondary)
+                .tooltip("Remove")
         }
         .buttonStyle(.borderless)
         .padding(.horizontal, PanelRowMetrics.inset)

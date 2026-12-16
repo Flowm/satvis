@@ -23,6 +23,7 @@ private final class RecordingGlobe: Globe {
     var onGPUFault: (@MainActor @Sendable (GPUFault) -> Void)? {
         didSet { calls.append("onGPUFault") }
     }
+    var onSkyWalk: (@MainActor @Sendable (GeoCoordinate) -> Void)?
     var unseen = UnseenMode.dim {
         didSet { calls.append("unseen \(unseen.rawValue)") }
     }
@@ -264,6 +265,23 @@ private final class RecordingGlobe: Globe {
         binding.leaveSky(animated: false)
         binding.moveObserver(latitude: 48, longitude: 11)
         #expect(second.calls.last == "leaveSky false")
+    }
+
+    // A walk's station is where it came to rest, rounded to four decimals.
+    @Test func leavesAWalkWhereItCameToRest() {
+        let binding = GlobeBinding()
+        let globe = RecordingGlobe()
+        binding.attach(globe: globe)
+        binding.enterSky(SkyCamera(latitude: 48, longitude: 11), animated: true)
+        var walked = SkyCamera(latitude: 48.000_21, longitude: 11.000_38)
+        walked.groundHeight = 520
+        walked.eyeHeight = 40
+        globe.skyCamera = walked
+        binding.moveObserver(latitude: 48.0002, longitude: 11.0004)
+        #expect(globe.skyCamera == walked)
+
+        binding.moveObserver(latitude: 48.0012, longitude: 11.0004)
+        #expect(globe.skyCamera?.latitude == 48.0012 && globe.skyCamera?.groundHeight == 0 && globe.skyCamera?.eyeHeight == 40)
     }
 
     @Test func givesASecondGlobeTheCurrentState() async {

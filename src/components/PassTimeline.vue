@@ -69,7 +69,9 @@ function titleOf(startMs: number): string {
     return "";
   }
   const subject = pass.groundStationName ?? pass.name;
-  return `${subject ? `${subject} · ` : ""}in ${formatCountdown(props.nowMs, pass)} · ${passSummary(pass)}`;
+  const countdown = formatCountdown(props.nowMs, pass);
+  const when = pass.start > props.nowMs ? `in ${countdown}` : countdown;
+  return `${subject ? `${subject} · ` : ""}${when} · ${passSummary(pass)}`;
 }
 </script>
 

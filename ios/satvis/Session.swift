@@ -61,9 +61,16 @@ final class Session {
     let aim: SkyAim
     /// A word for the user that goes by itself: how switching the compass on went.
     private(set) var notice: String?
-    /// The globe's base map, kept in links as `layers`.
-    var baseLayer: BaseLayer = launchMap.layers.compactMap(BaseLayer.init(rawValue:)).last ?? .naturalEarth {
+    /// The link's `layers` whole (`MapLayers`), base maps the app does not draw included.
+    private(set) var layers = launchMap.layers {
         didSet { globe.setImagery(baseLayer, site: site) }
+    }
+    /// What is drawn where `layers` names no base map the app draws: the preset's.
+    private var presetBase = BaseLayer.naturalEarth
+    /// The globe's base map, drawn opaque: the one `layers` names, else the preset's.
+    var baseLayer: BaseLayer {
+        get { layers.drawnBase ?? presetBase }
+        set { layers = layers.withBase(newValue) }
     }
     /// The instrument imagery drawn over the base map (ADR 0020), kept in links as `imagery`.
     let instrumentImagery = InstrumentImagery()
@@ -119,10 +126,19 @@ final class Session {
     /// there rather than finish over the newer one.
     @ObservationIgnored private var linkGeneration = 0
     @ObservationIgnored private var locationRequest: UUID?
-    @ObservationIgnored private var started = false
+    @ObservationIgnored private(set) var started = false
     /// What the last link carried that the app does not show (ADR 0001's foreign
     /// parameters), written back into every link the app makes.
     private var foreign = SceneState.Foreign()
+    /// The window's undo manager, which keeps the steps of `ViewHistory`.
+    @ObservationIgnored weak var undoManager: UndoManager? {
+        didSet { undoManager?.levelsOfUndo = ViewHistory.depth }
+    }
+    @ObservationIgnored var history = ViewHistory()
+    /// Links being opened, whose changes are one step once they are shown.
+    @ObservationIgnored var opening = 0
+    /// Whether the links being opened make a step: not one taken back.
+    @ObservationIgnored var openingMakesStep = true
     /// The performance panel, the web app's: in the link as `fps=true`, or
     /// `fps=graph` with its frame-time graph open.
     var showsPerformance: Bool {
@@ -137,22 +153,11 @@ final class Session {
     /// for the screen's own (`PixelRatioLadder`).
     /// Fewer pixels for frames the GPU finishes in time; kept in links as on the web.
     var pixelRatio = "native"
-    /// Frames a second the globe is drawn at, at most. Not read from links, where
-    /// the web app keeps its own as `framerate`, but kept between launches, as the
-    /// device's own choice.
-    var frameRate = UserDefaults.standard.object(forKey: frameRateKey) as? Int ?? 60 {
-        didSet {
-            UserDefaults.standard.set(frameRate, forKey: Self.frameRateKey)
-        }
-    }
-    private static let frameRateKey = "frameRate"
-    /// What the Graphics panel offers, as the web app does.
-    static let frameRates = [30, 60, maximumFrameRate]
-    /// "Max": no screen is faster, so `preferredFramesPerSecond` gives the screen's own.
-    static let maximumFrameRate = 120
+    /// The most frames a second the globe is drawn at, kept in links as `framerate`.
+    var frameRate = launchMap.frameRate
     /// The frame budget, past which a frame is over budget: the interval the frame
     /// rate asks for, never shorter than the screen's.
-    var frameBudgetMilliseconds: Double { 1000 / Double(min(frameRate, GlobeRenderer.displayMaximumFramesPerSecond)) }
+    var frameBudgetMilliseconds: Double { 1000 / Double(min(frameRate.framesPerSecond, GlobeRenderer.displayMaximumFramesPerSecond)) }
     /// The benchmark panel, the web app's `bench=true`, kept in the link the same
     /// way; open through a run, whose scenes' links do not carry it, until the
     /// view it saved is open again.
@@ -166,20 +171,33 @@ final class Session {
     private static let launchLink = ProcessInfo.processInfo.environment["SATVIS_LINK"].map(Link.init)
     /// The view a last run left, the user's own, as a reload is on the web: not
     /// an opened link.
-    private static var keptView: Link? { UserDefaults.standard.string(forKey: viewKey).map(Link.init) }
+    private static var keptView: Link? { UserDefaults.standard.string(forKey: viewKey).map { withDeviceFrameRate(Link($0)) } }
+    /// Where older releases kept the frame rate, in frames a second.
+    private static let deviceFrameRateKey = "frameRate"
+
+    /// A view kept by a release that kept the frame rate on the device, with that rate.
+    private static func withDeviceFrameRate(_ view: Link) -> Link {
+        let kept = UserDefaults.standard.object(forKey: deviceFrameRateKey) as? Int
+        guard view.query["framerate"] == nil, let rate = FrameRate.allCases.first(where: { $0.framesPerSecond == kept }) else {
+            return view
+        }
+        var view = view
+        view.query.setFrameRate(rate)
+        return view
+    }
     /// The map, terrain and stars of the link the app opens on, for the globe to
     /// start on before `run` applies it: that waits for the group index, and the
     /// renderer can arrive first. Read without its preset's defaults, which come
     /// with the index.
     private static let launchMap = SceneState.read((launchLink ?? keptView ?? Link()).query, presetDefaults: [:]).scene
 
-    init(loader: GroupLoader, site: URL, alerts: PassAlerts) {
+    init(loader: GroupLoader, site: URL, alerts: PassAlerts, customSatellites: CustomSatelliteStorage) {
         self.site = site
         analytics = Analytics(site: site)
         resources = GlobeResources(site: site)
         repository = loader.repository
         self.alerts = alerts
-        catalog = CatalogModel(loader: loader)
+        catalog = CatalogModel(loader: loader, customStorage: customSatellites)
         satellites = SatelliteLayer(globe: globe)
         starMapLoader = StarMap(globe: globe, repository: repository)
         aim = SkyAim(globe: globe)
@@ -195,7 +213,7 @@ final class Session {
 
     /// The close-up's model fetcher, frame rate and fault reporting.
     var closeUpContext: CloseUpContext {
-        CloseUpContext(loader: resources.modelLoader, frameRate: frameRate, onGPUFault: { [weak self] fault in self?.reportGPUFault(fault) })
+        CloseUpContext(loader: resources.modelLoader, frameRate: frameRate.framesPerSecond, onGPUFault: { [weak self] fault in self?.reportGPUFault(fault) })
     }
 
     /// The selected satellite, whose passes the clock deck marks.
@@ -212,6 +230,7 @@ final class Session {
         globe.cameraFrame = cameraFrame
         globe.stations = shownMarkers
         globe.onGPUFault = { [weak self] fault in self?.reportGPUFault(fault) }
+        globe.onSkyWalk = { [weak self] place in self?.walked(to: place) }
     }
 
     /// Takes over a renderer once it exists: it compiles its shaders first.
@@ -259,8 +278,10 @@ final class Session {
                     })
             },
             Task { await countViews() },
+            Task { await watchHistory() },
         ]
         await withTaskCancellationHandler {
+            let custom = Task { await catalog.loadCustom() }
             let waiting = String(localized: "No satellites yet. They load once Satvis is online.")
             await catalog.loadIndex { @MainActor in
                 self.notice = waiting
@@ -268,10 +289,12 @@ final class Session {
             if notice == waiting {
                 notice = nil
             }
+            await custom.value
             started = true
             // The first launch opens on the default preset.
             let (link, records) = pendingLink ?? Self.launchLink.map { ($0, true) } ?? (Self.keptView ?? Link(), false)
             pendingLink = nil
+            beginOpening(makingStep: false)
             await apply(link)
             if records {
                 Task { await recordOpened() }
@@ -321,6 +344,7 @@ final class Session {
         var kept = benchmark.abandon(on: self) ?? link(sharing: false)
         kept.query.items.removeAll { $0.key == "time" }
         UserDefaults.standard.set(kept.url(site: site).absoluteString, forKey: Self.viewKey)
+        UserDefaults.standard.removeObject(forKey: Self.deviceFrameRateKey)
     }
 
     // MARK: Benchmark sweeps
@@ -356,6 +380,7 @@ final class Session {
             pendingLink = (link, records)
             return
         }
+        beginOpening(makingStep: true)
         Task {
             await apply(link)
             if records {
@@ -384,7 +409,7 @@ final class Session {
             observer: observer.flatMap(passes.station).map(LinkStation.init),
             tracked: focus.trackedSatellite.flatMap { catalog.catalog.entries[$0]?.name },
             overpassMode: passes.mode,
-            layers: [baseLayer.rawValue],
+            layers: layers,
             imagery: instrumentImagery.tokens,
             replayStation: replay.station,
             replayLayer: replay.replayToken ?? "",
@@ -393,6 +418,7 @@ final class Session {
             unseen: unseen,
             cameraFrame: cameraFrame,
             pixelRatio: pixelRatio,
+            frameRate: frameRate,
             time: withTime ? SceneState.pinnedTime(of: clock.clock, at: ViewerClock.real()) : nil,
             foreign: foreign)
         return scene.link(
@@ -400,7 +426,8 @@ final class Session {
     }
 
     /// Shows what a link says, over its preset's defaults.
-    private func apply(_ link: Link) async {
+    /// Its opening ends once that is shown: one step, as the web app's history entry.
+    func apply(_ link: Link) async {
         locationRequest = nil
         linkGeneration += 1
         let generation = linkGeneration
@@ -410,12 +437,14 @@ final class Session {
         if let named = link.preset, catalog.index?.presets[named] == nil {
             await catalog.refreshIndex()
             guard generation == linkGeneration else {
+                endOpening()
                 return
             }
         }
         let index = catalog.index
         let preset = link.preset.flatMap { index?.presets[$0] != nil ? $0 : nil }
-        let (scene, named) = SceneState.read(link.query, presetDefaults: index?.presetDefaults(named: preset) ?? [:])
+        let presetDefaults = index?.presetDefaults(named: preset) ?? [:]
+        let (scene, named) = SceneState.read(link.query, presetDefaults: presetDefaults)
         foreign = scene.foreign
         // A link that asks for a run (ADR 0016) starts one once the globe is up,
         // and reads as the open panel from then on, so the view the run keeps,
@@ -445,13 +474,14 @@ final class Session {
             showsBenchmark = true
         }
         perform(focus.clear())
-        if let base = scene.layers.compactMap(BaseLayer.init(rawValue:)).last {
-            baseLayer = base
-        }
+        // For a base map the app does not draw (OSM, ArcGIS), the preset's (ADR 0009).
+        presetBase = SceneState.read(LinkQuery(), presetDefaults: presetDefaults).scene.layers.drawnBase ?? .naturalEarth
+        layers = scene.layers
         instrumentImagery.set(scene.imagery)
         terrain = scene.terrain
         starMap = scene.starMap
         pixelRatio = scene.pixelRatio
+        frameRate = scene.frameRate
         passes.setMode(scene.overpassMode)
         // A clock pinned for a screenshot stays where it was put.
         if ViewerClock.launchTime == nil {
@@ -468,7 +498,9 @@ final class Session {
         setProjection(scene.projection, animated: false)
         passes.setVisiting(scene.stations.map { GroundStation($0) })
         replay.open(scene)
-        await catalog.open(preset: preset, activation: scene.activation, components: scene.components, named: named)
+        catalog.show(preset: preset, activation: scene.activation, components: scene.components, named: named)
+        endOpening()
+        await catalog.loadShown()
         guard generation == linkGeneration else {
             return
         }
@@ -483,8 +515,10 @@ final class Session {
             } else if let here = await stationHere(), generation == linkGeneration {
                 lookUp(at: here)
             }
+            joinOpenedStep()
         } else if let name = scene.tracked, let entry = await catalog.entry(named: name), generation == linkGeneration {
             perform(focus.follow(.satellite(entry.id), selecting: false))
+            joinOpenedStep()
         }
     }
 
@@ -553,6 +587,14 @@ final class Session {
         perform(focus.leaveSky())
     }
 
+    /// Moves the sky view's station to where a key walk rests (ADR 0003): once a walk, so
+    /// the passes are predicted and a link made once, as on the web.
+    private func walked(to place: GeoCoordinate) {
+        if let observer {
+            passes.relocate(observer, latitude: place.latitude, longitude: place.longitude)
+        }
+    }
+
     /// The Globe panel's projection: the globe drawn that way, the sky view left
     /// for it, as the web app's panel leaves it.
     func choose(_ projection: GlobeProjection) {
@@ -593,7 +635,7 @@ final class Session {
         guard request == locationRequest, !Task.isCancelled else { return nil }
         locationRequest = nil
         guard let location, let id = passes.setGeolocation(latitude: location.latitude, longitude: location.longitude) else {
-            show("The sky view needs your location. Allow it in Settings, or look up from one of your locations.")
+            show("The sky view needs your location. Allow it in \(Platform.settingsApp), or look up from one of your locations.")
             return nil
         }
         return id

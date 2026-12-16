@@ -90,6 +90,14 @@
             return BookmarkStorage(directory: URL.temporaryDirectory.appending(path: "UITestBookmarks-\(UUID())", directoryHint: .isDirectory))
         }
 
+        /// A file of its own for each test launch, starting empty; nil unless asked for.
+        static func customSatelliteStorage() -> CustomSatelliteStorage? {
+            guard isRequested else {
+                return nil
+            }
+            return CustomSatelliteStorage(file: URL.temporaryDirectory.appending(path: "UITestCustomSatellites-\(UUID()).json"))
+        }
+
         /// Defaults of their own for the stations, emptied as each launch on the test
         /// catalog starts, so a test starts with none and leaves none in the app's
         /// own list, as a run on a device did; nil unless asked for. Unchecked:

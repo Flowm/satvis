@@ -8,6 +8,8 @@ import SwiftUI
 /// phone; `BrowserPanel` where there is room.
 struct BrowserView: View {
     let catalog: CatalogModel
+    /// Opens the custom satellites dialog.
+    let onAddCustom: () -> Void
     let onShow: (CatalogEntry) -> Void
     @State private var query = ""
     @FocusState private var isSearching: Bool
@@ -29,6 +31,12 @@ struct BrowserView: View {
                 ToolbarItem(placement: .navigation) {
                     ClearAllButton(catalog: catalog)
                 }
+                // Not at the foot, where the search bar took the taps on its lower half.
+                ToolbarItem(placement: .primaryAction) {
+                    AddCustomButton(action: onAddCustom)
+                        .labelStyle(.iconOnly)
+                }
+                ToolbarSpacer(.fixed, placement: .primaryAction)
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
                 }
@@ -49,6 +57,8 @@ struct BrowserView: View {
 /// up to the room it is given, which the list then scrolls in.
 struct BrowserPanel: View {
     let catalog: CatalogModel
+    /// Opens the custom satellites dialog.
+    let onAddCustom: () -> Void
     let onShow: (CatalogEntry) -> Void
     @State private var query = ""
     /// The list's rows, measured, which it is as tall as where they fit.
@@ -80,6 +90,11 @@ struct BrowserPanel: View {
             HStack {
                 ActiveCount(catalog: catalog)
                 Spacer(minLength: 8)
+                // Its words wrapped the count onto a second line in 320 points.
+                AddCustomButton(action: onAddCustom)
+                    .labelStyle(.iconOnly)
+                    .font(.panelLabel)
+                    .buttonStyle(.borderless)
                 ClearAllButton(catalog: catalog)
                     .font(.panelLabel)
                     .buttonStyle(.borderless)
@@ -109,7 +124,7 @@ private struct BrowserList: View {
     let catalog: CatalogModel
     let query: String
     let onShow: (CatalogEntry) -> Void
-    @State private var results: [CatalogEntry]?
+    @State private var results: CatalogMatches?
     @State private var searching = false
     @State private var expanded: Set<String> = []
     @State private var members: [String: [CatalogEntry]] = [:]
@@ -143,15 +158,19 @@ private struct BrowserList: View {
                     if results.isEmpty {
                         ContentUnavailableView.search(text: query)
                     }
-                    ForEach(results) { entry in
-                        SatelliteRow(entry: entry, catalog: catalog, showsTags: true, onShow: show)
+                    ForEach(results.tags, id: \.self) { tag in
+                        TagRow(tag: tag, catalog: catalog)
+                    }
+                    let searchOnly = catalog.searchOnlyTags
+                    ForEach(results.entries) { entry in
+                        SatelliteRow(entry: entry, catalog: catalog, groups: groupsLabel(entry, leaving: searchOnly), onShow: show)
                     }
                 } else {
                     ForEach(catalog.tags, id: \.self) { tag in
                         DisclosureGroup(isExpanded: expansion(of: tag)) {
                             if let entries = members[tag] {
                                 ForEach(entries) { entry in
-                                    SatelliteRow(entry: entry, catalog: catalog, showsTags: false, onShow: show)
+                                    SatelliteRow(entry: entry, catalog: catalog, groups: nil, onShow: show)
                                 }
                             } else {
                                 ProgressView()
@@ -193,6 +212,12 @@ private struct BrowserList: View {
         onShow(entry)
     }
 
+    /// A search result's groups A to Z, as the web app's, less those with no group row.
+    private func groupsLabel(_ entry: CatalogEntry, leaving searchOnly: Set<String>) -> String? {
+        let groups = entry.tags.subtracting(searchOnly)
+        return groups.isEmpty ? nil : groups.alphabetical().joined(separator: ", ")
+    }
+
     /// Expanding a tag loads its groups, once.
     private func expansion(of tag: String) -> Binding<Bool> {
         Binding {
@@ -221,6 +246,17 @@ private struct ClearAllButton: View {
 
     var body: some View {
         Button("Clear all", role: .destructive) { catalog.clearAll() }
+    }
+}
+
+/// Opens the custom satellites dialog, as the web app's catalog sheet's Add custom.
+private struct AddCustomButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button("Add custom", systemImage: "plus", action: action)
+            .accessibilityLabel("Add a custom satellite")
+            .tooltip("Add a satellite from its TLE or OMM")
     }
 }
 
@@ -301,7 +337,8 @@ private struct TagRow: View {
 private struct SatelliteRow: View {
     let entry: CatalogEntry
     let catalog: CatalogModel
-    let showsTags: Bool
+    /// Its groups, under its name, in a search's results.
+    let groups: String?
     let onShow: (CatalogEntry) -> Void
 
     var body: some View {
@@ -321,6 +358,7 @@ private struct SatelliteRow: View {
             }
             .labelStyle(.iconOnly)
             .buttonStyle(.borderless)
+            .tooltip("Show info for \(entry.name)")
         }
     }
 
@@ -330,8 +368,8 @@ private struct SatelliteRow: View {
                 .foregroundStyle(active ? Color.accentColor : .secondary)
             VStack(alignment: .leading) {
                 Text(entry.name)
-                if showsTags {
-                    Text(entry.tags.alphabetical().joined(separator: ", "))
+                if let groups {
+                    Text(groups)
                         .font(.panelCaption)
                         .foregroundStyle(.secondary)
                 }
@@ -340,6 +378,7 @@ private struct SatelliteRow: View {
             Text(entry.record.orbitClass.rawValue)
                 .font(.panelCaption.bold())
                 .foregroundStyle(Color(orbitClass: entry.record.orbitClass))
+                .tooltip("\(entry.record.orbitClass.rawValue) — the colour this satellite's point is drawn in")
             Text(entry.satnum)
                 .font(.panelCaption.monospacedDigit())
                 .foregroundStyle(.secondary)

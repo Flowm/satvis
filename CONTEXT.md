@@ -18,14 +18,15 @@ discussion; sharpen them here when they drift.
 - **Search-only**: a group a preset registers with `searchOnly: true`. Its
   satellites are in the catalog and can be enabled one by one, but its tags get no
   group row.
-- **Custom satellite**: an element set a visitor pastes into the catalog sheet (TLE, or OMM as
-  JSON, CSV, XML or KVN), tagged `Custom` and kept in that browser's storage, never in the url
-  or on the worker. Its name may not be a catalog satellite's; its NORAD id may, so it has a
-  catalog row and a propagation key of its own (`src/modules/customSatellites.ts`, ADR 0014).
+- **Custom satellite**: an element set a visitor pastes into the catalog sheet, or the native
+  app's Satellites browser (TLE, or OMM as JSON, CSV, XML or KVN), tagged `Custom` and kept in
+  that browser's storage or on that device, never in the url or on the worker. Its name may not
+  be a catalog satellite's; its NORAD id may, so it has a catalog row and a propagation key of
+  its own (`src/modules/customSatellites.ts`, `CustomSatellites` in SatvisCore, ADR 0014).
 - **Tag**: a label a group attaches to its satellites, and the unit the user
   enables ("enable Weather"). A tag belongs to the group in the config, not to a
   preset or a client, so it means the same everywhere; the one exception is
-  `Custom`, which the browser gives its custom satellites. A satellite can carry tags
+  `Custom`, which a browser or device gives its custom satellites. A satellite can carry tags
   from several groups. Tag names must not contain a comma.
 - **Preset**: the starting configuration of a route: a title, the groups to
   register, default url parameters, and its featured bookmarks. Defined in the worker config and served
@@ -379,6 +380,9 @@ discussion; sharpen them here when they drift.
 - **Globe menu**: the short menu a right click or a held finger opens on the
   globe, to add a ground station there or look up from it, or to remove the
   station whose pin it is on. Never on its own "the menu", which is the column.
+- **Undo and Redo**: the native app's Back and Forward: they take back and forth
+  each change to the view a link carries, the clock's aside, as the web app's
+  history entries are. Not the clock deck's way back to now.
 - **Parity fixture**: an output of the web app's own code for a fixed element
   set: a position, a pass, a url round trip. The native app's tests must
   reproduce it, so the fixtures are regenerated from the web code, never edited

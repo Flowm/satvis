@@ -17,12 +17,12 @@ public struct CameraView: Sendable, Equatable {
     static func over(latitude: Double, longitude: Double, height: Double) -> CameraView {
         let ground = fixedPosition(latitude: latitude, longitude: longitude)
         let up = eastNorthUp(latitude: latitude * .pi / 180, longitude: longitude * .pi / 180).up
-        // OrbitCamera's altitude is above a sphere of the equatorial radius.
-        let altitude = length(ground + height * up) - ellipsoidRadii.x
+        // OrbitCamera's pivot is on the ellipsoid along `up` from the centre, not under the place.
+        let range = length(ground + height * up) - ellipsoidRadius(along: up)
         return CameraView(
             globe: OrbitCamera(
                 latitude: latitude * .pi / 180, longitude: longitude * .pi / 180,
-                altitude: min(max(altitude, OrbitCamera.minimumAltitude), OrbitCamera.maximumAltitude)),
+                range: min(max(range, OrbitCamera.minimumRange), OrbitCamera.maximumRange)),
             map: nil)
     }
 }
@@ -78,22 +78,21 @@ extension TrackingCamera {
 }
 
 extension OrbitCamera {
-    /// Over the place `pose` looks at on the ellipsoid, as far from it as the eye,
-    /// the screen's up kept: the free camera a held pose leaves behind, which can
-    /// only look straight down. Over the point under the eye where it looks past
-    /// the Earth.
+    /// The free camera a held pose leaves behind: the same view less its roll, about where it
+    /// meets the ellipsoid; past the Earth, straight down on the point under the eye.
     static func facing(_ pose: CameraPose) -> OrbitCamera {
-        let eye = pose.position
-        let direction = -pose.back
-        let t = distanceToEllipsoid(from: eye, along: direction)
-        let place = geodeticPosition(t.map { eye + $0 * direction } ?? eye)
-        let altitude = t ?? place.height
+        if let distance = distanceToEllipsoid(from: pose.position, along: -pose.back) {
+            var camera = OrbitCamera(pose: pose, pivotDistance: distance)
+            camera.range = min(max(camera.range, minimumRange), maximumRange)
+            return camera
+        }
+        let place = geodeticPosition(pose.position)
         let (east, north, _) = eastNorthUp(latitude: place.latitude, longitude: place.longitude)
         // Up the screen once looking straight down: its up, or where it looks level, ahead.
         let screenUp = pose.up - pose.back
         return OrbitCamera(
-            latitude: place.latitude, longitude: place.longitude,
-            altitude: min(max(altitude, minimumAltitude), maximumAltitude), heading: atan2(-dot(screenUp, east), dot(screenUp, north)))
+            latitude: place.latitude, longitude: place.longitude, range: min(max(place.height, minimumRange), maximumRange),
+            heading: atan2(-dot(screenUp, east), dot(screenUp, north)))
     }
 }
 

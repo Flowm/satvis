@@ -148,13 +148,21 @@ LINE
     # window at 1280 by 800 points, 2560 by 1600 pixels on a Retina display: an
     # App Store size. The window's frame is given as an argument, which
     # overrides the one it saved and then overwrites it, so that one is put back.
+    # In British English, as the listing is: in this Mac's region, 8,884 km read
+    # "8.884 km".
     saved=$(defaults read org.frcy.app.satvis "NSWindow Frame globe" 2>/dev/null) || saved=
     open -n -F "$mac_app" --env SATVIS_API="$site" --env SATVIS_LINK="$link" --env SATVIS_TIME="${time}Z" \
-      --args -ApplePersistenceIgnoreState YES "-NSWindow Frame globe" "0 0 1280 800"
+      --args -ApplePersistenceIgnoreState YES "-NSWindow Frame globe" "0 0 1280 800" -AppleLanguages "(en-GB)" -AppleLocale en_GB
     pid=$(pgrep -n -f "$mac_app/Contents/MacOS/Satvis")
-    read -r window width height <<LINE
+    # Until it settles: a window that has just appeared is still animating up to
+    # its size, and read 1274x796.
+    for _ in 1 2 3 4 5; do
+      read -r window width height <<LINE
 $(swift scripts/window.swift "$pid")
 LINE
+      [ "${width}x$height" != 1280x800 ] || break
+      sleep 1
+    done
     shot=
     if [ "${width}x$height" != 1280x800 ]; then
       echo "The Mac app's window is ${width}x$height points, not 1280x800" >&2

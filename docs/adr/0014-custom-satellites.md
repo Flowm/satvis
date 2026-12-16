@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# Custom satellites are pasted element sets, kept per browser
+# Custom satellites are pasted element sets, kept per browser or device
 
 The catalog holds what the groups serve. A satellite they do not carry, one launched this
 week, a planned orbit, or a satellite with elements of one's own, could not be added short
@@ -38,9 +38,24 @@ replaces it. Its NORAD id may be a catalog satellite's, under other elements, so
   own (`custom-<n>`), new for each element set, rather than its NORAD id. A replaced satellite
   is disposed and built again with its new elements, and tracked again if it was.
 
+**The native app has them too** (`CustomSatellites` in SatvisCore), held to
+`customSatellites.ts` by the parity fixtures: the same formats, checks and wording, "on this
+device" for "in this browser". The dialog is a sheet, opened from the Satellites browser, by
+the "+" in a phone's bar or beside Clear all where there is room, and on the Mac from Satellite
+→ Add Custom Satellites…; it also takes a file dropped on it. They are kept in a file in the
+app's Application Support folder, never synced, and enter the catalog before any group does, as
+on the web. A custom satellite's catalog id has the `custom|` prefix there too, and the
+renderer, the trajectory cache and the pass predictions all go by that id, so one never shares
+a catalog satellite's samples. Where the two differ:
+
+- The native app refuses a name holding U+FFFD: a Swift string cannot tell it from the lone
+  surrogate it replaced, which the web refuses as unfit for links.
+- A pasted record's `metadata` bag is dropped as it is read. The web keeps it on the record
+  until a reload, since it stores the record without it.
+
 ## Consequences
 
-- The native app has no custom satellites. A link naming one opens without it there.
+- A link naming a custom satellite opens without it in another browser or on another device.
 - Pasting a whole catalog works, but every name lands in the browser's storage, and only the
   first `SHOW_CAP` on the globe.
 - A custom satellite's catalog key has a prefix of its own (`custom|`), so a group that

@@ -51,6 +51,10 @@ struct GlobeView: View {
     /// Where the touch now down began; nil between touches. Not keyed by the
     /// events' ids, which SwiftUI gives every touch alike.
     @GestureState private var touchedAt: CGPoint?
+    /// The fingers down now.
+    @GestureState private var fingersDown = 0
+    /// The middle of two fingers down, whose drag tilts the free camera as on the web; else nil.
+    @GestureState private var pairMiddle: CGPoint?
     /// Whether the touch now down, or else the last one, opened something on hold.
     /// Kept past the lift for the tap reported once no double tap can follow.
     @State private var wasHeld = false
@@ -87,7 +91,8 @@ struct GlobeView: View {
                             .onChanged { value in
                                 let delta = SIMD2(Double(value.translation.width - lastTranslation.width), Double(value.translation.height - lastTranslation.height))
                                 lastTranslation = value.translation
-                                if !wasHeld, mayDrag(value.translation, mostFingers) {
+                                let tilting = fingersDown >= 2 && renderer?.takesTilt == true
+                                if !wasHeld, !tilting, mayDrag(value.translation, mostFingers) {
                                     renderer?.drag(by: delta, viewSize: size)
                                 }
                             }
@@ -100,6 +105,22 @@ struct GlobeView: View {
                             }
                             .updating($touchedAt) { events, at, _ in
                                 at = at ?? events.first { $0.phase == .active }?.location
+                            }
+                            .updating($fingersDown) { events, count, _ in
+                                count = events.filter { $0.phase == .active }.count
+                            }
+                            .updating($pairMiddle) { events, middle, _ in
+                                let down = events.filter { $0.phase == .active }.map(\.location)
+                                guard down.count == 2 else {
+                                    middle = nil
+                                    return
+                                }
+                                let now = CGPoint(x: (down[0].x + down[1].x) / 2, y: (down[0].y + down[1].y) / 2)
+                                if let last = middle {
+                                    let radians = TiltGesture.radians(dragDown: now.y - last.y, viewHeight: size.height, pinch: true)
+                                    renderer?.tilt(by: radians)
+                                }
+                                middle = now
                             }
                     )
                     .simultaneousGesture(
@@ -160,6 +181,9 @@ struct GlobeView: View {
                         renderer?.drag(by: delta, viewSize: size)
                     }
                 },
+                tilt: { step, size in
+                    renderer?.tilt(by: TiltGesture.radians(dragDown: step, viewHeight: size.height, pinch: false))
+                },
                 zoom: { scale in
                     if !takePinch(scale) {
                         renderer?.zoom(by: scale)
@@ -167,7 +191,10 @@ struct GlobeView: View {
                 },
                 rotate: { renderer?.rotate(by: $0) },
                 escape: onEscape,
-                space: onSpace
+                space: onSpace,
+                walkKeyDown: { renderer?.pressWalkKey($0, sprint: $1, shortcut: $2) ?? false },
+                walkKeyUp: { renderer?.releaseWalkKey($0, sprint: $1) },
+                keysLost: { renderer?.releaseWalkKeys() }
             )
         }
     #endif
@@ -183,11 +210,13 @@ struct GlobeView: View {
         let everyClick: () -> Void
         /// The second click of two, the iPhone's double tap.
         let doubleClick: (CGPoint, CGSize) -> Void
-        /// A right click, a click with Control held or a force click: the iPhone's
+        /// A right or Control click lifted without a drag, or a force click: the iPhone's
         /// finger held still.
         let secondaryClick: (CGPoint, CGSize) -> Void
         /// A step of a drag, then its translation so far, and the view's size.
         let drag: (_ step: SIMD2<Double>, _ translation: CGSize, _ size: CGSize) -> Void
+        /// A step down of a middle or Control drag: a tilt, as on the web.
+        let tilt: (_ step: Double, _ size: CGSize) -> Void
         /// Nearer for a scale above 1.
         let zoom: (Double) -> Void
         /// Clockwise, in radians.
@@ -196,6 +225,12 @@ struct GlobeView: View {
         let escape: () -> Void
         /// The space bar.
         let space: () -> Void
+        /// A walk key down, nil for a modifier alone; true where the walk took it.
+        let walkKeyDown: (SkyWalk.Key?, _ sprint: Bool, _ shortcut: Bool) -> Bool
+        /// A walk key up.
+        let walkKeyUp: (SkyWalk.Key, _ sprint: Bool) -> Void
+        /// The keyboard went elsewhere, and the walk's keys with it.
+        let keysLost: () -> Void
     }
 #endif
 
@@ -253,6 +288,13 @@ private struct MetalView {
     }
 #endif
 
+#if os(macOS)
+    /// What a drag on the globe does with the button pressed.
+    private enum DragAction {
+        case turn, tilt, zoom
+    }
+#endif
+
 /// Drawn at the pixel ratio asked for: fewer pixels a point than the screen's,
 /// which the system scales up to it, for frames the GPU can finish in time.
 /// UIKit sets a view's scale to the screen's when it joins a window, so the
@@ -276,6 +318,11 @@ private final class ScaledMTKView: MTKView {
         private var downAt: CGPoint?
         private var lastAt = CGPoint.zero
         private var dragged = false
+        /// What the button now down does once past the slop, as with CesiumJS's mouse.
+        private var dragAction = DragAction.turn
+        /// Whether the button now down opens the globe menu if it lifts without a drag. The
+        /// web app opens it on the press, but here the press may start a drag.
+        private var liftsAsMenu = false
         /// The click now down was pressed through to a force click, and lifts as
         /// no click.
         private var forced = false
@@ -338,6 +385,10 @@ private final class ScaledMTKView: MTKView {
                 center.addObserver(forName: NSWindow.didBecomeKeyNotification, object: window, queue: .main) { [weak self] _ in
                     MainActor.assumeIsolated { self?.takeKeys() }
                 },
+                // A key held as another window comes to the front never comes up here.
+                center.addObserver(forName: NSWindow.didResignKeyNotification, object: window, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.pointer?.keysLost() }
+                },
             ]
             // A panel's field that closes leaves the keyboard with the window.
             responderObservation = window.observe(\.firstResponder) { @Sendable [weak self] _, _ in
@@ -365,16 +416,37 @@ private final class ScaledMTKView: MTKView {
             if let window, event.locationInWindow.y > window.contentLayoutRect.maxY {
                 return event.clickCount == 2 ? Self.titleBarDoubleClick(window) : window.performDrag(with: event)
             }
-            if event.modifierFlags.contains(.control) {
-                return rightMouseDown(with: event)
+            let control = event.modifierFlags.contains(.control)
+            press(event, dragging: control ? .tilt : .turn, liftsAsMenu: control)
+            if !control, event.clickCount > 1 {
+                pendingClick?.cancel()
             }
+        }
+
+        /// A drag on the right zooms, Control held tilts; a click opens the globe menu.
+        override func rightMouseDown(with event: NSEvent) {
+            press(event, dragging: event.modifierFlags.contains(.control) ? .tilt : .zoom, liftsAsMenu: true)
+        }
+
+        /// The middle button tilts; its click does nothing, as on the web.
+        override func otherMouseDown(with event: NSEvent) {
+            guard event.buttonNumber == 2 else {
+                return super.otherMouseDown(with: event)
+            }
+            press(event, dragging: .tilt, liftsAsMenu: false)
+        }
+
+        /// A button gone down on the globe, which `action` once it drags.
+        private func press(_ event: NSEvent, dragging action: DragAction, liftsAsMenu: Bool) {
             window?.makeFirstResponder(self)
             let at = point(of: event)
             downAt = at
             lastAt = at
             dragged = false
             forced = false
-            if event.clickCount > 1 {
+            dragAction = action
+            self.liftsAsMenu = liftsAsMenu
+            if action != .turn {
                 pendingClick?.cancel()
             }
         }
@@ -389,7 +461,12 @@ private final class ScaledMTKView: MTKView {
             }
         }
 
-        override func mouseDragged(with event: NSEvent) {
+        override func mouseDragged(with event: NSEvent) { drag(event) }
+        override func rightMouseDragged(with event: NSEvent) { drag(event) }
+        override func otherMouseDragged(with event: NSEvent) { drag(event) }
+
+        /// Past the click's slop, a step of what the button down does.
+        private func drag(_ event: NSEvent) {
             guard let downAt, let pointer else {
                 return
             }
@@ -399,17 +476,36 @@ private final class ScaledMTKView: MTKView {
                 return
             }
             dragged = true
-            pointer.drag(SIMD2(at.x - lastAt.x, at.y - lastAt.y), translation, bounds.size)
+            let size = bounds.size
+            switch dragAction {
+            case .turn: pointer.drag(SIMD2(at.x - lastAt.x, at.y - lastAt.y), translation, size)
+            case .tilt: pointer.tilt(at.y - lastAt.y, size)
+            case .zoom: pointer.zoom(DragZoom.scale(dragDown: at.y - lastAt.y, viewHeight: size.height))
+            }
             lastAt = at
         }
 
-        override func mouseUp(with event: NSEvent) {
+        override func mouseUp(with event: NSEvent) { lift(event) }
+        override func rightMouseUp(with event: NSEvent) { lift(event) }
+
+        override func otherMouseUp(with event: NSEvent) {
+            guard event.buttonNumber == 2 else {
+                return super.otherMouseUp(with: event)
+            }
+            downAt = nil
+        }
+
+        /// A button lifted: a click, or the globe menu, where it did not drag.
+        private func lift(_ event: NSEvent) {
             defer { downAt = nil }
-            guard downAt != nil, !dragged, !forced, let pointer else {
+            guard let downAt, !dragged, !forced, let pointer else {
                 return
             }
-            let at = point(of: event)
             let size = bounds.size
+            if liftsAsMenu {
+                return pointer.secondaryClick(downAt, size)
+            }
+            let at = point(of: event)
             pointer.everyClick()
             // A third click starts over, as a third tap does on an iPhone.
             if event.clickCount.isMultiple(of: 2) {
@@ -423,12 +519,6 @@ private final class ScaledMTKView: MTKView {
                     }
                 }
             }
-        }
-
-        override func rightMouseDown(with event: NSEvent) {
-            window?.makeFirstResponder(self)
-            pendingClick?.cancel()
-            pointer?.secondaryClick(point(of: event), bounds.size)
         }
 
         /// A trackpad pressed through to its second stage, where the iPhone's finger
@@ -455,11 +545,24 @@ private final class ScaledMTKView: MTKView {
             pointer?.rotate(-Double(event.rotation) * .pi / 180)
         }
 
+        /// Key codes by position, not letter: `kVK_ANSI_W`, `S`, `A`, `D`, `E` and `Q`.
+        private static let walkKeys: [UInt16: SkyWalk.Key] = [13: .forward, 1: .back, 0: .left, 2: .right, 14: .up, 12: .down]
+
+        /// Shift held, for a sprint, and Control, Option or Command, for a shortcut.
+        private static func walkModifiers(_ event: NSEvent) -> (sprint: Bool, shortcut: Bool) {
+            (event.modifierFlags.contains(.shift), !event.modifierFlags.isDisjoint(with: [.control, .option, .command]))
+        }
+
+        /// In the sky view W, A, S, D, E and Q walk (`SkyWalk`).
         /// The arrows move the globe as a drag by `keyStep` would, + and - zoom, and
         /// Escape and the space bar are the caller's.
         override func keyDown(with event: NSEvent) {
             guard let pointer else {
                 return super.keyDown(with: event)
+            }
+            let modifiers = Self.walkModifiers(event)
+            if let key = Self.walkKeys[event.keyCode], pointer.walkKeyDown(key, modifiers.sprint, modifiers.shortcut) {
+                return
             }
             let step = Self.keyStep
             let move: SIMD2<Double>? =
@@ -480,6 +583,29 @@ private final class ScaledMTKView: MTKView {
             case "-": pointer.zoom(1 / Self.keyZoom)
             default: super.keyDown(with: event)
             }
+        }
+
+        override func keyUp(with event: NSEvent) {
+            guard let pointer, let key = Self.walkKeys[event.keyCode] else {
+                return super.keyUp(with: event)
+            }
+            pointer.walkKeyUp(key, Self.walkModifiers(event).sprint)
+        }
+
+        /// Shift sprints; a shortcut's modifier stops the walk, its keys lifting elsewhere.
+        override func flagsChanged(with event: NSEvent) {
+            let modifiers = Self.walkModifiers(event)
+            _ = pointer?.walkKeyDown(nil, modifiers.sprint, modifiers.shortcut)
+            super.flagsChanged(with: event)
+        }
+
+        /// A key held as a field takes the keyboard comes up in the field.
+        override func resignFirstResponder() -> Bool {
+            let resigned = super.resignFirstResponder()
+            if resigned {
+                pointer?.keysLost()
+            }
+            return resigned
         }
 
         override func viewDidChangeBackingProperties() {
@@ -505,9 +631,40 @@ private final class ScaledMTKView: MTKView {
             }
         }
     #else
+        /// Fields that end editing hand the keyboard back.
+        private var fieldObservers: [NSObjectProtocol] = []
+
+        /// Where no field holds the keys: shake and three-finger undo need a first responder.
+        override var canBecomeFirstResponder: Bool { true }
+
         override func didMoveToWindow() {
             super.didMoveToWindow()
             applyPixelRatio()
+            watchFields()
+            takeKeys()
+        }
+
+        private func watchFields() {
+            for observer in fieldObservers {
+                NotificationCenter.default.removeObserver(observer)
+            }
+            fieldObservers = []
+            guard window != nil else {
+                return
+            }
+            fieldObservers = [UITextField.textDidEndEditingNotification, UITextView.textDidEndEditingNotification].map { name in
+                NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                    // Once a field the tap went to, if any, has taken it.
+                    Task { @MainActor in self?.takeKeys() }
+                }
+            }
+        }
+
+        private func takeKeys() {
+            guard window != nil, !UIApplication.shared.sendAction(#selector(UIResponder.satvisHoldsKeyboard), to: nil, from: nil, for: nil) else {
+                return
+            }
+            becomeFirstResponder()
         }
 
         private func applyPixelRatio() {
@@ -518,3 +675,10 @@ private final class ScaledMTKView: MTKView {
         }
     #endif
 }
+
+#if os(iOS)
+    extension UIResponder {
+        /// Sent to the first responder: handled only while something holds the keyboard.
+        @objc fileprivate func satvisHoldsKeyboard() {}
+    }
+#endif

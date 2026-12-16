@@ -34,11 +34,14 @@ final class Benchmark {
         private var clock: (multiplier: Double, playing: Bool)?
         /// As the report's `app_pixel_ratio`.
         let pixelRatio: String
+        /// Kept through the scenes with the pixel ratio, as the web app's `KEPT_PARAMS`.
+        let frameRate: FrameRate
 
         init(_ session: Session, link: Link? = nil) {
             self.link = link ?? session.link(sharing: false)
             clock = (session.clock.clock.multiplier, session.clock.clock.isPlaying)
             pixelRatio = session.pixelRatio
+            frameRate = session.frameRate
         }
 
         /// As the panel closes: the view opened again is then without it.
@@ -217,11 +220,14 @@ final class Benchmark {
         phase = .loading(index)
         stepStarted = Date()
         let opened = ContinuousClock.now
-        // At the pixel ratio the run began at and with the performance panel as
-        // it is, which the scenes' links do not name.
+        // At the pixel ratio and frame rate the run began at and with the
+        // performance panel as it is, which the scenes' links do not name.
         var link = step.scene.link
         if let ratio = runStart?.pixelRatio, ratio != "native" {
             link.query.items.append(LinkQuery.Item(key: "pixelratio", values: [ratio]))
+        }
+        if let rate = runStart?.frameRate {
+            link.query.setFrameRate(rate)
         }
         if session.fpsPanel != .off {
             link.query.items.append(LinkQuery.Item(key: "fps", values: [session.fpsPanel.rawValue]))
@@ -314,7 +320,7 @@ final class Benchmark {
             "device_low_power_mode": ProcessInfo.processInfo.isLowPowerModeEnabled,
             "app_pixel_ratio": session.pixelRatio,
             // The web app's words for it, and the budget it gives on this screen.
-            "app_frame_rate": session.frameRate == Session.maximumFrameRate ? "max" : String(session.frameRate),
+            "app_frame_rate": session.frameRate.rawValue,
             "app_frame_budget_ms": NSDecimalNumber(string: String(format: "%.2f", session.frameBudgetMilliseconds)),
             "device_thermal_state_start": name(ProcessInfo.processInfo.thermalState),
             "device_max_fps": GlobeRenderer.displayMaximumFramesPerSecond,

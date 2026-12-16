@@ -12,13 +12,18 @@ public struct SkyCamera: Sendable, Equatable {
     public var longitude: Double
     /// Metres above the ellipsoid of the ground under the observer.
     var groundHeight: Double = 0
+    /// Metres above the ground, moved by the walk's E and Q. Not in links, as on the web:
+    /// passes are the same from any height.
+    var eyeHeight = eyeHeightRange.lowerBound {
+        didSet { eyeHeight = min(max(eyeHeight, Self.eyeHeightRange.lowerBound), Self.eyeHeightRange.upperBound) }
+    }
     /// From camera axes (right +X, up +Y, back +Z) into east, north, up.
     public var attitude: simd_quatd
     /// Radians, up the screen.
     public var verticalFieldOfView = defaultFieldOfView
 
-    /// Above the ground, as a person holds a phone.
-    static let eyeHeight = 2.0
+    /// The web app's, in metres: from where a person holds a phone to 5 km up.
+    static let eyeHeightRange = 2.0...5_000.0
     static let defaultFieldOfView = 75 * Double.pi / 180
     public static let defaultPitch = 30 * Double.pi / 180
     static let fieldOfViewRange = (10 * Double.pi / 180)...(100 * Double.pi / 180)
@@ -117,7 +122,15 @@ public struct SkyCamera: Sendable, Equatable {
     }
 
     public var position: SIMD3<Double> {
-        fixedPosition(latitude: latitude, longitude: longitude) + (groundHeight + Self.eyeHeight) * frame.up
+        fixedPosition(latitude: latitude, longitude: longitude) + (groundHeight + eyeHeight) * frame.up
+    }
+
+    /// Moves the observer `east` and `north` metres, as the web app's `offsetObserver`.
+    mutating func walk(east: Double, north: Double) {
+        let (eastward, northward, _) = frame
+        let moved = geodetic(fixedPosition(latitude: latitude, longitude: longitude) + east * eastward + north * northward)
+        latitude = moved.latitude
+        longitude = moved.longitude
     }
 
     func pose() -> CameraPose {

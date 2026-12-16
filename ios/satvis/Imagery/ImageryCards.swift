@@ -327,6 +327,9 @@ struct PassNotice: View {
     let clock: ViewerClock
     var insets = EdgeInsets()
 
+    /// Why there is no pass at the clock's time, the web app's title on the notice.
+    private static let lateness = "Passes come in hours to days after they are sensed: there is none at the clock's time yet"
+
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { _ in
             if latest.isPastNewest(key, time: clock.now()), let newest = latest.latest[key]?.pictured {
@@ -366,7 +369,8 @@ struct PassNotice: View {
         .padding(.vertical, 2)
         .background(Color.panelAmber.opacity(0.08), in: .rect(cornerRadius: 6))
         .accessibilityElement(children: .combine)
-        .accessibilityHint("Passes come in hours to days after they are sensed: there is none at the clock's time yet")
+        .accessibilityHint(Self.lateness)
+        .tooltip(Self.lateness)
     }
 }
 

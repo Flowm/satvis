@@ -104,7 +104,9 @@ function problemOf(record: GpRecord): string | undefined {
   }
   try {
     const satrec = createSatrec(record);
-    const position = satrec.error === 0 ? sgp4(satrec, 0)?.position : undefined;
+    // SGP4 starts a near-Earth orbit at its epoch without reading it, and then
+    // propagates it to no instant: an unreadable epoch would be added, never drawn.
+    const position = satrec.error === 0 && Number.isFinite(satrec.jdsatepoch) ? sgp4(satrec, 0)?.position : undefined;
     if (position && [position.x, position.y, position.z].every(Number.isFinite)) {
       return undefined;
     }

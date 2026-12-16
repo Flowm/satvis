@@ -191,6 +191,7 @@ private struct InstrumentTable: View {
                     .buttonStyle(.borderless)
                     .foregroundStyle(Color.panelAccent)
                     .frame(width: Self.imageryWidth, height: Self.imageryWidth)
+                    .tooltip("Imagery")
             } else if columns.imagery {
                 Color.clear.frame(width: Self.imageryWidth, height: 0)
             }
@@ -329,6 +330,7 @@ private struct BandStrip: View {
                     .frame(width: 8, height: 12)
             }
         }
+        .tooltip(bands.joined(separator: " · "))
         .accessibilityHidden(true)
     }
 }

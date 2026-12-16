@@ -59,6 +59,14 @@ public struct LinkQuery: Sendable, Hashable {
         }.joined(separator: "&")
     }
 
+    /// Names `rate` in `framerate`, which a link leaves out at the default.
+    public mutating func setFrameRate(_ rate: FrameRate) {
+        items.removeAll { $0.key == "framerate" }
+        if rate != LinkState.global.frameRate {
+            items.append(Item(key: "framerate", values: [rate.rawValue]))
+        }
+    }
+
     /// The first value given for a key, as the codec reads a parameter it owns.
     public subscript(key: String) -> String? {
         items.first { $0.key == key }?.values.first ?? nil
@@ -134,6 +142,8 @@ struct LinkState: Sendable, Hashable {
     var camera: CameraFrame
     /// Drawable pixels per point: `1`, `1.5`, or `native` for the screen's own.
     var pixelRatio: String
+    /// Frames a second at most: `30`, `60` or `max`, the screen's own.
+    var frameRate: FrameRate
     /// The minute the clock is pinned at (`2026-10-04T20:46Z`), nil while live.
     var time: String?
 
@@ -141,7 +151,7 @@ struct LinkState: Sendable, Hashable {
     static let global = LinkState(
         elements: ["Point", "Label"], sats: [], xsats: [], tags: [], gs: [], track: "", overpass: .elevation, layers: ["NaturalEarth"], imagery: [], replay: "", replayLayer: "",
         terrain: "None",
-        stars: .tycho1K, scene: "3D", unseen: .dim, camera: .fixed, pixelRatio: "native", time: nil)
+        stars: .tycho1K, scene: "3D", unseen: .dim, camera: .fixed, pixelRatio: "native", frameRate: .sixty, time: nil)
 }
 
 /// The URL codec (src/modules/util/urlCodec.ts, ADR 0001), over the parameters
@@ -150,7 +160,9 @@ enum LinkCodec {
     /// What the app can show of each closed vocabulary. A link naming anything
     /// else loses that member, as a link from another build does on the web.
     static let components = SatelliteComponents.named.map(\.0)
-    static let layers = BaseLayer.allCases.map(\.rawValue)
+    /// The web app's whole imagery registry, in order, so links keep layers not drawn.
+    static let layers = baseLayers + ["Tiles", "Nextrad"]
+    static let baseLayers = ["NaturalEarth", "ArcGis", "VersaTiles", "OSM", "BlackMarble"]
     static let terrains = ["None", "ReEarth"]
     static let scenes = ["3D", "2D", "Sky"]
 
@@ -198,6 +210,7 @@ enum LinkCodec {
         Field("unseen", \.unseen, .enumeration),
         Field("camera", \.camera, .enumeration),
         Field("pixelratio", \.pixelRatio, .ratioOrNative(PixelRatioLadder.range)),
+        Field("framerate", \.frameRate, .enumeration),
         Field("time", \.time, .timestamp),
     ]
 
@@ -549,13 +562,6 @@ public struct Link: Sendable, Hashable {
         let query = query.string
         let path = "/" + (preset ?? "") + (query.isEmpty ? "" : "?" + query)
         return URL(string: path, relativeTo: site)?.absoluteURL ?? site
-    }
-}
-
-extension LinkState {
-    /// The imagery providers `layers` names, in order, less their opacities.
-    var layerProviders: [String] {
-        layers.compactMap { parseLayer($0)?.provider }
     }
 }
 

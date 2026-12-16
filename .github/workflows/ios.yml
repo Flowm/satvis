@@ -55,6 +55,6 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm ci
-      # Xcode Cloud runs the UI tests on a simulator.
+      # The UI tests only compile here; no CI runs them (Xcode Cloud only archives).
       - name: Check the native apps and build the UI tests
         run: make -C ios check

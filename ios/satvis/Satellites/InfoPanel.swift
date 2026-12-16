@@ -28,6 +28,9 @@ struct InfoPanel: View {
 
     private var subtitleApart: Bool { sizeClass == .compact }
 
+    /// Why an old element set's notice matters, the web app's tooltip on it.
+    private static let drift: LocalizedStringKey = "Only the latest element set is kept, so positions far from its epoch drift by kilometres to thousands of kilometres."
+
     private var propagator: SGP4Propagator? { try? SGP4Propagator(entry.record.meanElements) }
 
     var body: some View {
@@ -60,7 +63,8 @@ struct InfoPanel: View {
                                 latest: latestPasses)
                         default:
                             PassesSections(
-                                subject: .satellite(entry), clock: session.clock, passes: session.passes, recorded: recorded, replay: session.replay)
+                                subject: .satellite(entry), clock: session.clock, passes: session.passes, recorded: recorded, replay: session.replay,
+                                scroller: scroller)
                         }
                     }
                     .raisedRows()
@@ -86,7 +90,8 @@ struct InfoPanel: View {
                             Label(notice, systemImage: "exclamationmark.triangle")
                                 .font(.panelNote)
                                 .foregroundStyle(Color.panelAmber)
-                                .accessibilityHint("Only the latest element set is kept, so positions far from its epoch drift by kilometres to thousands of kilometres.")
+                                .accessibilityHint(Self.drift)
+                                .help(Self.drift)
                                 .padding(.horizontal, 16)
                                 .padding(.bottom, 12)
                         }
@@ -201,7 +206,7 @@ struct InfoPanel: View {
                 SatelliteModelView(modelFile: modelFile, name: entry.name, context: session.closeUpContext)
                     .listRowInsets(EdgeInsets())
             } footer: {
-                Text("Drag to turn, pinch to zoom")
+                Text(Platform.hasTouch ? "Drag to turn, pinch to zoom" : "Drag to turn, scroll to zoom")
             }
         }
         if !facts.isEmpty {
@@ -424,6 +429,7 @@ private struct TrackButton: View {
                     session.follow(target, animated: true)
                 }
             }
+            .tooltip(isTracked ? "Stop tracking" : "Track entity")
         }
     }
 }
@@ -497,26 +503,29 @@ struct StationPanel: View {
     var body: some View {
         NavigationStack {
             let shownTab = InfoTab.resolved(tab, among: Self.tabs)
-            List {
-                Group {
-                    switch shownTab {
-                    case .location:
-                        Section {
-                            FactRow(label: "Name", value: station.displayName)
-                            FactRow(label: "Latitude", value: "\(Formats.fixed(station.latitude, 2))°")
-                            FactRow(label: "Longitude", value: "\(Formats.fixed(station.longitude, 2))°")
+            ScrollViewReader { scroller in
+                List {
+                    Group {
+                        switch shownTab {
+                        case .location:
+                            Section {
+                                FactRow(label: "Name", value: station.displayName)
+                                FactRow(label: "Latitude", value: "\(Formats.fixed(station.latitude, 2))°")
+                                FactRow(label: "Longitude", value: "\(Formats.fixed(station.longitude, 2))°")
+                            }
+                        default:
+                            PassesSections(
+                                subject: .station(station, session.catalog.activeEntries), clock: session.clock, passes: session.passes, recorded: recorded,
+                                replay: session.replay, scroller: scroller)
                         }
-                    default:
-                        PassesSections(
-                            subject: .station(station, session.catalog.activeEntries), clock: session.clock, passes: session.passes, recorded: recorded,
-                            replay: session.replay)
                     }
+                    .raisedRows()
                 }
-                .raisedRows()
-            }
-            .id(shownTab)
-            .tabBar {
-                TabPicker(tabs: Self.tabs, tab: $tab, subject: .station(station, session.catalog.activeEntries), clock: session.clock, passes: session.passes)
+                .id(shownTab)
+                .tabBar {
+                    TabPicker(
+                        tabs: Self.tabs, tab: $tab, subject: .station(station, session.catalog.activeEntries), clock: session.clock, passes: session.passes)
+                }
             }
             .panelList()
             .alertNotice(session.alerts)
@@ -634,6 +643,7 @@ struct StationPanel: View {
     /// Where to look from.
     @ViewBuilder private var skyActions: some View {
         Button("View the sky from here", image: .lucideTelescope) { session.enterSky(at: station.id) }
+            .tooltip("View the sky from here")
         TrackButton(session: session, target: .station(station.id))
     }
 }
@@ -663,6 +673,7 @@ private struct AlertButton: View {
                 }
             }
         }
+        .tooltip(isOn ? "Stop notifying" : "Notify for upcoming passes")
         .alert("Ground station required", isPresented: $needsStation) {
             Button("OK", role: .cancel) {}
         } message: {
