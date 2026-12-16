@@ -147,7 +147,9 @@ The individual panels live with the views and models for their features in
   preset's defaults, `SceneState` turns that into the app's terms and back, and
   `Session.open` applies it, replacing what is shown; `Session.link` writes the
   view back. Parameters the app does not honour (`surface`, `msaa`…) are kept as
-  they came and written into every link it makes. Past a component's budget it
+  they came and written into every link it makes, and so are the layers it does
+  not draw (`MapLayers`): overlays, opacities, and the OSM and ArcGIS base maps,
+  for which it draws the preset's. Past a component's budget it
   switches off once, on the crossing, as on the web (ADR 0001,
   `ComponentBudgets`); switched back on, labels draw at any count, a quad per
   glyph from one glyph atlas (`LabelText`). Sharing is the Bookmarks sheet's,

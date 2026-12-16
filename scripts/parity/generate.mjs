@@ -473,12 +473,15 @@ try {
   const codec = await runner.import("/src/modules/util/urlCodec.ts");
   const { parseQuery, stringifyQuery } = await runner.import("vue-router");
   const { PIXEL_RATIO_RANGE, FRAME_RATES, FPS_PANELS, BENCHMARK_MODES, offeredPixelRatio, pixelRatioValue, pixelRatiosFor } = await runner.import("/src/config/rendering.ts");
+  const { imageryProviderNames, baseLayerNames } = await runner.import("/src/modules/CesiumLayerProviders.ts");
   const { UNSEEN_MODES } = await runner.import("/src/modules/util/visibility.ts");
   const { CAMERA_MODES } = await runner.import("/src/config/viewModes.ts");
   const { STAR_MAPS } = await runner.import("/src/config/starMaps.ts");
   const vocabulary = {
     components: ["Point", "Label", "Orbit", "Orbit track", "Ground track", "Ground track fan", "Sensor cone", "3D model", "Ground station link"],
-    layers: ["NaturalEarth", "VersaTiles", "BlackMarble"],
+    // The registry whole: the app draws three of the base maps, and a link keeps the rest.
+    layers: imageryProviderNames(),
+    baseLayers: baseLayerNames(),
     terrain: ["None", "ReEarth"],
     // Whole, Tycho1K included: the app draws it as DeepStar1K, and a link keeps it.
     stars: [...STAR_MAPS],
@@ -691,6 +694,8 @@ try {
     ["default", "framerate=max&pixelratio=1"],
     ["default", "framerate=30&fps=true"],
     ["default", "framerate=120"],
+    ["default", "layers=OSM_0.5,Tiles,Nextrad_0.3"],
+    ["default", "layers=Tiles,VersaTiles_0.5,Offline"],
     ["default", "sats=Caf%C3%A9+1,%E2%9C%93&track=a%26b%3Dc%23d"],
     ["demo", ""],
     ["demo", "tags=GNSS"],
@@ -729,6 +734,35 @@ try {
     }
     const { patch, invalid } = codec.decode(ownedQuery, schema, defaults);
     return { preset, query, state: patch, invalid, written: stringifyQuery({ ...foreign, ...codec.encode(patch, defaults, schema) }) };
+  });
+  // What the store keeps of a link's layers (`setLayers`), and what choosing a base
+  // map in the Map panel leaves of them (`setBaseLayer`).
+  const { createPinia, setActivePinia } = await runner.import("pinia");
+  const { useCesiumStore } = await runner.import("/src/stores/cesium.ts");
+  setActivePinia(createPinia());
+  const cesiumStore = useCesiumStore();
+  const LAYER_STACKS = [
+    [],
+    ["NaturalEarth"],
+    ["OSM"],
+    ["Tiles"],
+    ["NaturalEarth", "VersaTiles_0.5", "BlackMarble"],
+    ["BlackMarble", "OSM"],
+    ["OSM_0.5", "Tiles", "Nextrad_0.3"],
+    ["Tiles", "VersaTiles_0.5", "Nextrad"],
+    ["Bogus", "VersaTiles_2", "BlackMarble_0.25", "Tiles_x"],
+  ];
+  const layerStacks = LAYER_STACKS.map((named) => {
+    cesiumStore.setLayers(named);
+    const layers = [...cesiumStore.layers];
+    const withBase = Object.fromEntries(
+      ["NaturalEarth", "BlackMarble"].map((base) => {
+        cesiumStore.setLayers(named);
+        cesiumStore.setBaseLayer(base);
+        return [base, [...cesiumStore.layers]];
+      }),
+    );
+    return { named, layers, withBase };
   });
 
   const hourAngles = HOUR_ANGLE_INSTANTS.map((instant) => ({ instant, radians: greenwichHourAngle(Date.parse(instant)) }));
@@ -1566,7 +1600,7 @@ try {
     bookmarks: { now: BOOKMARK_NOW, summaries, ages, openedLimit: bookmarks.OPENED_LIMIT },
     // Each case is [lodSets index, diameter, current level, level].
     modelLevels: { hysteresis: MODEL_LEVEL_HYSTERESIS, lodSets: LOD_SETS, cases: modelLevels },
-    links: { vocabulary, presets: PRESETS, defaults: globalDefaults, fieldKinds, cases: links, sanitized, pixelRatioLadders },
+    links: { vocabulary, presets: PRESETS, defaults: globalDefaults, fieldKinds, cases: links, sanitized, pixelRatioLadders, layerStacks },
     imagery,
     granules,
     passImagery: passImageryCases,

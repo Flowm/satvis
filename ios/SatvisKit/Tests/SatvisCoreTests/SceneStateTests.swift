@@ -40,8 +40,8 @@ import Testing
                 pixelRatio: "1.5", time: time,
                 foreign: SceneState.Foreign(LinkQuery(parsing: "embed&surface=OsmBuildings&framems=16"))),
             SceneState(activation: Activation(enabledTags: []), components: [], stations: [munich], sky: true, observer: munich),
-            SceneState(frameRate: .thirty),
-            SceneState(frameRate: .max),
+            SceneState(layers: ["BlackMarble_0.5", "Tiles", "Nextrad_0.3"], frameRate: .thirty),
+            SceneState(layers: ["OSM", "Tiles"], frameRate: .max),
         ]
         for presetDefaults in [[:], ["tags": "GNSS", "elements": "Point,Orbit,Ground track", "overpass": "swath", "layers": "VersaTiles"]] {
             for view in views {
@@ -99,6 +99,29 @@ import Testing
         #expect(written(read("stars=Tycho1K")) == "")
         #expect(written(read("stars=DeepStar1K")) == "stars=DeepStar1K")
         #expect(written(SceneState(starMap: .deepStar2K)) == "stars=DeepStar2K")
+    }
+
+    // A web link's overlays, opacities and base maps the app does not draw stay in the
+    // links it writes; it draws its own base map, or none.
+    @Test func keepsTheLayersItDoesNotDrawAsTheLinkNamedThem() {
+        let read = { (query: String) in SceneState.read(LinkQuery(parsing: query), presetDefaults: [:]).scene }
+        let overlays = read("layers=VersaTiles_0.5,Nextrad,Tiles_0.3")
+        #expect(overlays.layers.drawnBase == .versaTiles)
+        #expect(written(overlays) == "layers=VersaTiles_0.5,Nextrad,Tiles_0.3")
+        var chosen = overlays
+        chosen.layers = overlays.layers.withBase(.blackMarble)
+        #expect(written(chosen) == "layers=BlackMarble,Nextrad,Tiles_0.3")
+
+        let streets = read("layers=OSM_0.5,Tiles")
+        #expect(streets.layers.drawnBase == nil)
+        #expect(written(streets) == "layers=OSM_0.5,Tiles")
+        #expect(read("layers=Tiles").layers.drawnBase == nil)
+        #expect(written(read("layers=Tiles")) == "layers=Tiles")
+        #expect(written(read("layers=")) == "layers=")
+        #expect(written(read("layers=NaturalEarth_0.3")) == "layers=NaturalEarth_0.3")
+        // The last base map wins, as the web app's store has it; an unknown one is lost.
+        #expect(written(read("layers=BlackMarble,Tiles,OSM,Bogus")) == "layers=Tiles,OSM")
+        #expect(written(read("layers=Bogus")) == "")
     }
 
     // `framerate` is the Graphics panel's, as on the web; 120 is no rate a link names.
@@ -229,6 +252,7 @@ import Testing
             #expect(scene.terrain == (want["terrain"] as? String == "ReEarth"), "\(label)")
             #expect(scene.time.map(minuteISO) == want["time"] as? String, "\(label)")
             #expect(scene.frameRate.rawValue == want["framerate"] as? String, "\(label)")
+            #expect(scene.layers == MapLayers(want["layers"] as! [String]), "\(label)")
             // Written and read again, it is the same scene.
             let link = scene.link(preset: nil, presetDefaults: preset, overBudget: [], sharing: false)
             #expect(SceneState.read(link.query, presetDefaults: preset).scene == scene, "\(label)")

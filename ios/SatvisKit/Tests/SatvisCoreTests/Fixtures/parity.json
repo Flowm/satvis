@@ -9977,7 +9977,18 @@
       ],
       "layers": [
         "NaturalEarth",
+        "ArcGis",
         "VersaTiles",
+        "OSM",
+        "BlackMarble",
+        "Tiles",
+        "Nextrad"
+      ],
+      "baseLayers": [
+        "NaturalEarth",
+        "ArcGis",
+        "VersaTiles",
+        "OSM",
         "BlackMarble"
       ],
       "terrain": [
@@ -10414,11 +10425,15 @@
             ]
           },
           {
-            "raw": "OSM"
+            "raw": "OSM",
+            "value": [
+              "OSM"
+            ]
           },
           {
             "raw": "OSM,BlackMarble",
             "value": [
+              "OSM",
               "BlackMarble"
             ]
           },
@@ -10428,6 +10443,7 @@
           {
             "raw": "Tiles,NaturalEarth_0.3",
             "value": [
+              "Tiles",
               "NaturalEarth_0.3"
             ]
           }
@@ -10448,7 +10464,8 @@
           {
             "input": [
               "OSM"
-            ]
+            ],
+            "value": "OSM"
           },
           {
             "input": [
@@ -12051,6 +12068,77 @@
       },
       {
         "preset": "default",
+        "query": "layers=OSM_0.5,Tiles,Nextrad_0.3",
+        "state": {
+          "elements": [
+            "Point",
+            "Label"
+          ],
+          "sats": [],
+          "xsats": [],
+          "tags": [
+            "Weather"
+          ],
+          "gs": [],
+          "track": "",
+          "overpass": "elevation",
+          "layers": [
+            "OSM_0.5",
+            "Tiles",
+            "Nextrad_0.3"
+          ],
+          "imagery": [],
+          "replay": "",
+          "replaylayer": "",
+          "terrain": "None",
+          "stars": "Tycho1K",
+          "scene": "3D",
+          "unseen": "dim",
+          "camera": "Fixed",
+          "pixelratio": "native",
+          "framerate": "60",
+          "time": null
+        },
+        "invalid": [],
+        "written": "layers=OSM_0.5,Tiles,Nextrad_0.3"
+      },
+      {
+        "preset": "default",
+        "query": "layers=Tiles,VersaTiles_0.5,Offline",
+        "state": {
+          "elements": [
+            "Point",
+            "Label"
+          ],
+          "sats": [],
+          "xsats": [],
+          "tags": [
+            "Weather"
+          ],
+          "gs": [],
+          "track": "",
+          "overpass": "elevation",
+          "layers": [
+            "Tiles",
+            "VersaTiles_0.5"
+          ],
+          "imagery": [],
+          "replay": "",
+          "replaylayer": "",
+          "terrain": "None",
+          "stars": "Tycho1K",
+          "scene": "3D",
+          "unseen": "dim",
+          "camera": "Fixed",
+          "pixelratio": "native",
+          "framerate": "60",
+          "time": null
+        },
+        "invalid": [],
+        "written": "layers=Tiles,VersaTiles_0.5"
+      },
+      {
+        "preset": "default",
         "query": "sats=Caf%C3%A9+1,%E2%9C%93&track=a%26b%3Dc%23d",
         "state": {
           "elements": [
@@ -12530,6 +12618,172 @@
           "1.75": null,
           "2.25": "2.25",
           "native": "native"
+        }
+      }
+    ],
+    "layerStacks": [
+      {
+        "named": [],
+        "layers": [],
+        "withBase": {
+          "NaturalEarth": [
+            "NaturalEarth"
+          ],
+          "BlackMarble": [
+            "BlackMarble"
+          ]
+        }
+      },
+      {
+        "named": [
+          "NaturalEarth"
+        ],
+        "layers": [
+          "NaturalEarth"
+        ],
+        "withBase": {
+          "NaturalEarth": [
+            "NaturalEarth"
+          ],
+          "BlackMarble": [
+            "BlackMarble"
+          ]
+        }
+      },
+      {
+        "named": [
+          "OSM"
+        ],
+        "layers": [
+          "OSM"
+        ],
+        "withBase": {
+          "NaturalEarth": [
+            "NaturalEarth"
+          ],
+          "BlackMarble": [
+            "BlackMarble"
+          ]
+        }
+      },
+      {
+        "named": [
+          "Tiles"
+        ],
+        "layers": [
+          "Tiles"
+        ],
+        "withBase": {
+          "NaturalEarth": [
+            "NaturalEarth",
+            "Tiles"
+          ],
+          "BlackMarble": [
+            "BlackMarble",
+            "Tiles"
+          ]
+        }
+      },
+      {
+        "named": [
+          "NaturalEarth",
+          "VersaTiles_0.5",
+          "BlackMarble"
+        ],
+        "layers": [
+          "BlackMarble"
+        ],
+        "withBase": {
+          "NaturalEarth": [
+            "NaturalEarth"
+          ],
+          "BlackMarble": [
+            "BlackMarble"
+          ]
+        }
+      },
+      {
+        "named": [
+          "BlackMarble",
+          "OSM"
+        ],
+        "layers": [
+          "OSM"
+        ],
+        "withBase": {
+          "NaturalEarth": [
+            "NaturalEarth"
+          ],
+          "BlackMarble": [
+            "BlackMarble"
+          ]
+        }
+      },
+      {
+        "named": [
+          "OSM_0.5",
+          "Tiles",
+          "Nextrad_0.3"
+        ],
+        "layers": [
+          "OSM_0.5",
+          "Tiles",
+          "Nextrad_0.3"
+        ],
+        "withBase": {
+          "NaturalEarth": [
+            "NaturalEarth",
+            "Tiles",
+            "Nextrad_0.3"
+          ],
+          "BlackMarble": [
+            "BlackMarble",
+            "Tiles",
+            "Nextrad_0.3"
+          ]
+        }
+      },
+      {
+        "named": [
+          "Tiles",
+          "VersaTiles_0.5",
+          "Nextrad"
+        ],
+        "layers": [
+          "Tiles",
+          "VersaTiles_0.5",
+          "Nextrad"
+        ],
+        "withBase": {
+          "NaturalEarth": [
+            "NaturalEarth",
+            "Tiles",
+            "Nextrad"
+          ],
+          "BlackMarble": [
+            "BlackMarble",
+            "Tiles",
+            "Nextrad"
+          ]
+        }
+      },
+      {
+        "named": [
+          "Bogus",
+          "VersaTiles_2",
+          "BlackMarble_0.25",
+          "Tiles_x"
+        ],
+        "layers": [
+          "BlackMarble_0.25"
+        ],
+        "withBase": {
+          "NaturalEarth": [
+            "NaturalEarth"
+          ],
+          "BlackMarble": [
+            "BlackMarble"
+          ]
         }
       }
     ]

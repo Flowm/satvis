@@ -23,6 +23,7 @@ import Testing
         let vocabulary = vocabularies.compactMapValues { $0 as? [String] }
         #expect(vocabulary["components"] == LinkCodec.components)
         #expect(vocabulary["layers"] == LinkCodec.layers)
+        #expect(vocabulary["baseLayers"] == LinkCodec.baseLayers)
         #expect(vocabulary["frameRates"] == FrameRate.allCases.map(\.rawValue))
         #expect(vocabulary["terrain"] == LinkCodec.terrains)
         #expect(vocabulary["stars"] == StarMapName.allCases.map(\.rawValue))
@@ -146,6 +147,23 @@ import Testing
 }
 
 extension LinkParityTests {
+    // The store's own rule over a link's layers, and the Map panel's choice of a base
+    // map, which the app keeps whole though it draws only its own base maps.
+    @Test func keepsTheLayersAsTheWebAppsStoreDoes() throws {
+        let stacks = try #require(Self.links()["layerStacks"] as? [[String: Any]])
+        #expect(!stacks.isEmpty)
+        for stack in stacks {
+            let named = try #require(stack["named"] as? [String])
+            let layers = MapLayers(named)
+            #expect(layers.tokens == stack["layers"] as? [String], "\(named)")
+            let withBase = try #require(stack["withBase"] as? [String: [String]])
+            for (base, want) in withBase {
+                let base = try #require(BaseLayer(rawValue: base))
+                #expect(layers.withBase(base).tokens == want, "\(named) with \(base)")
+            }
+        }
+    }
+
     @Test func showsAnalyticsWhatTheWebAppShowsIt() throws {
         let cases = try #require(Self.links()["sanitized"] as? [[String: String]])
         #expect(!cases.isEmpty)

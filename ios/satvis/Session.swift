@@ -61,9 +61,20 @@ final class Session {
     let aim: SkyAim
     /// A word for the user that goes by itself: how switching the compass on went.
     private(set) var notice: String?
-    /// The globe's base map, kept in links as `layers`.
-    var baseLayer: BaseLayer = launchMap.layers.compactMap(BaseLayer.init(rawValue:)).last ?? .naturalEarth {
+    /// The imagery the view names, kept in links as `layers` as the web app's store
+    /// keeps it: base maps the app does not draw, the overlays and each opacity stay
+    /// for the links it writes (`MapLayers`).
+    private(set) var layers = launchMap.layers {
         didSet { globe.setImagery(baseLayer, site: site) }
+    }
+    /// What is drawn where `layers` names no base map the app draws: the preset's.
+    private var presetBase = BaseLayer.naturalEarth
+    /// The globe's base map, drawn opaque: the one `layers` names, else the preset's.
+    /// Chosen, it goes first in `layers`, under the overlays, in the place of the old
+    /// one and its opacity, as the web app's Map panel puts it.
+    var baseLayer: BaseLayer {
+        get { layers.drawnBase ?? presetBase }
+        set { layers = layers.withBase(newValue) }
     }
     /// The instrument imagery drawn over the base map (ADR 0020), kept in links as `imagery`.
     let instrumentImagery = InstrumentImagery()
@@ -391,7 +402,7 @@ final class Session {
             observer: observer.flatMap(passes.station).map(LinkStation.init),
             tracked: focus.trackedSatellite.flatMap { catalog.catalog.entries[$0]?.name },
             overpassMode: passes.mode,
-            layers: [baseLayer.rawValue],
+            layers: layers,
             imagery: instrumentImagery.tokens,
             replayStation: replay.station,
             replayLayer: replay.replayToken ?? "",
@@ -423,7 +434,8 @@ final class Session {
         }
         let index = catalog.index
         let preset = link.preset.flatMap { index?.presets[$0] != nil ? $0 : nil }
-        let (scene, named) = SceneState.read(link.query, presetDefaults: index?.presetDefaults(named: preset) ?? [:])
+        let presetDefaults = index?.presetDefaults(named: preset) ?? [:]
+        let (scene, named) = SceneState.read(link.query, presetDefaults: presetDefaults)
         foreign = scene.foreign
         // A link that asks for a run (ADR 0016) starts one once the globe is up,
         // and reads as the open panel from then on, so the view the run keeps,
@@ -453,9 +465,9 @@ final class Session {
             showsBenchmark = true
         }
         perform(focus.clear())
-        if let base = scene.layers.compactMap(BaseLayer.init(rawValue:)).last {
-            baseLayer = base
-        }
+        // A link naming no base map the app draws (OSM, ArcGIS) shows the preset's (ADR 0009).
+        presetBase = SceneState.read(LinkQuery(), presetDefaults: presetDefaults).scene.layers.drawnBase ?? .naturalEarth
+        layers = scene.layers
         instrumentImagery.set(scene.imagery)
         terrain = scene.terrain
         starMap = scene.starMap

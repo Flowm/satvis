@@ -27,9 +27,9 @@ public struct SceneState: Sendable, Equatable {
     public var tracked: String?
     /// How a pass is found.
     public var overpassMode: OverpassMode
-    /// The imagery a link names, by provider, in order: the app draws the last of
-    /// its base maps among them.
-    public var layers: [String]
+    /// The imagery a link names (`MapLayers`): the app draws its base map, where it
+    /// is one of its own, and keeps the rest for the links it writes.
+    public var layers: MapLayers
     /// The instrument imagery drawn on the globe, each `provider:layer` (ADR 0020).
     public var imagery: [String]
     /// The replay station's label and optional occurrence number (ADR 0023).
@@ -71,7 +71,7 @@ public struct SceneState: Sendable, Equatable {
     public init(
         activation: Activation = Activation(), components: SatelliteComponents = [.point, .label], stations: [LinkStation] = [],
         selectedStation: LinkStation? = nil, sky: Bool = false, projection: GlobeProjection = .threeD, observer: LinkStation? = nil, tracked: String? = nil,
-        overpassMode: OverpassMode = .elevation, layers: [String] = ["NaturalEarth"], imagery: [String] = [], replayStation: String = "", replayLayer: String = "",
+        overpassMode: OverpassMode = .elevation, layers: MapLayers = ["NaturalEarth"], imagery: [String] = [], replayStation: String = "", replayLayer: String = "",
         terrain: Bool = false,
         starMap: StarMapName = .tycho1K,
         unseen: UnseenMode = .dim,
@@ -200,7 +200,7 @@ public struct SceneState: Sendable, Equatable {
             observer: sky ? state.gs.first : nil,
             tracked: state.track.isEmpty ? nil : state.track,
             overpassMode: state.overpass,
-            layers: state.layerProviders,
+            layers: MapLayers(state.layers),
             imagery: state.imagery,
             replayStation: state.replay,
             replayLayer: state.replayLayer,
@@ -249,7 +249,7 @@ public struct SceneState: Sendable, Equatable {
             gs: stations,
             track: tracked ?? "",
             overpass: overpassMode,
-            layers: layers,
+            layers: layers.tokens,
             imagery: imagery,
             replay: reference,
             replayLayer: reference.isEmpty && !replayStation.isEmpty ? "" : replayLayer,

@@ -160,7 +160,10 @@ enum LinkCodec {
     /// What the app can show of each closed vocabulary. A link naming anything
     /// else loses that member, as a link from another build does on the web.
     static let components = SatelliteComponents.named.map(\.0)
-    static let layers = BaseLayer.allCases.map(\.rawValue)
+    /// The web app's whole imagery registry, in its order, for the base maps and
+    /// overlays the app does not draw to stay in its links (`MapLayers`).
+    static let layers = baseLayers + ["Tiles", "Nextrad"]
+    static let baseLayers = ["NaturalEarth", "ArcGis", "VersaTiles", "OSM", "BlackMarble"]
     static let terrains = ["None", "ReEarth"]
     static let scenes = ["3D", "2D", "Sky"]
 
@@ -560,13 +563,6 @@ public struct Link: Sendable, Hashable {
         let query = query.string
         let path = "/" + (preset ?? "") + (query.isEmpty ? "" : "?" + query)
         return URL(string: path, relativeTo: site)?.absoluteURL ?? site
-    }
-}
-
-extension LinkState {
-    /// The imagery providers `layers` names, in order, less their opacities.
-    var layerProviders: [String] {
-        layers.compactMap { parseLayer($0)?.provider }
     }
 }
 

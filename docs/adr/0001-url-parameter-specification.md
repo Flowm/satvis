@@ -119,6 +119,9 @@ The Map panel shows one basemap on radios and any number of overlays on checkbox
 `base` on the registry entry (`src/modules/CesiumLayerProviders.ts`) decides which is
 which. The optional `_<alpha>` suffix sets the layer's opacity and has no UI control.
 The accepted set comes from the registry (`imageryProviderNames`), so it cannot drift.
+The native app accepts the whole registry too, and keeps the layers it does not draw
+(overlays, opacities, the OSM and ArcGIS base maps) for the links it writes, drawing
+the preset's base map where a link names none of its own (ADR 0009).
 
 Retiring a provider is the one way this contract is not read-compatible. `?layers=Topo`
 names a removed member of a closed vocabulary, so it is dropped and the basemap falls
