@@ -32,6 +32,15 @@ const STENCIL = 6;
 
 const GROWTH_HEADROOM = 1.25;
 
+/** The last point kept by `packBetween`, at full precision, as `appendDistinct` compares it. */
+const points64 = new Float64Array(3);
+
+/** Whether two coordinates are equal as `Cartesian3.equalsEpsilon` with EPSILON10 has them; never for NaN. */
+function same(a: number, b: number): boolean {
+  const difference = Math.abs(a - b);
+  return difference <= 1e-10 || difference <= 1e-10 * Math.max(Math.abs(a), Math.abs(b));
+}
+
 /** A sample's fixed-frame metres and its seconds after the time asked for. */
 export type SampleVisitor = (x: number, y: number, z: number, seconds: number) => void;
 
@@ -335,6 +344,44 @@ export class GridPositionProperty {
     }
     positions.length = count;
     return positions;
+  }
+
+  /**
+   * `head`, then the samples from `from` to `to`, as float32 x, y, z, at most `maxPoints`,
+   * each kept only where it differs from the one before as `appendDistinct` keeps them;
+   * with the farthest from the Earth's centre in metres. An orbit track from Cartesians
+   * took a Cartesian3, a megamorphic `equalsEpsilon` and a JulianDate per sample.
+   */
+  packBetween(from: JulianDate, to: JulianDate, head: Cartesian3 | undefined, maxPoints: number): { points: Float32Array; radius: number } {
+    const first = this.#count === 0 || this.#stepSeconds <= 0 ? 0 : Math.max(this.indexAtOrAfter(from), this.#firstIndex);
+    const last =
+      this.#count === 0 || this.#stepSeconds <= 0
+        ? -1
+        : Math.min(Math.floor(JulianDate.secondsDifference(to, this.#anchor) / this.#stepSeconds), this.#firstIndex + this.#count - 1);
+    const capacity = Math.min(maxPoints, Math.max(0, last - first + 1) + (head ? 1 : 0));
+    const points = new Float32Array(capacity * 3);
+    let written = 0;
+    let radiusSquared = 0;
+    const a = this.#positions;
+    // The head first, then the samples; index first - 1 stands for the head.
+    for (let index = head ? first - 1 : first; (index < first || index <= last) && written < capacity; index += 1) {
+      const at = (index - this.#firstIndex) * 3;
+      const x = index < first ? head!.x : (a[at] as number);
+      const y = index < first ? head!.y : (a[at + 1] as number);
+      const z = index < first ? head!.z : (a[at + 2] as number);
+      if (written > 0 && same(points64[0]!, x) && same(points64[1]!, y) && same(points64[2]!, z)) {
+        continue;
+      }
+      points[written * 3] = x;
+      points[written * 3 + 1] = y;
+      points[written * 3 + 2] = z;
+      points64[0] = x;
+      points64[1] = y;
+      points64[2] = z;
+      written += 1;
+      radiusSquared = Math.max(radiusSquared, x * x + y * y + z * z);
+    }
+    return { points: written * 3 === points.length ? points : points.subarray(0, written * 3), radius: Math.sqrt(radiusSquared) };
   }
 
   /** Calls `visit` with each sample in order and its seconds after `time`, allocating nothing. */

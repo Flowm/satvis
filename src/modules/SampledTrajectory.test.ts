@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { drawablePositions } from "@/modules/util/drawablePositions";
 import { createSatrec, parseGpPayload, type GpRecord } from "@/modules/util/gp";
 import { OrbitRotations } from "@/modules/util/OrbitRotations";
-import { BatchedLine } from "@/modules/util/PolylineBatch";
+import { BatchedLine, POINTS_PER_SLOT } from "@/modules/util/PolylineBatch";
 import { InlineSampleSource, type SampleChunk, type TrajectorySampler } from "@/modules/util/sampleSource";
 
 import Orbit from "./Orbit";
@@ -153,6 +153,21 @@ describe("SampledTrajectory", () => {
       trajectory.positionsForTrack(JulianDate.addSeconds(start, 120, new JulianDate()), scratch);
       expect(line.points).toEqual(new BatchedLine(expected).points);
     }
+  });
+
+  test("packs the track as the Cartesians would be packed, on the grid and at its edges", async () => {
+    const { trajectory, periodSeconds } = issTrajectory();
+    await trajectory.ensure(T0);
+    for (const seconds of [0, 17, 45, 1234.5, periodSeconds * 3, -periodSeconds * 100]) {
+      const start = JulianDate.addSeconds(T0, seconds, new JulianDate());
+      const expected = new BatchedLine(trajectory.positionsForTrack(start));
+      const packed = trajectory.packedTrack(start, POINTS_PER_SLOT - 1)!;
+      expect(packed.points, `at ${seconds} s`).toEqual(expected.points);
+      expect(packed.radius).toBeCloseTo(expected.radius, 3);
+    }
+    // Cut short as a batch cuts it.
+    const start = JulianDate.addSeconds(T0, 45, new JulianDate());
+    expect(trajectory.packedTrack(start, 10)!.points).toEqual(new BatchedLine(trajectory.positionsForTrack(start)).points.subarray(0, 30));
   });
 
   // Callers see this from the position count alone; a degenerate pair stopped Cesium's

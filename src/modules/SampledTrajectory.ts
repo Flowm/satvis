@@ -8,6 +8,7 @@ import "@/modules/util/CesiumSampledPositionRawValueAccess";
 import { appendDistinct, drawablePositions } from "@/modules/util/drawablePositions";
 import { GridPositionProperty, type SampleVisitor } from "@/modules/util/GridPositionProperty";
 import type { OrbitRotations } from "@/modules/util/OrbitRotations";
+import { BatchedLine, type PackedPoints } from "@/modules/util/PolylineBatch";
 import type { SampleChunk, TrajectorySampler } from "@/modules/util/sampleSource";
 import { trajectoryWindow } from "@/modules/util/trajectoryWindow";
 
@@ -279,6 +280,26 @@ export class SampledTrajectory {
     const samples = this.#grid?.positionsBetween(start, end, scratch) ?? (this.#data.fixed?.getRawValues(start, end) as Cartesian3[] | undefined);
     return drawablePositions(samples ?? [], this.position(start));
   }
+
+  /**
+   * `positionsForTrack`'s points packed for a batch, at most `maxPoints`: straight from the
+   * grid where there is one.
+   */
+  packedTrack(start: JulianDate, maxPoints: number): PackedPoints | undefined {
+    const grid = this.#grid;
+    if (!this.#data) return undefined;
+    if (!grid) {
+      const positions = this.positionsForTrack(start);
+      return new BatchedLine(positions.slice(0, maxPoints));
+    }
+    const end = JulianDate.addSeconds(start, this.#orbit.orbitalPeriod * 60, SampledTrajectory.#trackEnd);
+    return grid.packBetween(start, end, grid.getValue(start, SampledTrajectory.#trackHead), maxPoints);
+  }
+
+  /** Reused by `packedTrack`, which keeps neither. */
+  static readonly #trackEnd = new JulianDate();
+
+  static readonly #trackHead = new Cartesian3();
 
   /** Each fixed-frame sample of the window and its seconds after `time`, for the render pacer. */
   forEachSample(time: JulianDate, visit: SampleVisitor): void {

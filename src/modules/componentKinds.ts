@@ -43,7 +43,7 @@ import { MIN_DRAWABLE_POSITIONS } from "@/modules/util/drawablePositions";
 import { GroundTrack, type GroundTrackBatch, RIBBON_COLOR } from "@/modules/util/GroundTrackBatch";
 import { satellitePath } from "@/modules/util/MapPathVisualizer";
 import { OrbitRotations } from "@/modules/util/OrbitRotations";
-import { BatchedLine, type PolylineBatch } from "@/modules/util/PolylineBatch";
+import { BatchedLine, MAX_LINE_FLOATS, type PolylineBatch } from "@/modules/util/PolylineBatch";
 
 import {
   coneDescription,
@@ -445,12 +445,11 @@ function fitsDrawing(component: Component, host: ComponentHost): boolean {
 }
 
 /** BatchedLine copies its points before the next satellite reuses them. */
-const trackSamples: Cartesian3[] = [];
 const orbitSamples = { loop: [] as Cartesian3[], positions: [] as Cartesian3[], rotations: new OrbitRotations() };
 
 function orbitTrackLine(host: ComponentHost, time: JulianDate): BatchedLine | undefined {
-  const positions = host.props.trajectory.positionsForTrack(time, trackSamples);
-  return positions.length >= MIN_DRAWABLE_POSITIONS ? new BatchedLine(positions) : undefined;
+  const packed = host.props.trajectory.packedTrack(time, MAX_LINE_FLOATS / 3);
+  return packed && packed.points.length >= MIN_DRAWABLE_POSITIONS * 3 ? new BatchedLine(packed) : undefined;
 }
 
 /** Keyed by the config list, so a component without a kind is a compile error. */
