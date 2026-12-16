@@ -36,9 +36,16 @@ struct AboutView: View {
             .lucideSatellite,
             "Show points, labels, orbits, orbit tracks, ground tracks, sensor cones, 3D models and ground station links per satellite, colored by orbit class (LEO, MEO, GEO, HEO)"
         ),
-        (.lucideSearch, "Switch catalog groups on and off (Starlink, GNSS, weather, Earth observation, crewed stations), or search for a single satellite"),
+        (
+            .lucideSearch,
+            "Switch catalog groups on and off (Starlink, GNSS, weather, Earth observation, crewed stations), search for a single satellite, or add your own from a TLE or an OMM"
+        ),
         (.lucideInfo, "Select a satellite to see its orbit, its next passes over your locations and its spacecraft details: country, operator, manufacturer, bus, mass and size"),
         (.lucideCrosshair, "Track a satellite: the camera flies to it and follows it along its orbit"),
+        (
+            .lucideImages,
+            "See what weather and Earth observation satellites record: their imagery on the globe, the instruments that took it, and a replay of any pass as it was recorded"
+        ),
         (.lucideMapPin, "Save your location or any point you pick on the map, then list the upcoming passes over it and get a notification before one starts"),
         (.lucideTelescope, skyViewFeature),
         (.lucideEye, "See which satellites you could spot: the sky view dims those in Earth's shadow, too far away or in a daylit sky"),
