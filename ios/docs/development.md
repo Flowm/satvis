@@ -84,6 +84,12 @@ when changing `PassFinder`.
 - **Gestures or screenshots fail on an open Duo.** App-wide gestures and
   `XCUIScreen.main` reach the dark cover. Gesture on `app.windows.firstMatch`
   and choose the screen matching the window as `StoreScreenshots` does.
+- **A sheet's Close or More is missing on a closed Duo.** Its toolbar sits in
+  a column beside the sheet, outside the navigation bar. Find it with
+  `toolbarButton`. A row hanging off the window's edge fails `isHittable`
+  instead of answering false, which a list on an open Duo can leave.
+- **A test that undoes by shaking stops at a tip.** A simulator's first shake
+  shows the three-finger gesture tip, which holds the undo until dismissed.
 - **Mac benchmark output is missing.** AppKit buffers output until exit.
   Use `open -n --env NSUnbufferedIO=YES --env SATVIS_BENCHMARK=print --stdout <file> <app>`.
   Keep the window uncovered so the globe draws frames. The benchmark can
