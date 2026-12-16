@@ -1,14 +1,10 @@
 import Foundation
 
-/// The view's changes as the web app's history keeps them (ADR 0001, Writing): a
-/// change to what a link carries is a step Undo takes back, as Back does on the web,
-/// and Redo takes again; one that moves only the clock, or the replay's layer as the
-/// catalog finds it, changes the step it is on instead. A link opened is one step,
-/// however long it takes to show. The steps themselves are kept by the system's undo
-/// manager, which takes them back and forth.
+/// The view's changes as the web app's history keeps them (ADR 0001, Writing), as steps
+/// for the system's undo manager: a change to what a link carries pushes one, as on the
+/// web; one that moves only the clock or the replay's layer replaces the step it is on.
 public struct ViewHistory: Sendable {
-    /// A view to go back to, and what leaving it did, which the menu names
-    /// ("Undo Track").
+    /// A view to go back to, and the menu's name for leaving it ("Undo Track").
     public struct Step: Sendable, Hashable {
         /// With the time its clock showed as it was left.
         public var link: Link
@@ -30,11 +26,10 @@ public struct ViewHistory: Sendable {
 
     public init() {}
 
-    /// The view shown is `view` now, without its time, and the clock `clock`: the
-    /// step back to the view before, at the time its clock showed at `real`, the
-    /// wall clock's milliseconds, if the change makes one. A link's stations that
-    /// leave it as they are `saved` among the user's own make none: nothing on
-    /// screen changes, and no step back could take them out again (ADR 0009).
+    /// Records `view`, shown now without its time, and `clock`: the step back to the
+    /// view before, at its clock's time at `real` in wall-clock milliseconds, if any.
+    /// Stations that leave the link as they are `saved` make none: nothing on screen
+    /// changes, and no step back could take them out again (ADR 0009).
     public mutating func record(_ view: Link, clock: SimulationClock, at real: Double, saved: [LinkStation] = []) -> Step? {
         defer { shown = (view, clock) }
         guard let shown else {
@@ -54,9 +49,8 @@ public struct ViewHistory: Sendable {
         }
     }
 
-    /// The links being opened are shown: the step back to the view they left,
-    /// unless `makesStep` is false, as for a step taken back, which the undo manager
-    /// has its own way back from.
+    /// The links being opened are shown: the step back to the view they left, unless
+    /// `makesStep` is false, as for an undo, whose redo the undo manager keeps itself.
     public mutating func endOpening(_ view: Link, clock: SimulationClock, makesStep: Bool) -> Step? {
         defer {
             shown = (view, clock)
@@ -89,8 +83,7 @@ public struct ViewHistory: Sendable {
         return moved
     }
 
-    /// Whether `after` differs from `before` only by stations gone from `gs` that are
-    /// among `saved`, compared as the link writes them.
+    /// Whether `after` only drops `gs` stations that are `saved`, compared as written.
     static func onlySaves(from before: Link, to after: Link, saved: [LinkStation]) -> Bool {
         let written = { (stations: [LinkStation]) in stations.compactMap { FieldKind<[LinkStation]>.stations.format([$0]) } }
         let parsed = { (link: Link) in written(link.query["gs"].flatMap(FieldKind<[LinkStation]>.stations.parse) ?? []) }
@@ -103,9 +96,7 @@ public struct ViewHistory: Sendable {
     /// once the catalog loads.
     static let replaced: Set<String> = ["replaylayer"]
 
-    /// What the menu calls a change: entering or leaving the sky view, or the
-    /// projection, where that moved; else tracking; else what the panels call what
-    /// moved; else a change of view.
+    /// What the menu calls a change.
     static func name(_ moved: Set<String>, from before: Link, to after: Link) -> String {
         if moved.contains("scene") {
             let (old, new) = (before.query["scene"], after.query["scene"])

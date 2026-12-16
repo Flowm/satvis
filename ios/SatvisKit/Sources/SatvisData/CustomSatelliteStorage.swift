@@ -1,9 +1,8 @@
 import Foundation
 import SatvisCore
 
-/// The custom satellites, kept on the device and synced nowhere, as the web app keeps
-/// them per browser (ADR 0014): one GP payload in Application Support, and in the
-/// user's backups, since an element set of the user's own cannot be fetched again.
+/// The custom satellites, on the device only as on the web (ADR 0014): a GP payload in
+/// Application Support, so backups hold what cannot be fetched again.
 public struct CustomSatelliteStorage: Sendable {
     public let file: URL
 

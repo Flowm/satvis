@@ -4,8 +4,7 @@ import simd
 
 @testable import SatvisCore
 
-/// What the web app's custom satellites dialog makes of each paste
-/// (scripts/parity/generate.mjs).
+/// What the web app makes of each paste (scripts/parity/generate.mjs).
 private struct CustomParity: Decodable {
     struct Satellite: Decodable {
         let name: String
@@ -57,7 +56,6 @@ private struct CustomParity: Decodable {
         }
     }
 
-    // Kept as a GP payload and read back, a satellite is the one that was added.
     @Test func readsBackWhatItKept() throws {
         let parity = try CustomParity.load()
         let satellites = parity.cases.flatMap { CustomSatellites.parse($0.text).satellites }
@@ -76,8 +74,6 @@ private struct CustomParity: Decodable {
         #expect(!CustomSatellites.nameFitsLink("MY ISS \u{FFFD}"))
     }
 
-    // Its NORAD id and its name may be a catalog satellite's: its entry is its own,
-    // under the Custom tag.
     @Test func standsBesideACatalogSatelliteOfItsNumberAndName() throws {
         let iss = try #require(Parity.records().first { $0.name == "ISS (ZARYA)" })
         let custom = CustomSatellites.parse("ISS (ZARYA)\n\(Self.line1)\n\(Self.line2)").satellites
@@ -94,14 +90,12 @@ private struct CustomParity: Decodable {
         // The search lists a name once, the custom satellite rather than the group's.
         #expect(catalog.search("25544").entries.map(\.id) == [id])
 
-        // A group loaded again leaves it alone.
         catalog.add([iss], tags: ["Stations"], group: "stations")
         catalog.add([], tags: ["Stations"], group: "stations")
         #expect(catalog.entries.keys.sorted() == [id])
     }
 
-    // Set again, the custom satellites replace those before: one gone leaves, one
-    // of a name kept takes its new elements under its id.
+    // One gone leaves; one of a name kept takes its new elements under its id.
     @Test func replacesTheCustomSatellites() throws {
         let first = CustomSatellites.parse("A\n\(Self.line1)\n\(Self.line2)\nB\n\(Self.line1)\n\(Self.line2)").satellites
         let moved = CustomSatellites.parse("B\n\(Self.line1)\n\(Self.line2.replacingOccurrences(of: "329.3296", with: "100.0000"))").satellites
@@ -118,8 +112,7 @@ private struct CustomParity: Decodable {
         #expect(catalog.entries.isEmpty)
     }
 
-    // A custom satellite removed is gone: no other satellite of its number follows on
-    // from it, and it follows on from none.
+    // A custom satellite neither has a successor of its number nor is one.
     @Test func neitherHasNorIsASuccessor() throws {
         let iss = try #require(Parity.records().first { $0.name == "ISS (ZARYA)" })
         let custom = CustomSatellites.parse("MY ISS\n\(Self.line1)\n\(Self.line2)").satellites
@@ -132,7 +125,6 @@ private struct CustomParity: Decodable {
         #expect(catalog.entry(orSuccessorOf: Catalog.id(of: iss)) == nil)
     }
 
-    // Each is drawn with its own window, beside the catalog satellite of its number.
     @Test func isSampledApartFromACatalogSatelliteOfItsNumber() async throws {
         let iss = try #require(Parity.records().first { $0.name == "ISS (ZARYA)" })
         // The same element set, but half an orbit on.

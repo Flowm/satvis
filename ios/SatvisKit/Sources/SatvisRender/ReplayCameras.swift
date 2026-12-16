@@ -78,9 +78,8 @@ extension TrackingCamera {
 }
 
 extension OrbitCamera {
-    /// The free camera a held pose leaves behind: the same view, about the place it
-    /// looks at on the ellipsoid, its roll dropped. Where it looks past the Earth,
-    /// straight down on the point under the eye, as far from it, the screen's up kept.
+    /// The free camera a held pose leaves behind: the same view less its roll, about where it
+    /// meets the ellipsoid; past the Earth, straight down on the point under the eye.
     static func facing(_ pose: CameraPose) -> OrbitCamera {
         if let distance = distanceToEllipsoid(from: pose.position, along: -pose.back) {
             var camera = OrbitCamera(pose: pose, pivotDistance: distance)

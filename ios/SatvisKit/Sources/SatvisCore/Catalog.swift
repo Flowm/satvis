@@ -25,9 +25,8 @@ public struct Catalog: Sendable {
 
     public init() {}
 
-    /// An entry's id, `satnum|name`: the web app's identity. A custom satellite's has a
-    /// prefix of its own, so that it is an entry beside a group's of its name and
-    /// number, with its own window, passes and place on the globe (ADR 0014).
+    /// An entry's id, `satnum|name`: the web app's identity. A custom satellite's prefix
+    /// sets it apart from a group's entry of its name and number (ADR 0014).
     public static func id(of record: GPRecord) -> String {
         record.isCustom ? "\(CustomSatellites.idPrefix)\(record.satnum)|\(record.name)" : "\(record.satnum)|\(record.name)"
     }
@@ -157,8 +156,7 @@ public struct Catalog: Sendable {
         return changed
     }
 
-    /// The custom satellites, in place of those set before: entries under the
-    /// `Custom` tag that no group serves. Whether anything changed.
+    /// Replaces the custom satellites, which no group serves; whether anything changed.
     @discardableResult
     public mutating func setCustom(_ satellites: [CustomSatellite]) -> Bool {
         var next: [String: CatalogEntry] = [:]
@@ -199,12 +197,10 @@ public struct Catalog: Sendable {
         entriesByName { $0.tags.contains(tag) }
     }
 
-    /// What the browser's search box finds, as the web app's: of `tags`, those that
-    /// hold the query, then the satellites whose "NAME SATNUM" does, ignoring case, so
-    /// "2554" finds 25544. One satellite a name, as a name is what switches one on.
-    /// None that only `searchOnly` tags carry when another entry of its catalog
-    /// number has a group row: a group can rename a satellite a search-only group
-    /// also serves, which the catalog then holds under both names.
+    /// What the browser's search box finds, as the web app's: the `tags` that hold the
+    /// query, then the satellites whose "NAME SATNUM" does, ignoring case, one a name,
+    /// as a name switches one on. None that only `searchOnly` tags carry when a group
+    /// row has its number: a group can rename it, and the catalog holds both names.
     public func search(_ query: String, tags: [String] = [], searchOnly: Set<String> = []) -> CatalogMatches {
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         guard !needle.isEmpty else {
@@ -221,8 +217,7 @@ public struct Catalog: Sendable {
             let pickable = Set(entries.values.lazy.filter { searchOnlySatnums.contains($0.satnum) && !isSearchOnly($0) }.map(\.satnum))
             found.removeAll { isSearchOnly($0) && pickable.contains($0.satnum) }
         }
-        // A name once, a custom satellite's before a group's, as the web app's
-        // catalog takes custom satellites in first.
+        // A custom satellite's name wins, as the web app's catalog takes them in first.
         let customNames = Set(found.lazy.filter(\.record.isCustom).map(\.name))
         found.removeAll { !$0.record.isCustom && customNames.contains($0.name) }
         var names = Set<String>()
@@ -231,8 +226,7 @@ public struct Catalog: Sendable {
     }
 }
 
-/// What the browser's search finds (`Catalog.search`), the groups before the
-/// satellites, as the web app lists them.
+/// What `Catalog.search` finds: groups, then satellites, as the web app lists them.
 public struct CatalogMatches: Sendable, Equatable {
     /// The tags that hold the query, in the order they were given.
     public var tags: [String]

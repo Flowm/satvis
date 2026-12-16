@@ -47,8 +47,7 @@ final class PassModel {
         edit { $0.update(station) }
     }
 
-    /// Moves a station, saved or a link's, keeping its name and its place
-    /// (`StationList.relocate`).
+    /// Moves a station, saved or a link's, keeping its name and place (`StationList.relocate`).
     func relocate(_ id: UUID, latitude: Double, longitude: Double) {
         edit { $0.relocate(id, latitude: latitude, longitude: longitude) }
     }

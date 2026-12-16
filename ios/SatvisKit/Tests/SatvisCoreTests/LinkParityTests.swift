@@ -147,8 +147,7 @@ import Testing
 }
 
 extension LinkParityTests {
-    // The store's own rule over a link's layers, and the Map panel's choice of a base
-    // map, which the app keeps whole though it draws only its own base maps.
+    // The web store's rule over a link's layers, and the Map panel's choice of base map.
     @Test func keepsTheLayersAsTheWebAppsStoreDoes() throws {
         let stacks = try #require(Self.links()["layerStacks"] as? [[String: Any]])
         #expect(!stacks.isEmpty)

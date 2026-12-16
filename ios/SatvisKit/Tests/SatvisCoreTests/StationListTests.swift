@@ -119,9 +119,7 @@ import Testing
         #expect(list.saved.map(\.id) == [munich.id])
     }
 
-    // Where a walk in the sky view came to rest: the station moves there, keeping
-    // its name and place, saved or a link's, and a step within the four decimals
-    // writes nothing.
+    // A sky-view walk moves its station; a step within four decimals writes nothing.
     @Test func relocatesTheStationAWalkStoodOn() {
         let storage = storage()
         var list = StationList(storage: storage)

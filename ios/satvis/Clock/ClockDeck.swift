@@ -19,16 +19,14 @@ struct ClockDeck<Accessory: View>: View {
     /// When the granule layer on has granules (ADR 0023).
     let sensed: [Overpass]
     @ViewBuilder let accessory: Accessory
-    /// Folded on a touch screen, tablets included, and open on a Mac, as the web
-    /// app's on a desktop.
+    /// Open on a Mac and folded on a touch screen, tablets included, as on the web.
     @State private var isOpen = !Platform.hasTouch
     @State private var onLadder = false
     #if os(macOS)
         /// Whether the scale row has the keyboard, rather than the globe.
         @FocusState private var scaleHasKeys: Bool
-        /// Whether the scale row can take the keyboard: only from a click until it
-        /// loses it, as the web app's. Focusable from the start, the open deck took
-        /// it as the window came up, and the globe's keys stepped the clock.
+        /// Whether the scale row may take the keyboard: from a click until it loses it.
+        /// Focusable from launch, it took the globe's keys, which then stepped the clock.
         @State private var scaleTakesKeys = false
     #endif
 
@@ -45,7 +43,7 @@ struct ClockDeck<Accessory: View>: View {
         VStack(spacing: 0) {
             controlRow
             if isOpen {
-                // One view either scale is in, so the keys stay with the row as it switches.
+                // One view for either scale, so the keys stay as the row switches.
                 ZStack {
                     if onLadder {
                         Ladder(clock: clock)
@@ -57,7 +55,6 @@ struct ClockDeck<Accessory: View>: View {
                 #if os(macOS)
                     .focusable(scaleTakesKeys)
                     .focused($scaleHasKeys)
-                    // A click gives the scale the keys, as it focuses the web app's.
                     .simultaneousGesture(
                         DragGesture(minimumDistance: 0)
                             .onChanged { _ in
@@ -76,7 +73,7 @@ struct ClockDeck<Accessory: View>: View {
                         stepScale(press.key == .rightArrow ? 1 : -1, shift: press.modifiers.contains(.shift))
                         return .handled
                     }
-                    // As on the globe, so a scrub can be played from without a click away.
+                    // As on the globe, so a scrub plays without a click away.
                     .onKeyPress(.space) {
                         clock.togglePlaying()
                         return .handled
@@ -207,8 +204,7 @@ struct ClockDeck<Accessory: View>: View {
     }
 
     #if os(macOS)
-        /// An arrow on the scale that has the keys, as on the web: the timeline by 10
-        /// minutes, an hour with Shift, the ladder by a rung.
+        /// An arrow as on the web: the timeline by 10 minutes, an hour with Shift.
         private func stepScale(_ direction: Int, shift: Bool) {
             if onLadder {
                 clock.step(rungs: direction)
@@ -475,8 +471,7 @@ private struct Ladder: View {
             .scrollPosition(id: $rung, anchor: .center)
             .contentMargins(.horizontal, (proxy.size.width - Self.rungWidth) / 2, for: .scrollContent)
             #if os(macOS)
-                // A Mac's scroll view follows a trackpad's swipe but not a mouse's
-                // drag: a rung for every rung's width the mouse moves.
+                // A Mac's scroll view follows a swipe but not a mouse's drag.
                 .simultaneousGesture(
                     DragGesture(minimumDistance: 3)
                         .onChanged { value in

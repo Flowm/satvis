@@ -15,9 +15,8 @@ struct CloseUpContext {
 }
 
 /// The model on the info panel's Spacecraft tab, as the web app's SatelliteModelView:
-/// it turns until dragged, zooms by a pinch or a Mac's scroll, and puts its view back
-/// on a button. It exists only while the tab shows, so its renderer lives no longer
-/// than it is looked at.
+/// it turns until dragged, zooms by pinch or scroll, and puts its view back on a button. It
+/// exists only while the tab shows, so its renderer lives no longer than it is looked at.
 struct SatelliteModelView: View {
     /// Path under /data/models/, from the satellite's metadata.
     let modelFile: String
@@ -138,9 +137,7 @@ private struct CloseUpMetalView {
 }
 
 #if os(macOS)
-    /// Zooms by a scroll wheel or a trackpad's two-finger scroll, as the globe does
-    /// (`ScrollZoom`) and the web app's close-up does with a mouse: SwiftUI has no
-    /// wheel gesture, only the trackpad's pinch.
+    /// Zooms by a scroll, as the globe does (`ScrollZoom`): SwiftUI has no wheel gesture.
     private final class WheelZoomingView: MTKView {
         weak var closeUp: ModelCloseUp?
 

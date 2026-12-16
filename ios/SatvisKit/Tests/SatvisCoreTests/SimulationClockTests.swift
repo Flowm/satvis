@@ -50,8 +50,7 @@ import Testing
         #expect(!clock.isOffPresent(at: start + 65_000))
     }
 
-    // The Mac's Faster and Slower: a rung at a time, from the nearest rung where a
-    // link set a speed off the ladder, and no further than its ends.
+    // The Mac's Faster and Slower, from the rung nearest a speed off the ladder.
     @Test func stepsARungAtATime() {
         var clock = SimulationClock(real: start)
         #expect(clock.multiplier(steppedBy: 1) == 2)

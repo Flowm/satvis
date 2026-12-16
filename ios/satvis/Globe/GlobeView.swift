@@ -6,8 +6,7 @@ import os
 
 private let log = Logger(subsystem: "org.frcy.app.satvis", category: "globe")
 
-/// The Metal globe, steered by drag, pinch, twist and two fingers' drag up or down,
-/// which tilts the free camera as the web app's does; what a tap, a double tap or
+/// The Metal globe, steered by drag, pinch and twist; what a tap, a double tap or
 /// a finger held still means is the caller's. The gestures are SwiftUI's, so that
 /// the controls laid over the globe, the clock deck's timeline among them, take
 /// the touches that land on them first. On a Mac the view takes the mouse, the
@@ -54,8 +53,7 @@ struct GlobeView: View {
     @GestureState private var touchedAt: CGPoint?
     /// The fingers down now.
     @GestureState private var fingersDown = 0
-    /// Where the middle of two fingers down was last, which a tilt follows up and
-    /// down; nil while fewer or more are down.
+    /// The middle of two fingers down, whose drag tilts the free camera as on the web; else nil.
     @GestureState private var pairMiddle: CGPoint?
     /// Whether the touch now down, or else the last one, opened something on hold.
     /// Kept past the lift for the tap reported once no double tap can follow.
@@ -93,7 +91,6 @@ struct GlobeView: View {
                             .onChanged { value in
                                 let delta = SIMD2(Double(value.translation.width - lastTranslation.width), Double(value.translation.height - lastTranslation.height))
                                 lastTranslation = value.translation
-                                // Two fingers tilt the free camera rather than move it, as on the web.
                                 let tilting = fingersDown >= 2 && renderer?.takesTilt == true
                                 if !wasHeld, !tilting, mayDrag(value.translation, mostFingers) {
                                     renderer?.drag(by: delta, viewSize: size)
@@ -213,15 +210,14 @@ struct GlobeView: View {
         let everyClick: () -> Void
         /// The second click of two, the iPhone's double tap.
         let doubleClick: (CGPoint, CGSize) -> Void
-        /// A right click or a click with Control held, lifted without a drag, or a
-        /// force click: the iPhone's finger held still.
+        /// A right or Control click lifted without a drag, or a force click: the iPhone's
+        /// finger held still.
         let secondaryClick: (CGPoint, CGSize) -> Void
         /// A step of a drag, then its translation so far, and the view's size.
         let drag: (_ step: SIMD2<Double>, _ translation: CGSize, _ size: CGSize) -> Void
-        /// A step down the view of a drag with the middle button or with Control
-        /// held, which tilts the globe as the web app's does, and the view's size.
+        /// A step down of a middle or Control drag: a tilt, as on the web.
         let tilt: (_ step: Double, _ size: CGSize) -> Void
-        /// Nearer for a scale above 1: a scroll, a pinch or a right drag.
+        /// Nearer for a scale above 1.
         let zoom: (Double) -> Void
         /// Clockwise, in radians.
         let rotate: (Double) -> Void
@@ -229,11 +225,9 @@ struct GlobeView: View {
         let escape: () -> Void
         /// The space bar.
         let space: () -> Void
-        /// A key of the sky view's walk down (`GlobeRenderer.pressWalkKey`), nil
-        /// for a modifier, with Shift and with a shortcut's modifiers; true where
-        /// the walk took it.
+        /// A walk key down, nil for a modifier alone; true where the walk took it.
         let walkKeyDown: (SkyWalk.Key?, _ sprint: Bool, _ shortcut: Bool) -> Bool
-        /// A key of the walk up, with Shift.
+        /// A walk key up.
         let walkKeyUp: (SkyWalk.Key, _ sprint: Bool) -> Void
         /// The keyboard went elsewhere, and the walk's keys with it.
         let keysLost: () -> Void
@@ -324,13 +318,10 @@ private final class ScaledMTKView: MTKView {
         private var downAt: CGPoint?
         private var lastAt = CGPoint.zero
         private var dragged = false
-        /// What the button now down does once it drags past the slop, as CesiumJS's
-        /// mouse does: the left turns the globe, the middle or Control tilts it, and
-        /// the right zooms.
+        /// What the button now down does once past the slop, as with CesiumJS's mouse.
         private var dragAction = DragAction.turn
-        /// Whether the button now down lifts without a drag as the globe menu: the
-        /// right button, or the left with Control held, macOS's right click. Not as
-        /// it goes down, as the web app opens it: the press may start a drag.
+        /// Whether the button now down opens the globe menu if it lifts without a drag. The
+        /// web app opens it on the press, but here the press may start a drag.
         private var liftsAsMenu = false
         /// The click now down was pressed through to a force click, and lifts as
         /// no click.
@@ -554,8 +545,7 @@ private final class ScaledMTKView: MTKView {
             pointer?.rotate(-Double(event.rotation) * .pi / 180)
         }
 
-        /// The walk's keys by their places on the keyboard (`kVK_ANSI_W`, `S`, `A`,
-        /// `D`, `E`, `Q`), not the letters they type.
+        /// Key codes by position, not letter: `kVK_ANSI_W`, `S`, `A`, `D`, `E` and `Q`.
         private static let walkKeys: [UInt16: SkyWalk.Key] = [13: .forward, 1: .back, 0: .left, 2: .right, 14: .up, 12: .down]
 
         /// Shift held, for a sprint, and Control, Option or Command, for a shortcut.
@@ -563,8 +553,8 @@ private final class ScaledMTKView: MTKView {
             (event.modifierFlags.contains(.shift), !event.modifierFlags.isDisjoint(with: [.control, .option, .command]))
         }
 
-        /// In the sky view W, A, S, D, E and Q walk (`SkyWalk`); everywhere the
-        /// arrows move the globe as a drag by `keyStep` would, + and - zoom, and
+        /// In the sky view W, A, S, D, E and Q walk (`SkyWalk`).
+        /// The arrows move the globe as a drag by `keyStep` would, + and - zoom, and
         /// Escape and the space bar are the caller's.
         override func keyDown(with event: NSEvent) {
             guard let pointer else {
@@ -602,8 +592,7 @@ private final class ScaledMTKView: MTKView {
             pointer.walkKeyUp(key, Self.walkModifiers(event).sprint)
         }
 
-        /// Shift sprints, and Control, Option or Command stops the walk, as their
-        /// shortcut's keys may come up elsewhere.
+        /// Shift sprints; a shortcut's modifier stops the walk, its keys lifting elsewhere.
         override func flagsChanged(with event: NSEvent) {
             let modifiers = Self.walkModifiers(event)
             _ = pointer?.walkKeyDown(nil, modifiers.sprint, modifiers.shortcut)
@@ -645,9 +634,7 @@ private final class ScaledMTKView: MTKView {
         /// Fields that end editing hand the keyboard back.
         private var fieldObservers: [NSObjectProtocol] = []
 
-        /// Holds the keyboard where no field has it, as the Mac's view does: Shake to
-        /// Undo and the three-finger gestures act only through a first responder,
-        /// and reach the window's undo manager (`Session.undoManager`) through this.
+        /// Where no field holds the keys: shake and three-finger undo need a first responder.
         override var canBecomeFirstResponder: Bool { true }
 
         override func didMoveToWindow() {
@@ -667,7 +654,7 @@ private final class ScaledMTKView: MTKView {
             }
             fieldObservers = [UITextField.textDidEndEditingNotification, UITextView.textDidEndEditingNotification].map { name in
                 NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                    // Once another field the tap went to has taken it, if one did.
+                    // Once a field the tap went to, if any, has taken it.
                     Task { @MainActor in self?.takeKeys() }
                 }
             }
@@ -691,8 +678,7 @@ private final class ScaledMTKView: MTKView {
 
 #if os(iOS)
     extension UIResponder {
-        /// Sent to the first responder, if there is one: whether anything holds the
-        /// keyboard is whether this is handled.
+        /// Sent to the first responder: handled only while something holds the keyboard.
         @objc fileprivate func satvisHoldsKeyboard() {}
     }
 #endif

@@ -69,7 +69,7 @@ struct ToolMenu<Tools: View>: View {
 }
 
 /// An entry of the menu column, highlighted while its panel is open. `hint` is
-/// the web app's hover text, read by VoiceOver and shown as the pointer rests on it.
+/// the web app's hover text, read by VoiceOver.
 struct ToolEntry: View {
     let title: LocalizedStringKey
     let image: ImageResource

@@ -39,8 +39,7 @@ enum Platform {
         #endif
     }
 
-    /// Whether the screen is touched rather than pointed at, as the web app's
-    /// `DeviceDetect.hasTouch` asks: an iPad with a trackpad still has touch.
+    /// The web app's `DeviceDetect.hasTouch`: true on an iPad with a trackpad too.
     static var hasTouch: Bool {
         #if os(iOS)
             true
@@ -176,9 +175,7 @@ extension View {
         #endif
     }
 
-    /// A pointer's tooltip, the web app's `title`: `help` on a Mac. Not on an iPhone
-    /// or iPad, where `help` is the accessibility hint alone, which VoiceOver would
-    /// read after a name it mostly repeats.
+    /// The web app's `title`: `help` on a Mac, not on iOS, where it is only a VoiceOver hint.
     func tooltip(_ text: some StringProtocol) -> some View {
         #if os(macOS)
             help(text)

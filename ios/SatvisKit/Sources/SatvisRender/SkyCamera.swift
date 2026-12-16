@@ -12,8 +12,7 @@ public struct SkyCamera: Sendable, Equatable {
     public var longitude: Double
     /// Metres above the ellipsoid of the ground under the observer.
     var groundHeight: Double = 0
-    /// Metres above the ground, within `eyeHeightRange`: a person holding a phone
-    /// until the walk's E and Q move it (`SkyWalk`). Not in links, as on the web:
+    /// Metres above the ground, moved by the walk's E and Q. Not in links, as on the web:
     /// passes are the same from any height.
     var eyeHeight = eyeHeightRange.lowerBound {
         didSet { eyeHeight = min(max(eyeHeight, Self.eyeHeightRange.lowerBound), Self.eyeHeightRange.upperBound) }
@@ -126,9 +125,7 @@ public struct SkyCamera: Sendable, Equatable {
         fixedPosition(latitude: latitude, longitude: longitude) + (groundHeight + eyeHeight) * frame.up
     }
 
-    /// Moves the observer `east` and `north` metres, as the web app's
-    /// `offsetObserver`: along the ellipsoid's tangent at the observer, then onto
-    /// it. The aim is kept in the observer's frame, so it faces the same way.
+    /// Moves the observer `east` and `north` metres, as the web app's `offsetObserver`.
     mutating func walk(east: Double, north: Double) {
         let (eastward, northward, _) = frame
         let moved = geodetic(fixedPosition(latitude: latitude, longitude: longitude) + east * eastward + north * northward)

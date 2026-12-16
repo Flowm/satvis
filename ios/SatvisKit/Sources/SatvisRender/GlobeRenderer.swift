@@ -427,13 +427,11 @@ public final class GlobeRenderer: NSObject, MTKViewDelegate {
         rig.levelSky()
     }
 
-    /// Called with where the sky view's observer stands once a walk with the keys
-    /// has come to rest (`SkyWalk`).
+    /// Called with where the sky view's observer stands once a walk has come to rest.
     var onSkyWalk: (@MainActor @Sendable (GeoCoordinate) -> Void)?
 
-    /// A key down for the sky view's walk (`SkyWalk.press`): `key` nil for one that
-    /// is not the walk's, `sprint` with Shift, `shortcut` with Control, Option or
-    /// Command. False outside the sky view, which takes no walking keys.
+    /// A key down for the sky view's walk (`SkyWalk.press`): `sprint` with Shift, `shortcut`
+    /// with Control, Option or Command. False outside the sky view.
     public func pressWalkKey(_ key: SkyWalk.Key?, sprint: Bool, shortcut: Bool) -> Bool {
         rig.pressWalkKey(key, sprint: sprint, shortcut: shortcut)
     }
@@ -563,8 +561,7 @@ public final class GlobeRenderer: NSObject, MTKViewDelegate {
         }
     }
 
-    /// Ends the broadcast, the free camera taking over its view; nothing where none
-    /// runs. Drops one still waiting.
+    /// Ends the broadcast, the free camera taking over its view, and drops one still waiting.
     func stopBroadcast() {
         pendingBroadcast = nil
         guard rig.isBroadcasting else {
@@ -624,13 +621,10 @@ public final class GlobeRenderer: NSObject, MTKViewDelegate {
         rig.rotate(by: radians, groundHeight: surface.groundHeight)
     }
 
-    /// Whether a tilt steers the camera now (`CameraRig.canTilt`): the free camera
-    /// over the globe, which two fingers tilt rather than move.
+    /// Whether two fingers tilt the camera rather than move it (`CameraRig.canTilt`).
     public var takesTilt: Bool { rig.canTilt }
 
-    /// A tilt about the ground under the view's centre, in radians towards the
-    /// horizon (`TiltGesture`), from straight down to the horizon: the free camera's
-    /// alone, as on the web.
+    /// A tilt in radians towards the horizon (`TiltGesture`), for the free camera alone.
     public func tilt(by radians: Double) {
         guard takesTilt else {
             return

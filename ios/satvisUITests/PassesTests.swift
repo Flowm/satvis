@@ -4,9 +4,7 @@ nonisolated final class PassesTests: SatvisTestCase {
     /// A pass's row: its start, `MM-DD HH:mm:ss`, as a table's or a phone's.
     private let passRow = NSPredicate(format: "label MATCHES %@", ".*[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}.*")
 
-    // A station's passes, as the web app's: a table where there is room, the satellites
-    // in its first column, and Past switched on scrolls the list to the pass under way,
-    // with the day's earlier passes above it.
+    // Past switched on scrolls a station's passes to the one under way, earlier ones above.
     @MainActor
     func testScrollsAStationsPassesToNow() {
         let app = launch(link: "/?gs=48.1372,11.5756,Munich&tags=Weather", time: "2026-10-07T12:00:00Z")
@@ -33,8 +31,7 @@ nonisolated final class PassesTests: SatvisTestCase {
         XCTAssert(waitForHittable(ended, in: app), "No earlier passes above the pass under way")
     }
 
-    // A pass picked off a satellite's timeline strip scrolls its row into view, as the
-    // web app's; over two stations the table names each pass's station first.
+    // A pass picked off the strip scrolls into view; two stations' rows name the station.
     @MainActor
     func testScrollsToAPassPickedOffTheStrip() {
         let app = search("METOP-C", link: "/?gs=48.1372,11.5756,Munich_-33.8688,151.2093,Sydney&tags=Weather", time: "2026-10-07T12:00:00Z")
@@ -66,9 +63,8 @@ nonisolated final class PassesTests: SatvisTestCase {
         tab.tap()
     }
 
-    /// Whether any of `query` can be tapped within ten seconds. Only rows inside the
-    /// window are asked: for one hanging off its edge, as an open Duo's list leaves
-    /// one, XCTest fails the test rather than answer.
+    /// Whether any of `query` can be tapped within ten seconds, asking only rows inside the
+    /// window: for one off its edge, as an open Duo's list leaves, XCTest fails the test.
     @MainActor
     private func waitForHittable(_ query: XCUIElementQuery, in app: XCUIApplication) -> Bool {
         let window = app.windows.firstMatch.frame

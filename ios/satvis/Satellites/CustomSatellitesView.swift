@@ -2,9 +2,7 @@ import SatvisCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The web app's custom satellites dialog (ADR 0014, `CatalogCustomDialog.vue`):
-/// element sets pasted, opened from a file or dropped on it, what of them Add would
-/// add and why the rest would not be, and the device's own, each removable.
+/// The web app's custom satellites dialog (ADR 0014, `CatalogCustomDialog.vue`).
 struct CustomSatellitesView: View {
     let catalog: CatalogModel
     /// Called with what Add added, once it is on the globe.
@@ -143,15 +141,14 @@ struct CustomSatellitesView: View {
         }
     }
 
-    /// Open a file, the catalog loading, and Add, which keeps its words on one line
-    /// before Open a file does.
+    /// Open a file, the catalog loading, and Add, which wraps after Open a file does.
     private var actions: some View {
         HStack(spacing: 12) {
             Button("Open a file", systemImage: "arrow.up.doc") { isImporting = true }
                 .buttonStyle(.borderless)
             Spacer(minLength: 0)
             if isLoading {
-                // The web app's "Loading the catalog…": its words wrapped both buttons on a phone.
+                // A spinner for the web app's words, which wrapped both buttons on a phone.
                 ProgressView()
                     .controlSize(.small)
                     .accessibilityLabel("Loading the catalog…")
@@ -203,8 +200,7 @@ struct CustomSatellitesView: View {
         Text("Kept on this device only.")
     }
 
-    /// How many a list leaves out past the cap; for what Add would add, that the
-    /// globe shows no more.
+    /// How many a list leaves out past the cap.
     @ViewBuilder private func more(_ count: Int, joining: Bool) -> some View {
         if count > CustomSatellites.showCap {
             let more = Formats.integer(count - CustomSatellites.showCap)
@@ -249,8 +245,7 @@ struct CustomSatellitesView: View {
     }
 }
 
-/// A custom satellite as the dialog lists it: its orbit class's colour, its name,
-/// NORAD id, class and epoch, and whether it replaces one kept or the way to remove it.
+/// A custom satellite as the dialog lists it.
 private struct CustomSatelliteRow: View {
     let satellite: CustomSatellite
     var replaces = false

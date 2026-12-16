@@ -27,8 +27,7 @@ public struct SceneState: Sendable, Equatable {
     public var tracked: String?
     /// How a pass is found.
     public var overpassMode: OverpassMode
-    /// The imagery a link names (`MapLayers`): the app draws its base map, where it
-    /// is one of its own, and keeps the rest for the links it writes.
+    /// The imagery a link names (`MapLayers`).
     public var layers: MapLayers
     /// The instrument imagery drawn on the globe, each `provider:layer` (ADR 0020).
     public var imagery: [String]

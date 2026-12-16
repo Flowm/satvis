@@ -19,8 +19,7 @@ import Testing
         #expect(catalog.entries.values.first { $0.name == "METOP-C" }?.groups == ["weather", "active"])
     }
 
-    // The search finds a satellite by any part of its name or catalog number, as the web
-    // app's matches a part of "NAME SATNUM", and lists the groups it names first.
+    // As the web app's, the search matches part of "NAME SATNUM" and lists groups first.
     @Test func searchesNamesNumbersAndGroups() throws {
         let catalog = try catalog()
         #expect(catalog.search("metop").entries.map(\.name) == ["METOP-C"])
@@ -39,9 +38,7 @@ import Testing
         #expect(both.entries.map(\.satnum) == ["26407"])
     }
 
-    // A satellite another group renamed is in the catalog under both names: the
-    // search-only group's copy is left out where a browsable group serves its number,
-    // and the copy kept where it is the only one.
+    // A group can rename a satellite, which the catalog then holds under both names.
     @Test func searchLeavesOutASearchOnlyCopyOfARenamedSatellite() throws {
         let records = try Parity.records()
         var renamed = records[0]

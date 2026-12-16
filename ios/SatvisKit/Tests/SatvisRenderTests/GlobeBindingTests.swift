@@ -267,8 +267,7 @@ private final class RecordingGlobe: Globe {
         #expect(second.calls.last == "leaveSky false")
     }
 
-    // The station a walk moved is where the walk came to rest, rounded to four
-    // decimals: the camera stays where it walked, on the ground it stood on.
+    // A walk's station is where it came to rest, rounded to four decimals.
     @Test func leavesAWalkWhereItCameToRest() {
         let binding = GlobeBinding()
         let globe = RecordingGlobe()

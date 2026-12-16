@@ -61,17 +61,13 @@ final class Session {
     let aim: SkyAim
     /// A word for the user that goes by itself: how switching the compass on went.
     private(set) var notice: String?
-    /// The imagery the view names, kept in links as `layers` as the web app's store
-    /// keeps it: base maps the app does not draw, the overlays and each opacity stay
-    /// for the links it writes (`MapLayers`).
+    /// The link's `layers` whole (`MapLayers`), base maps the app does not draw included.
     private(set) var layers = launchMap.layers {
         didSet { globe.setImagery(baseLayer, site: site) }
     }
     /// What is drawn where `layers` names no base map the app draws: the preset's.
     private var presetBase = BaseLayer.naturalEarth
     /// The globe's base map, drawn opaque: the one `layers` names, else the preset's.
-    /// Chosen, it goes first in `layers`, under the overlays, in the place of the old
-    /// one and its opacity, as the web app's Map panel puts it.
     var baseLayer: BaseLayer {
         get { layers.drawnBase ?? presetBase }
         set { layers = layers.withBase(newValue) }
@@ -134,9 +130,7 @@ final class Session {
     /// What the last link carried that the app does not show (ADR 0001's foreign
     /// parameters), written back into every link the app makes.
     private var foreign = SceneState.Foreign()
-    /// The window's undo manager, which keeps each change to the view as a step back
-    /// (`ViewHistory`), as the web app's Back takes it: Edit > Undo and Redo, their
-    /// keys, and the system's undo gestures.
+    /// The window's undo manager, which keeps the steps of `ViewHistory`.
     @ObservationIgnored weak var undoManager: UndoManager? {
         didSet { undoManager?.levelsOfUndo = ViewHistory.depth }
     }
@@ -159,8 +153,7 @@ final class Session {
     /// for the screen's own (`PixelRatioLadder`).
     /// Fewer pixels for frames the GPU finishes in time; kept in links as on the web.
     var pixelRatio = "native"
-    /// Frames a second the globe is drawn at, at most: the web app's `framerate`,
-    /// kept in links as on the web, and with them in the view kept between launches.
+    /// The most frames a second the globe is drawn at, kept in links as `framerate`.
     var frameRate = launchMap.frameRate
     /// The frame budget, past which a frame is over budget: the interval the frame
     /// rate asks for, never shorter than the screen's.
@@ -179,7 +172,7 @@ final class Session {
     /// The view a last run left, the user's own, as a reload is on the web: not
     /// an opened link.
     private static var keptView: Link? { UserDefaults.standard.string(forKey: viewKey).map { withDeviceFrameRate(Link($0)) } }
-    /// Where releases before links carried `framerate` kept the frame rate, in frames a second.
+    /// Where older releases kept the frame rate, in frames a second.
     private static let deviceFrameRateKey = "frameRate"
 
     /// A view kept by a release that kept the frame rate on the device, with that rate.
@@ -432,10 +425,8 @@ final class Session {
             preset: catalog.presetName, presetDefaults: catalog.presetDefaults, overBudget: catalog.overBudget, sharing: sharing, replayTarget: replay.target.map(LinkStation.init))
     }
 
-    /// Shows what a link says, over its preset's defaults, and ends the opening
-    /// `beginOpening` began for it once what it sets is shown: its step is that, as
-    /// the web app's history entry is the link. The satellite it follows and the
-    /// sky it stands in, which wait for the catalog or the location, join the step.
+    /// Shows what a link says, over its preset's defaults.
+    /// Its opening ends once that is shown: one step, as the web app's history entry.
     func apply(_ link: Link) async {
         locationRequest = nil
         linkGeneration += 1
@@ -483,7 +474,7 @@ final class Session {
             showsBenchmark = true
         }
         perform(focus.clear())
-        // A link naming no base map the app draws (OSM, ArcGIS) shows the preset's (ADR 0009).
+        // For a base map the app does not draw (OSM, ArcGIS), the preset's (ADR 0009).
         presetBase = SceneState.read(LinkQuery(), presetDefaults: presetDefaults).scene.layers.drawnBase ?? .naturalEarth
         layers = scene.layers
         instrumentImagery.set(scene.imagery)
@@ -596,9 +587,8 @@ final class Session {
         perform(focus.leaveSky())
     }
 
-    /// Moves the station the sky view stands on to where a walk with the keys came
-    /// to rest (ADR 0003): once a walk, so the passes are predicted again and a
-    /// link made once, as on the web.
+    /// Moves the sky view's station to where a key walk rests (ADR 0003): once a walk, so
+    /// the passes are predicted and a link made once, as on the web.
     private func walked(to place: GeoCoordinate) {
         if let observer {
             passes.relocate(observer, latitude: place.latitude, longitude: place.longitude)

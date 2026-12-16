@@ -1,12 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// Steps for a wheel turned over the view this is the background of, as the web
-/// app's ladder scrolls under a wheel: a horizontal ScrollView takes a trackpad's
-/// sideways swipe, but a mouse wheel turns up and down, which it lets by. A
-/// notch is a step; a trackpad's or a Magic Mouse's points are a step every
-/// `pointsPerStep`. Up, the content moving down, is back (-1), as a sideways
-/// scroll of the same sign moves the scroll view.
+/// Steps for a wheel turned over the view this is the background of, as the web app's
+/// ladder scrolls: a horizontal ScrollView lets a wheel's up and down by. Up is back (-1).
 struct WheelSteps: NSViewRepresentable {
     let pointsPerStep: Double
     let step: (Int) -> Void
@@ -19,8 +15,7 @@ struct WheelSteps: NSViewRepresentable {
     }
 }
 
-/// Watches the window's wheel events rather than taking them, so that clicks
-/// and sideways scrolls reach the scroll view in front of it.
+/// Watches the window's wheel events, so clicks and sideways scrolls reach the scroll view.
 final class WheelView: NSView {
     var pointsPerStep = 64.0
     var step: (Int) -> Void = { _ in }
@@ -44,8 +39,7 @@ final class WheelView: NSView {
         }
     }
 
-    /// True where `event` turned the wheel over this view, up or down rather
-    /// than sideways, and so is spent.
+    /// True where `event` turned the wheel up or down over this view, and so is spent.
     private func take(_ event: NSEvent) -> Bool {
         guard event.window === window, !isHiddenOrHasHiddenAncestor, bounds.contains(convert(event.locationInWindow, from: nil)),
             abs(event.scrollingDeltaY) > abs(event.scrollingDeltaX)

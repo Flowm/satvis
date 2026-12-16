@@ -1,10 +1,8 @@
 import Foundation
 
-// The web app's readers of pasted element sets (`customSatellites.ts`, and `gp.ts`'s
-// `parseGpPayload`), in JavaScript's terms: its white space, line breaks, `Number`
-// and `String`. They walk Unicode scalars where JavaScript walks UTF-16 code units,
-// which reads every text the same but a lone surrogate, which a Swift string holds
-// as U+FFFD.
+// The web app's readers of pasted element sets (`customSatellites.ts`, `gp.ts`'s
+// `parseGpPayload`) in JavaScript's terms. They walk Unicode scalars, not UTF-16 code
+// units, which differs only for a lone surrogate: a Swift string holds it as U+FFFD.
 
 /// An element set as a paste gives it, before it is checked: the web app's `GpRecord`.
 enum PastedElements: Equatable {
@@ -136,8 +134,7 @@ enum JSText {
 
 /// The web app's readers, a paste in, element sets and the reasons for what they skip out.
 enum PastedText {
-    /// `parseAnyFormat`: an OMM as XML, KVN or CSV goes through the JSON reader, so a
-    /// record is the same whichever was pasted; else a GP payload, JSON or TLEs.
+    /// `parseAnyFormat`: every OMM goes through the JSON reader, whatever its format.
     static func elementSets(in text: String, warn: (String) -> Void) -> [PastedElements] {
         guard !text.isEmpty else {
             return []
@@ -277,8 +274,7 @@ enum PastedText {
 
     // MARK: CSV
 
-    /// CSV with a header row of OMM field names, as CelesTrak serves it; nil when the
-    /// text is no such CSV.
+    /// CSV with a header row of OMM field names, as CelesTrak serves it, or nil.
     static func csvOMMs(_ text: String) -> [[String: String]]? {
         let lines = JSText.lines(text).filter { !JSText.trim($0).isEmpty }
         guard let header = lines.first, namesNoradID(Array(header.unicodeScalars)) else {
@@ -377,8 +373,7 @@ enum PastedText {
         ("a"..."z").contains(scalar) || ("A"..."Z").contains(scalar) || ("0"..."9").contains(scalar) || scalar == "_"
     }
 
-    /// `/<([A-Z_]+)(?:\s[^>]*)?>([^<]*)<\/\1>/g`, each value decoded and trimmed; the
-    /// last of a field wins.
+    /// `/<([A-Z_]+)(?:\s[^>]*)?>([^<]*)<\/\1>/g`.
     private static func leafElements(_ segment: ArraySlice<Unicode.Scalar>) -> [String: String] {
         let text = Array(segment)
         func isFieldCharacter(_ scalar: Unicode.Scalar) -> Bool { ("A"..."Z").contains(scalar) || scalar == "_" }
@@ -428,8 +423,7 @@ enum PastedText {
         return (String(name), String(value), valueEnd + closing.count)
     }
 
-    /// XML's five predefined entities and numeric references; a reference past
-    /// Unicode stays as written, and one to a surrogate is U+FFFD.
+    /// XML's predefined entities and numeric references; one past Unicode stays as is.
     static func decodedXML(_ value: String) -> String {
         guard value.contains("&") else {
             return value
@@ -503,8 +497,7 @@ enum PastedText {
     /// KVN fields whose value may end in brackets of its own, as "STARLINK-1234 [DTC]" does.
     private static let kvnNameFields: Set = ["OBJECT_NAME", "OBJECT_ID"]
 
-    /// CCSDS OMM KVN, `KEY = value` lines, a new satellite at each `CCSDS_OMM_VERS` or
-    /// field met again. A unit in brackets after a number is dropped.
+    /// CCSDS OMM KVN, `KEY = value` lines; a field met again starts a new satellite.
     static func kvnOMMs(_ text: String) -> [[String: String]] {
         var omms: [[String: String]] = []
         for line in JSText.lines(text) {

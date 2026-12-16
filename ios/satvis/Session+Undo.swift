@@ -2,8 +2,7 @@ import Foundation
 import SatvisCore
 
 extension Session {
-    /// A link begins to open: what is shown meanwhile is no step. Before it changes
-    /// anything, such as a bookmark's clock going live.
+    /// A link begins to open, before it changes anything: what is shown meanwhile is no step.
     func beginOpening(makingStep: Bool) {
         if opening == 0 {
             history.beginOpening(at: ViewerClock.real())
@@ -12,10 +11,8 @@ extension Session {
         openingMakesStep = makingStep
     }
 
-    /// Once what every link being opened sets is shown, one step back to the view
-    /// they left.
-    /// A benchmark's scenes are not the user's: the view it ran from stays the one
-    /// to step back to, which its end opens again.
+    /// Once every link being opened is shown, one step back to the view they left. A
+    /// benchmark's scenes are not the user's: its end opens the view it ran from again.
     func endOpening() {
         opening -= 1
         guard opening == 0, !benchmark.isRunning else {
@@ -24,8 +21,7 @@ extension Session {
         register(history.endOpening(link(sharing: false, withTime: false), clock: clock.clock, makesStep: openingMakesStep))
     }
 
-    /// What a link shows once its catalog or the location has come, as part of the
-    /// step it made, not one of its own.
+    /// What a link shows once its catalog or the location comes, as part of its step.
     func joinOpenedStep() {
         guard opening == 0, !benchmark.isRunning else {
             return
@@ -33,8 +29,7 @@ extension Session {
         _ = history.record(link(sharing: false, withTime: false), clock: clock.clock, at: ViewerClock.real())
     }
 
-    /// Each change to the view, the clock aside, as a step back, wherever it was
-    /// made: the web app pushes a history entry for it (ADR 0001, Writing).
+    /// Each change to the view, as the web app pushes a history entry (ADR 0001, Writing).
     func watchHistory() async {
         for await (view, clock) in Observations({ (self.link(sharing: false, withTime: false), self.clock.clock) }) {
             guard started, opening == 0, !benchmark.isRunning else {
@@ -55,9 +50,7 @@ extension Session {
         undoManager.setActionName(step.name)
     }
 
-    /// Opens `step`'s view as a link opens, keeping the view it leaves as the way
-    /// back, which the undo manager takes as Redo after an Undo. A link's stations
-    /// come back as visits, saved only on the user's word (ADR 0009).
+    /// Opens `step` as a link, its stations as unsaved visits (ADR 0009), and registers Redo.
     private func restore(_ step: ViewHistory.Step) {
         register(ViewHistory.Step(link: link(sharing: false), name: step.name))
         beginOpening(makingStep: false)

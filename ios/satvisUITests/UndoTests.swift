@@ -2,8 +2,7 @@ import XCTest
 import notify
 
 nonisolated final class UndoTests: SatvisTestCase {
-    // Each change to the view is a step back, as the web app's Back takes it: Shake
-    // to Undo names the step, switches the projection back, and then again.
+    // Shake to Undo names the step and switches the projection back, and Redo again.
     @MainActor
     func testShakeUndoesAndRedoesAViewChange() {
         let app = launch()
@@ -31,15 +30,13 @@ nonisolated final class UndoTests: SatvisTestCase {
         XCTAssert(waitForSelected(twoD))
     }
 
-    /// The simulator's Device > Shake. Its keys would be ⌘Z, but it hands them only
-    /// to the first launch after it boots.
+    /// The simulator's Device > Shake; typed ⌘Z reaches only a boot's first launch.
     private func shake() {
         notify_post("com.apple.UIKit.SimulatorShake")
     }
 
-    /// The system's tip on undoing with three fingers, which only a simulator's
-    /// first undo by shaking shows, and which holds the undo until it is dismissed:
-    /// an alert on an iPhone, a sheet of pages on an iPad.
+    /// The three-finger undo tip a simulator's first shake shows, holding the undo until
+    /// dismissed: an alert on an iPhone, a sheet of pages on an iPad.
     @MainActor
     private func dismissGestureTip(_ app: XCUIApplication) {
         let button = app.buttons.matching(NSPredicate(format: "label IN %@", ["OK", "Continue"])).firstMatch

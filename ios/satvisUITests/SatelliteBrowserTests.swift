@@ -14,8 +14,7 @@ nonisolated final class SatelliteBrowserTests: SatvisTestCase {
         _ = search("4368", finding: "METOP-C")
     }
 
-    // A search lists the groups it names first, as the web app's: "sat" finds Eutelsat
-    // above INSAT-3D.
+    // A search lists the groups it names first, as the web app's: Eutelsat above INSAT-3D.
     @MainActor
     func testListsTheGroupsASearchNamesFirst() {
         let app = search("sat", finding: "INSAT-3D")
@@ -24,8 +23,7 @@ nonisolated final class SatelliteBrowserTests: SatvisTestCase {
         XCTAssertLessThan(group.frame.maxY, app.buttons["INSAT-3D"].frame.minY)
     }
 
-    // A group a search finds switches as a whole, with its count, as the browser's group
-    // rows do: the default preset shows the whole of Weather.
+    // A searched group switches as a whole: the default preset shows all of Weather.
     @MainActor
     func testSwitchesAGroupASearchFinds() {
         let app = search("weather", finding: "Hide Weather")

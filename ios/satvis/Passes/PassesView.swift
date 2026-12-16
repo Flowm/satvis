@@ -27,9 +27,7 @@ extension PassSubject {
 
 /// The web app's Passes tab: the next pass as a headline, the timeline strip for a
 /// satellite, the newest overpass imaged, the overpass mode, and the list, with what a
-/// granule layer recorded of each pass (ADR 0023). Tapping a pass replays it. The list
-/// scrolls to now when Past or Imaged is switched and after a replay a row or Last
-/// imaged starts, and to a pass picked off the strip.
+/// granule layer recorded of each pass (ADR 0023). Tapping a pass replays it.
 struct PassesSections: View {
     let subject: PassSubject
     let clock: ViewerClock
@@ -46,8 +44,7 @@ struct PassesSections: View {
     @State private var picked: Double?
     /// The last settled passes, which `top` stands in while new ones are predicted.
     @State private var held = Held()
-    /// Set until the list has the passes around the clock to scroll to now among: a
-    /// replay moves the clock where none are predicted yet.
+    /// Set until there are passes around the clock to scroll to, which a replay may outrun.
     @State private var scrollsToNow = false
     /// A row's width, measured, which the table's columns have to fit.
     @State private var rowWidth: CGFloat?
@@ -67,9 +64,7 @@ struct PassesSections: View {
         let overpasses = recorded.recorded
         let table = PassTableRow.table(visible, recorded: overpasses, now: now, past: showsPast).filter { !onlyImaged || $0.recorded?.isDay == true }
         let layout = PassColumns(mode: passes.mode, marks: !overpasses.isEmpty, subject: subjects.count > 1 ? (isStation ? "Satellite" : "Station") : nil)
-        // Columns under headings, as the web app's table, where they fit: on an iPad and a
-        // Mac, unless the card is narrowed for what the camera follows or the text is at
-        // its largest. A phone's rows are two lines.
+        // Columns as the web app's table where they fit, else a phone's two-line rows.
         let columns = sizeClass == .regular && (rowWidth ?? .infinity) >= layout.leastWidth(scale: scale) ? layout : nil
         let nowRow = scrollsToNow && settled ? Self.nowRow(in: table, next: next, now: now) : nil
         Section {
@@ -125,8 +120,7 @@ struct PassesSections: View {
         // With Past, a day of passes and a month of recorded overpasses lie above now.
         .onChange(of: showsPast) { scrollsToNow = true }
         .onChange(of: replay.started) {
-            // The clock's new time at once: until the next tick, the last time's passes
-            // would choose the row.
+            // The new time now, or the last tick's passes would choose the row.
             now = clock.now()
             scrollsToNow = true
         }
@@ -203,15 +197,13 @@ struct PassesSections: View {
         }
     }
 
-    /// The row the clock is at, as the web app's `scrollToNow`: the first from the
-    /// ongoing or next pass, else the last.
+    /// The row at the clock, as `scrollToNow` on the web: the next pass's, else the last.
     private static func nowRow(in table: [PassTableRow], next: Pass?, now: Double) -> PassTableRow.ID? {
         let at = next?.start ?? now
         return (table.first { $0.start >= at } ?? table.last)?.id
     }
 
-    /// Scrolls the list to `row`, the least that shows it where `anchor` is nil. A pass
-    /// later, once the list has the rows the change that asked for it brings.
+    /// Scrolls to `row`, just into view for a nil `anchor`, once the change's rows are in.
     private func scroll(to row: PassTableRow.ID, anchor: UnitPoint?) {
         Task { @MainActor in
             withAnimation(reduceMotion ? nil : .snappy) {
@@ -416,9 +408,8 @@ private struct RecordedRow: View {
     }
 }
 
-/// The web app's pass table: the other side of each pass where there is more than one,
-/// In, Start, End and the mode's two measures, and a column for what a granule layer
-/// recorded where any did.
+/// The web app's pass table: In, Start, End and the mode's two measures, and a column
+/// for what a granule layer recorded where any did.
 struct PassColumns {
     let mode: OverpassMode
     /// Whether there is a column for the recorded imagery.
@@ -435,7 +426,7 @@ struct PassColumns {
 
     /// The narrowest row the columns fit, at the text size's `scale`.
     func leastWidth(scale: CGFloat) -> CGFloat {
-        // A gap after each column but the last, the first column's or the spacer among them.
+        // A gap after each column but the last, counting the name column or the spacer.
         let gaps = CGFloat(Self.widths.count + (marks ? 1 : 0)) * Self.spacing
         return (Self.widths.reduce(0, +) + (subject == nil ? 0 : Self.nameWidth)) * scale + (marks ? Self.markWidth : 0) + gaps
     }
@@ -476,7 +467,6 @@ private struct PassColumnsRow: View {
         let widths = PassColumns.widths.map { $0 * scale }
         HStack(spacing: PassColumns.spacing) {
             if let name {
-                // What the other columns leave.
                 Text(name).frame(maxWidth: .infinity, alignment: .leading)
             }
             into.frame(width: widths[0], alignment: .leading)

@@ -105,8 +105,7 @@ public final class GlobeBinding {
     public var onGPUFault: (@MainActor @Sendable (GPUFault) -> Void)? {
         didSet { globe?.onGPUFault = onGPUFault }
     }
-    /// Called with where the sky view's observer stands once a walk with the keys
-    /// has come to rest (`SkyWalk`), for its station to move there.
+    /// Called with where a walk in the sky view came to rest, for its station to move there.
     public var onSkyWalk: (@MainActor @Sendable (GeoCoordinate) -> Void)? {
         didSet { globe?.onSkyWalk = onSkyWalk }
     }
@@ -264,10 +263,8 @@ public final class GlobeBinding {
         globe?.enterSky(sky, animated: animated)
     }
 
-    /// Moves with an edited station, keeping the direction, zoom and eye height the
-    /// observer chose. A station moved to where a walk came to rest is that place
-    /// rounded (`GroundStations.normalized`), and the camera stays where it walked
-    /// rather than step a few metres onto it.
+    /// Moves with an edited station, keeping the direction, zoom and eye height chosen;
+    /// a walk's station, its resting place rounded, leaves the camera where it walked.
     public func moveObserver(latitude: Double, longitude: Double) {
         guard case .sky(let initial) = camera, initial.latitude != latitude || initial.longitude != longitude else { return }
         var sky = globe?.skyCamera ?? initial

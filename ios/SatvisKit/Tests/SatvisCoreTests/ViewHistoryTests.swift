@@ -3,8 +3,7 @@ import Testing
 
 @testable import SatvisCore
 
-/// Which changes to the view are steps Undo takes back, and to what (`ViewHistory`),
-/// as the web app's url sync pushes or replaces its history entries.
+/// Which view changes are steps Undo takes back, as the web app's url sync pushes them.
 @Suite struct ViewHistoryTests {
     private let start = 1_790_000_000_000.0
     private let minute = 60_000.0
@@ -18,7 +17,6 @@ import Testing
         let clock = SimulationClock(real: start)
         let first = history.record(view(""), clock: clock, at: start)
         let base = history.record(view("layers=BlackMarble"), clock: clock, at: start + minute)
-        // Seen again, it is no change.
         let again = history.record(view("layers=BlackMarble"), clock: clock, at: start + 2 * minute)
         let terrain = history.record(view("layers=BlackMarble&terrain=ReEarth"), clock: clock, at: start + 3 * minute)
         #expect(first == nil)
@@ -27,8 +25,7 @@ import Testing
         #expect(terrain == ViewHistory.Step(link: view("layers=BlackMarble"), name: "Terrain"))
     }
 
-    // The clock alone replaces the step it is on, so the view left keeps the time
-    // its clock showed as it was left, not as the change before it was made.
+    // The clock alone makes no step, so the view left keeps the time it was left at.
     @Test func keepsTheTimeTheViewWasLeftAt() {
         var history = ViewHistory()
         var clock = SimulationClock(real: start)
@@ -56,8 +53,7 @@ import Testing
         #expect(ended == ViewHistory.Step(link: view("replay=Munich&replaylayer=cmr:B"), name: "Overpass Replay"))
     }
 
-    // However long a link takes to show, it is one step, back to the view and the
-    // time it left.
+    // However long a link takes, its step goes back to the view and time it left.
     @Test func makesALinkOpenedOneStep() {
         var history = ViewHistory()
         var clock = SimulationClock(pinnedAt: start - 600 * minute, real: start)
@@ -74,7 +70,6 @@ import Testing
         #expect(restored == nil)
         #expect(satellite == ViewHistory.Step(link: view("tags=GNSS"), name: "Satellites"))
 
-        // One that changes nothing is no step.
         history.beginOpening(at: start + 8 * minute)
         let same = history.endOpening(view("tags=GNSS&sats=ISS+(ZARYA)"), clock: clock, makesStep: true)
         #expect(same == nil)

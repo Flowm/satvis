@@ -4,10 +4,8 @@ nonisolated final class CustomSatelliteTests: SatvisTestCase {
     private static let line1 = "1 25544U 98067A   18342.69352573  .00002284  00000-0  41838-4 0  9992"
     private static let line2 = "2 25544  51.6407 229.0798 0005166 124.8351 329.3296 15.54069892145658"
 
-    // A pasted TLE joins the catalog under the Custom tag and opens its panel, with
-    // its element set on the Orbit tab; one that does not parse says why; and the
-    // dialog's list removes it again, tag and all. Each launch keeps them in a file
-    // of its own (`TestCatalog.customSatelliteStorage`).
+    // A pasted TLE joins the Custom tag and opens its panel; bad text says why; removing it
+    // drops the tag. Each launch has its own file (`TestCatalog.customSatelliteStorage`).
     @MainActor
     func testAddsAndRemovesACustomSatellite() {
         let app = launch()
@@ -22,8 +20,7 @@ nonisolated final class CustomSatelliteTests: SatvisTestCase {
         app.buttons["Orbit"].tap()
         // Any element: on an iPad's card, the row reads as the text.
         let lines = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", Self.line1)).firstMatch
-        // Under a phone's half-height sheet, in a lazy list, and under the old epoch's
-        // warning.
+        // Under a phone's half-height sheet, in a lazy list, below the old epoch's warning.
         for _ in 0..<5 where !lines.waitForExistence(timeout: 2) {
             app.collectionViews.firstMatch.swipeUp()
         }
@@ -57,8 +54,7 @@ nonisolated final class CustomSatelliteTests: SatvisTestCase {
         XCTAssertFalse(app.staticTexts["Custom"].exists)
     }
 
-    /// Opens the custom satellites dialog from the browser's foot, opening the
-    /// browser first unless it is.
+    /// Opens the custom satellites dialog from the satellite browser, opening it first unless `browserOpen`.
     @MainActor
     private func openCustomSatellites(_ app: XCUIApplication, browserOpen: Bool = false, file: StaticString = #filePath, line: UInt = #line) {
         if !browserOpen {
@@ -82,8 +78,7 @@ nonisolated final class CustomSatelliteTests: SatvisTestCase {
         editor.typeText(text)
     }
 
-    /// Whether `element` is enabled within ten seconds: Add waits for every group to
-    /// load, and for the text on screen to be read.
+    /// Whether `element` is enabled in ten seconds: Add waits for the groups and the parse.
     @MainActor
     private func waitForEnabled(_ element: XCUIElement) -> Bool {
         let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: element)

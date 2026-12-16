@@ -1,14 +1,9 @@
 import Foundation
 
 /// Walking the sky view's observer with the keys, as the web app's `SkyMovement`
-/// (ADR 0003): W, A, S and D across the ground along the aim's azimuth, E and Q
-/// the eye up and down, Shift faster. The camera moves every frame, but where it
-/// came to rest is reported only once the keys have been still for
-/// `settleDelay`: a station move predicts every active satellite's passes again
-/// and makes a new link, once a walk rather than every frame.
+/// (ADR 0003). `step` reports where it rests: a station move predicts every pass again.
 public struct SkyWalk: Sendable {
-    /// A key of the walk, by its place on the keyboard rather than the letter it
-    /// types, as the web's `code`: WASD keeps its shape on AZERTY and QWERTZ.
+    /// A key by its place on the keyboard, as the web's `code`, so WASD holds on AZERTY.
     public enum Key: Sendable, Hashable {
         /// W, S, A and D.
         case forward, back, left, right
@@ -18,7 +13,7 @@ public struct SkyWalk: Sendable {
 
     /// Metres a second.
     public static let walkSpeed = 20.0
-    /// At 8x, about a minute a kilometre: the range over which the sky visibly changes.
+    /// At 8x, a kilometre in about 6 s: the range over which the sky visibly changes.
     public static let sprintFactor = 8.0
     /// Seconds: a frame this long is a window coming back, not a step.
     static let maximumStep = 0.1
@@ -29,15 +24,13 @@ public struct SkyWalk: Sendable {
     private var sprint = false
     /// The uptime of the last step, in seconds.
     private var lastStep: Double?
-    /// When a walk not yet reported becomes reportable; pushed on by every step a
-    /// key is held.
+    /// The uptime at which a walk not yet reported becomes reportable.
     private var settleAt: Double?
 
     public init() {}
 
-    /// A key down, `key` nil for one that is not the walk's, with Shift held for
-    /// a sprint. With Control, Option or Command it is a `shortcut`, which stops the
-    /// walk rather than joins it: its key's release may go to what it opens.
+    /// A key down, nil if not the walk's. A `shortcut` stops the walk, as its key's
+    /// release may go to what it opens.
     public mutating func press(_ key: Key?, sprint: Bool, shortcut: Bool = false) {
         self.sprint = sprint
         if shortcut {
@@ -48,8 +41,7 @@ public struct SkyWalk: Sendable {
         }
     }
 
-    /// A key up. Taken wherever it comes from: a key that never comes back up
-    /// walks forever.
+    /// A key up, from wherever it comes: a key that never comes back up walks forever.
     public mutating func release(_ key: Key?, sprint: Bool) {
         self.sprint = sprint
         if let key {
@@ -57,17 +49,14 @@ public struct SkyWalk: Sendable {
         }
     }
 
-    /// Every key let go, as when the keyboard goes elsewhere. The walk so far is
-    /// still reported: letting go ends a walk, it does not cancel it.
+    /// Every key let go, as when focus leaves; the walk so far is still reported.
     public mutating func releaseAll() {
         held.removeAll()
         sprint = false
     }
 
-    /// Moves `camera` by the keys held since the last step, at `now` in seconds,
-    /// once the view has landed (`settled`): during a flight the camera is where
-    /// it is going, not where the view is. True once the keys have been still for
-    /// `settleDelay` after a walk, when where the camera stands is to be reported.
+    /// Moves `camera` by the keys held up to `now`, in seconds, once the view has landed:
+    /// in a flight the camera is where it is going. True when its rest is to be reported.
     mutating func step(at now: Double, camera: inout SkyCamera, settled: Bool) -> Bool {
         let elapsed = lastStep.map { min(now - $0, Self.maximumStep) } ?? 0
         lastStep = now
@@ -99,9 +88,7 @@ public struct SkyWalk: Sendable {
         }
     }
 
-    /// East, north and up in metres for `seconds` of the keys `held`, facing
-    /// `azimuth` (radians clockwise from north). Forward follows the azimuth, never
-    /// the pitch: the view mostly looks up, and the height keys climb.
+    /// East, north and up in metres. Forward ignores the pitch: the view mostly looks up.
     static func offset(held: Set<Key>, azimuth: Double, seconds: Double, sprint: Bool) -> SIMD3<Double> {
         var forward = 0.0
         var right = 0.0
@@ -117,7 +104,7 @@ public struct SkyWalk: Sendable {
             }
         }
         let distance = walkSpeed * (sprint ? sprintFactor : 1) * seconds
-        // A diagonal is no faster. Across the ground only: climbing is a movement of its own.
+        // A diagonal is no faster across the ground; climbing is a movement of its own.
         let diagonal = hypot(forward, right)
         if diagonal > 0 {
             forward /= diagonal

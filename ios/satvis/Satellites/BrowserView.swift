@@ -31,8 +31,7 @@ struct BrowserView: View {
                 ToolbarItem(placement: .navigation) {
                     ClearAllButton(catalog: catalog)
                 }
-                // In the bar, as in the web app's catalog sheet's header: at the foot,
-                // the search bar took the taps on its lower half.
+                // Not at the foot, where the search bar took the taps on its lower half.
                 ToolbarItem(placement: .primaryAction) {
                     AddCustomButton(action: onAddCustom)
                         .labelStyle(.iconOnly)
@@ -159,7 +158,6 @@ private struct BrowserList: View {
                     if results.isEmpty {
                         ContentUnavailableView.search(text: query)
                     }
-                    // The groups it names first, switched as a whole, as on the web.
                     ForEach(results.tags, id: \.self) { tag in
                         TagRow(tag: tag, catalog: catalog)
                     }
@@ -214,8 +212,7 @@ private struct BrowserList: View {
         onShow(entry)
     }
 
-    /// The groups a search result is in, A to Z, but those with no group row, as the
-    /// web app's; nil for none.
+    /// A search result's groups A to Z, as the web app's, less those with no group row.
     private func groupsLabel(_ entry: CatalogEntry, leaving searchOnly: Set<String>) -> String? {
         let groups = entry.tags.subtracting(searchOnly)
         return groups.isEmpty ? nil : groups.alphabetical().joined(separator: ", ")

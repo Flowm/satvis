@@ -90,8 +90,7 @@
             return BookmarkStorage(directory: URL.temporaryDirectory.appending(path: "UITestBookmarks-\(UUID())", directoryHint: .isDirectory))
         }
 
-        /// Custom satellites of their own for each launch on the test catalog, so a test
-        /// starts with none whatever an earlier run added; nil unless asked for.
+        /// A file of its own for each test launch, starting empty; nil unless asked for.
         static func customSatelliteStorage() -> CustomSatelliteStorage? {
             guard isRequested else {
                 return nil

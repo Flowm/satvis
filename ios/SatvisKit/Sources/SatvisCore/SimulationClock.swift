@@ -51,8 +51,7 @@ public struct SimulationClock: Sendable, Equatable {
     }
 
     /// The speed `rungs` up the ladder from the rung nearest this one, down where
-    /// negative, as the web app's ladder steps under its arrow keys
-    /// (`useLadder.step`); nil past either end.
+    /// negative, as the web's arrow keys step it (`useLadder.step`); nil past an end.
     public func multiplier(steppedBy rungs: Int) -> Double? {
         let next = rung + rungs
         return Self.ladder.indices.contains(next) ? Self.ladder[next] : nil

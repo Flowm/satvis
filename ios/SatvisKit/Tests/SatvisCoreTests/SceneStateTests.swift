@@ -101,8 +101,7 @@ import Testing
         #expect(written(SceneState(starMap: .deepStar2K)) == "stars=DeepStar2K")
     }
 
-    // A web link's overlays, opacities and base maps the app does not draw stay in the
-    // links it writes; it draws its own base map, or none.
+    // The app draws its own base map, or none, and keeps the rest of a link's layers.
     @Test func keepsTheLayersItDoesNotDrawAsTheLinkNamedThem() {
         let read = { (query: String) in SceneState.read(LinkQuery(parsing: query), presetDefaults: [:]).scene }
         let overlays = read("layers=VersaTiles_0.5,Nextrad,Tiles_0.3")

@@ -160,8 +160,7 @@ enum LinkCodec {
     /// What the app can show of each closed vocabulary. A link naming anything
     /// else loses that member, as a link from another build does on the web.
     static let components = SatelliteComponents.named.map(\.0)
-    /// The web app's whole imagery registry, in its order, for the base maps and
-    /// overlays the app does not draw to stay in its links (`MapLayers`).
+    /// The web app's whole imagery registry, in order, so links keep layers not drawn.
     static let layers = baseLayers + ["Tiles", "Nextrad"]
     static let baseLayers = ["NaturalEarth", "ArcGis", "VersaTiles", "OSM", "BlackMarble"]
     static let terrains = ["None", "ReEarth"]

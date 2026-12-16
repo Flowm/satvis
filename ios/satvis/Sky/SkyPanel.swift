@@ -75,8 +75,7 @@ struct SkyPanel: View {
             }
         }
         #if os(macOS)
-            // The keys only the Mac's globe takes (`GlobeView`), as the web app's
-            // note shows only where there is a keyboard.
+            // As the web app's note, only where there is a keyboard (`GlobeView`).
             PanelSection("Aiming") {
                 Note("WASD walks the observer, Q and E change height.")
             }

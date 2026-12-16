@@ -1,7 +1,6 @@
 import Foundation
 
-/// The Graphics panel's frame rate, the web app's `framerate` (src/config/rendering.ts):
-/// frames a second at most, or the screen's own.
+/// The Graphics panel's frame rate, the web app's `framerate` (src/config/rendering.ts).
 public enum FrameRate: String, CaseIterable, Sendable {
     case thirty = "30"
     case sixty = "60"

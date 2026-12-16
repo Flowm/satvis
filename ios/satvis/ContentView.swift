@@ -128,7 +128,7 @@ struct ContentView: View {
             }
         }
         .overlay(alignment: .topTrailing) {
-            // The web app's buttons, in its order, each named in its tooltip.
+            // The web app's buttons, in its order.
             VStack(spacing: PanelMetrics.gap) {
                 if !chrome.showsUI {
                     Button("Show UI", systemImage: "eye") { chrome.showsUI = true }

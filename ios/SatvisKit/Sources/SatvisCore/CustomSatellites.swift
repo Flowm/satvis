@@ -1,7 +1,6 @@
 import Foundation
 
-/// A custom satellite (ADR 0014): an element set the user pasted or opened from a
-/// file, kept on the device.
+/// A custom satellite (ADR 0014): an element set the user added, kept on the device.
 public struct CustomSatellite: Sendable, Hashable, Identifiable {
     /// Its record, whose catalog id is its own (`GPRecord.isCustom`).
     public let record: GPRecord
@@ -23,16 +22,13 @@ public struct CustomSatellite: Sendable, Hashable, Identifiable {
     }
 }
 
-/// Custom satellites (ADR 0014): what a paste parses to, the checks each element set
-/// passes, and the form they are kept in. The web app's `customSatellites.ts`, held
-/// to it by the parity fixtures.
+/// The web app's `customSatellites.ts` (ADR 0014), held to it by the parity fixtures.
 public enum CustomSatellites {
     /// The tag every custom satellite carries, and the group the browser lists them under.
     public static let tag = "Custom"
     /// What a custom satellite's catalog id starts with.
     public static let idPrefix = "custom|"
-    /// The most names one paste puts on the globe, which every link and bookmark of
-    /// it copies: the web app's `SHOW_CAP`.
+    /// The most names a paste shows, as each link copies them: the web app's `SHOW_CAP`.
     public static let showCap = 500
 
     /// What a paste parses to.
@@ -52,9 +48,8 @@ public enum CustomSatellites {
     /// The drag terms, which a hand-written OMM often leaves out; zero is a drag-free orbit.
     private static let dragOMMFields = ["BSTAR", "MEAN_MOTION_DOT", "MEAN_MOTION_DDOT"]
 
-    /// TLE or 3LE text, or an OMM as JSON (CelesTrak's or Space-Track's), CSV with a
-    /// header row, XML or KVN. `isTaken` names a catalog satellite a custom one may
-    /// not shadow: activation goes by name.
+    /// TLE or 3LE text, or an OMM as JSON, CSV, XML or KVN. `isTaken` names a catalog
+    /// satellite a custom one may not shadow, as activation goes by name.
     public static func parse(_ text: String, isTaken: (String) -> Bool = { _ in false }) -> Parse {
         var parse = Parse()
         let trimmed = JSText.trim(text)
@@ -83,9 +78,8 @@ public enum CustomSatellites {
     }
 
     /// Whether the name can stand in a link: a comma separates names in `sats` and
-    /// `xsats`, and older links use a tilde for a space. The web app also refuses a
-    /// lone surrogate, which a Swift string holds as U+FFFD: so one with a real
-    /// U+FFFD, which the web app takes, is refused here.
+    /// `xsats`, and older links use a tilde for a space. The web app refuses a lone
+    /// surrogate, U+FFFD in Swift, so a real U+FFFD, which it takes, is refused here.
     public static func nameFitsLink(_ name: String) -> Bool {
         !name.unicodeScalars.contains { $0 == "," || $0 == "~" || $0 == "\u{FFFD}" }
     }
@@ -95,8 +89,7 @@ public enum CustomSatellites {
         (try? JSONEncoder().encode(satellites.map { JSONValue.object($0.kept) })) ?? Data("[]".utf8)
     }
 
-    /// The satellites `encode` kept, each checked when it was added; any this build
-    /// cannot read again is left out.
+    /// The satellites `encode` kept, not checked again, less any this build cannot read.
     public static func decode(_ data: Data) -> [CustomSatellite] {
         PastedText.jsonPayload(String(decoding: data, as: UTF8.self)) { _ in }.compactMap { try? satellite($0).get() }
     }
@@ -151,9 +144,9 @@ public enum CustomSatellites {
         }
     }
 
-    /// The element set read as satellite.js reads it, `twoline2satrec` or
-    /// `json2satrec`. Its epoch has to be one: SGP4 starts a near-Earth orbit at its
-    /// epoch without it, and then propagates it to no instant.
+    /// The element set as satellite.js reads it, `twoline2satrec` or `json2satrec`. Its
+    /// epoch must be valid: SGP4 initialises a near-Earth orbit without one, then
+    /// propagates it to no instant.
     private static func satellite(_ elements: PastedElements) -> Result<CustomSatellite, Problem> {
         switch elements {
         case .tle(let name, let line1, let line2):
@@ -190,9 +183,8 @@ public enum CustomSatellites {
         }
     }
 
-    /// A mean motion derivative SGP4 never reads, zero where it is no number:
-    /// satellite.js propagates past a NaN there, and a NaN would make the record
-    /// unequal to itself.
+    /// A mean motion derivative SGP4 never reads, zero where not finite: satellite.js
+    /// propagates past a NaN there, and a NaN would make the record unequal to itself.
     private static func unreadDrag(_ value: Double) -> Double {
         value.isFinite ? value : 0
     }
@@ -238,12 +230,10 @@ public enum CustomSatellites {
 }
 
 /// The epochs a JavaScript Date reads, as `json2satrec` hands it one with a `Z`
-/// appended: the date, in full or cut short, then the time, with or without its
-/// seconds and their fraction, after a `T` or, as V8 also takes, a space.
+/// appended; V8 also takes a space before the time.
 enum CustomEpoch {
-    /// `YYYY-MM-DDTHH:MM:SS[.fraction]Z`, which `MeanElements(ommEpoch:)` reads as
-    /// the Date would, its fraction's digits past the millisecond included; nil for
-    /// what the Date refuses, and for a year outside 1 to 9999, which it takes.
+    /// `YYYY-MM-DDTHH:MM:SS[.fraction]Z`, digits past the millisecond kept; nil for what
+    /// the Date refuses, and for a year outside 1 to 9999, which it takes.
     static func canonical(_ text: String) -> String? {
         var scalars = Array(text.unicodeScalars)
         guard scalars.last == "Z" else {

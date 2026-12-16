@@ -3,13 +3,9 @@ import SatvisCore
 import simd
 
 /// The free camera over the globe, in the Earth-fixed frame, as CesiumJS's: it looks
-/// at a point on the ground, the pivot, from `range` metres away, tilted from
-/// straight down towards the horizon and turned by its heading. Straight down, it
-/// looks at the centre of the Earth. Dragging moves the pivot, pinching the range,
-/// twisting the heading about the pivot, and a tilt gesture the tilt.
+/// at the pivot on the ground from `range` metres, tilted and turned by its heading.
 struct OrbitCamera: Sendable, Equatable {
-    /// Radians: the direction of the pivot from the Earth's centre, as the latitude
-    /// and longitude whose ellipsoid normal points that way.
+    /// Radians: the pivot's direction from the Earth's centre, as an ellipsoid normal.
     var latitude: Double
     var longitude: Double
     /// Metres from the pivot to the eye.
@@ -18,8 +14,7 @@ struct OrbitCamera: Sendable, Equatable {
     var heading: Double
     /// Radians from straight down towards the horizon.
     var tilt: Double
-    /// Metres the pivot stands above the ellipsoid along its direction: the
-    /// ground's, once a gesture has set it there (`pivotOnGround`).
+    /// Metres the pivot stands above the ellipsoid along its direction.
     var elevation: Double
 
     /// CesiumJS's `minimumZoomDistance`: as near to the pivot as a pinch brings the eye.
@@ -27,11 +22,9 @@ struct OrbitCamera: Sendable, Equatable {
     static let maximumRange = 100_000_000.0
     /// The horizon, as far as CesiumJS's tilt goes.
     static let maximumTilt = Double.pi / 2
-    /// Metres the eye keeps over the ground under it: CesiumJS's
-    /// `minimumZoomDistance`, which its collision detection keeps too.
+    /// Metres the eye keeps over the ground: CesiumJS's `minimumZoomDistance`.
     static let groundClearance = 1.0
-    /// The least share of a drag up the screen the ground ahead is foreshortened to,
-    /// so a tilted view does not race off towards the horizon.
+    /// The least foreshortening of a drag up the screen, so a tilted view does not race off.
     private static let minimumForeshortening = 0.1
     /// Metres the pivot may stand off the ground before a gesture moves it there.
     private static let pivotSlack = 0.1
@@ -70,9 +63,7 @@ struct OrbitCamera: Sendable, Equatable {
     /// Metres from the Earth's centre to the eye.
     var radius: Double { length(position) }
 
-    /// The camera at `pose`'s eye, looking where it looks, about the point
-    /// `distance` metres along its line of sight. Its roll is dropped: the screen's
-    /// right is kept level at that point.
+    /// The camera at `pose`'s eye about the point `distance` metres ahead, without its roll.
     init(pose: CameraPose, pivotDistance distance: Double) {
         let pivot = pose.position - distance * pose.back
         let up = normalize(pivot)
@@ -88,9 +79,7 @@ struct OrbitCamera: Sendable, Equatable {
         tilt = min(max(atan2(-dot(pose.back, screenUp), dot(pose.back, up)), 0), Self.maximumTilt)
     }
 
-    /// The camera `t` of the way from one to another, eased: the pivot along the
-    /// great circle between them, the range evenly in its logarithm, the heading the
-    /// shorter way round.
+    /// The camera `t` of the way from one to another, eased.
     static func between(_ from: OrbitCamera, _ to: OrbitCamera, t: Double) -> OrbitCamera {
         let eased = SkyFlight.ease(t)
         let unit = greatCircle(from: from.up, to: to.up, t: eased)
@@ -100,8 +89,7 @@ struct OrbitCamera: Sendable, Equatable {
             elevation: from.elevation + (to.elevation - from.elevation) * eased)
     }
 
-    /// The screen's up and right at the pivot, as unit vectors in the fixed frame,
-    /// level there.
+    /// The screen's up and right, level at the pivot, as unit vectors in the fixed frame.
     private var screenAxes: (up: SIMD3<Double>, right: SIMD3<Double>) {
         let (east, north, _) = eastNorthUp(latitude: latitude, longitude: longitude)
         let screenUp = cos(heading) * north - sin(heading) * east
@@ -109,15 +97,13 @@ struct OrbitCamera: Sendable, Equatable {
         return (screenUp, screenRight)
     }
 
-    /// Nearer than 10 m to the pivot, the near plane comes in with the eye, which may
-    /// be a metre off the ground.
+    /// The near plane closes in within 10 m of the pivot, for an eye a metre off the ground.
     func pose() -> CameraPose {
         let (screenUp, screenRight) = screenAxes
         let near = min(1, range / 10)
         guard tilt != 0 else {
             return CameraPose(position: up * (pivotRadius + range), right: screenRight, up: screenUp, back: up, near: near)
         }
-        // Turned about the screen's right through the pivot, the eye towards the bottom of the screen.
         let back = cos(tilt) * up - sin(tilt) * screenUp
         return CameraPose(position: pivot + range * back, right: screenRight, up: cos(tilt) * screenUp + sin(tilt) * up, back: back, near: near)
     }
@@ -140,10 +126,9 @@ struct OrbitCamera: Sendable, Equatable {
         return simd_double4x4(columns: (SIMD4(f / aspectRatio, 0, 0, 0), SIMD4(0, f, 0, 0), SIMD4(0, 0, 0, -1), SIMD4(0, 0, near, 0)))
     }
 
-    /// Moves the pivot so the ground there follows a drag of `points`, right and down
-    /// as UIKit measures them, on a view whose longer side is `longerSide` points:
-    /// the side the field of view spans. Up the screen the ground ahead is
-    /// foreshortened by the tilt.
+    /// Moves the camera so the globe follows a drag of `points`, right and down as
+    /// UIKit measures them, on a view whose longer side is `longerSide` points:
+    /// the side the field of view spans.
     mutating func pan(by points: SIMD2<Double>, longerSide: Double) {
         guard points.isFinite, longerSide > 0 else {
             return
@@ -157,9 +142,7 @@ struct OrbitCamera: Sendable, Equatable {
         longitude = atan2(unit.y, unit.x)
     }
 
-    /// Nearer to the pivot for a scale above 1, along the line of sight: each step a
-    /// share of the distance to the ground, as CesiumJS's zoom, so it slows as the
-    /// ground comes near.
+    /// Nearer to the pivot for a scale above 1, slowing near it as CesiumJS's zoom does.
     mutating func zoom(by scale: Double) {
         guard scale.isFinite, scale > 0 else {
             return
@@ -167,8 +150,7 @@ struct OrbitCamera: Sendable, Equatable {
         range = min(max(range / scale, Self.minimumRange), Self.maximumRange)
     }
 
-    /// Tilts the view towards the horizon about the pivot for positive `radians`,
-    /// from straight down to the horizon. Ignores a gesture that is not finite.
+    /// Tilts the view about the pivot, towards the horizon for positive `radians`.
     mutating func tilt(by radians: Double) {
         guard radians.isFinite else {
             return
@@ -183,10 +165,10 @@ struct OrbitCamera: Sendable, Equatable {
         longitude = remainder(longitude - remainder(angle - last, 2 * .pi), 2 * .pi)
     }
 
-    /// A twist of `radians` clockwise on the screen turns the globe with the fingers,
-    /// about the pivot. SwiftUI's RotateGesture reports NaN once two fingertips meet,
-    /// and a NaN heading drew nothing until the app was relaunched: such a twist is
-    /// ignored, as is a pinch, drag or tilt that is not finite.
+    /// A twist of `radians` clockwise on the screen turns the globe with the fingers.
+    /// SwiftUI's RotateGesture reports NaN once two fingertips meet, and a NaN
+    /// heading drew nothing until the app was relaunched: such a twist is ignored,
+    /// as is a pinch, drag or tilt that is not finite.
     mutating func rotate(by radians: Double) {
         guard radians.isFinite else {
             return
@@ -194,11 +176,8 @@ struct OrbitCamera: Sendable, Equatable {
         heading += radians
     }
 
-    /// Lifts the eye out of the ground, as CesiumJS's collision detection does: to
-    /// `groundClearance` over the ground under it, by a smaller tilt and a longer
-    /// range about the same pivot, so a gesture carries on from the view drawn.
-    /// `groundHeight` is the ground's in metres at a place, nil where no terrain
-    /// has loaded, where the ellipsoid stands in.
+    /// Lifts the eye to `groundClearance` over the ground, as CesiumJS's collision detection
+    /// does, about the same pivot. `groundHeight` is in metres, or nil where none has loaded.
     mutating func keepAboveGround(_ groundHeight: (GeoCoordinate) -> Double?) {
         let eye = position
         let place = geodeticPosition(eye)
@@ -217,10 +196,8 @@ struct OrbitCamera: Sendable, Equatable {
         range = (rise * rise + level * level).squareRoot()
     }
 
-    /// Moves the pivot along the line of sight onto the ground, the eye and the view
-    /// kept, as CesiumJS picks the ground under the screen's centre to tilt and zoom
-    /// about: so a pinch slows as the ground comes near, whatever terrain has loaded
-    /// since the pivot was set. `groundHeight` as `keepAboveGround` takes it.
+    /// Moves the pivot along the line of sight onto the ground, keeping the view, as
+    /// CesiumJS tilts and zooms about the ground under the screen's centre.
     mutating func pivotOnGround(_ groundHeight: (GeoCoordinate) -> Double?) {
         func offGround(_ point: SIMD3<Double>) -> Double? {
             let place = geodeticPosition(point)
@@ -231,9 +208,8 @@ struct OrbitCamera: Sendable, Equatable {
         }
         let pose = pose()
         let direction = -pose.back
-        // Where the line meets the ellipsoid raised to the ground, corrected by how far
-        // off the ground the point it meets is: the raised ellipsoid is not quite a
-        // surface of one height, and the ground changes along the line.
+        // The raised ellipsoid is not quite a surface of one height, and the ground changes
+        // along the line: each pass corrects by how far off the ground the last one met it.
         var raised = elevation - off
         var distance: Double?
         for _ in 0..<5 {

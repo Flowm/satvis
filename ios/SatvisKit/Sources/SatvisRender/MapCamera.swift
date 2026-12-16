@@ -21,8 +21,7 @@ struct MapCamera: Sendable, Equatable {
     static let radius = ellipsoidRadii.x
     /// Metres from the map's west edge to its east: once round the equator.
     static let mapWidth = 2 * Double.pi * radius
-    /// As close as the 3D free camera comes to what it looks at, which spans what
-    /// this does across the view's longer side: so a switch from it keeps the scale.
+    /// The span of the 3D free camera at its nearest, so a switch from it keeps the scale.
     static let minimumSpan = span(atAltitude: OrbitCamera.minimumRange)
 
     init(latitude: Double, longitude: Double, span: Double, heading: Double = 0) {
@@ -48,9 +47,9 @@ struct MapCamera: Sendable, Equatable {
         MapCamera(latitude: 0, longitude: 0, span: 5 * radius * max(1, 1 / aspectRatio))
     }
 
-    /// Over the place the globe camera looks at, at the scale its view has there,
-    /// so a switch to 2D keeps the place; the map has no tilt. From where the
-    /// globe's whole disc is in sight, the home view, where the web app's morph lands.
+    /// Over the place the globe camera looks at, at the scale its view has
+    /// there, so a switch to 2D keeps the place. From where the globe's whole disc
+    /// is in sight, the home view, where the web app's morph lands.
     static func matching(_ globe: OrbitCamera, aspectRatio: Double) -> MapCamera {
         if ellipsoidRadii.x / globe.radius <= sin(OrbitCamera.halfNarrowFieldOfView(aspectRatio: aspectRatio)) {
             return home(aspectRatio: aspectRatio)
@@ -61,9 +60,9 @@ struct MapCamera: Sendable, Equatable {
         return map
     }
 
-    /// The globe camera straight down on the map's centre at the scale the map has
-    /// there, no further than the home view: so a switch back to 3D keeps the place,
-    /// and the whole map becomes a globe as large as the home view's.
+    /// The globe camera over the map's centre at the scale the map has there, no
+    /// further than the home view: so a switch back to 3D keeps the place, and the
+    /// whole map becomes a globe as large as the home view's.
     func globe(aspectRatio: Double) -> OrbitCamera {
         var camera = OrbitCamera(latitude: latitude, longitude: longitude, range: Self.altitude(spanning: span), heading: heading)
         let farthest = OrbitCamera.home(aspectRatio: aspectRatio).radius - ellipsoidRadius(along: camera.up)

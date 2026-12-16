@@ -210,9 +210,9 @@ struct CameraRig {
         cameraMode = .sky
     }
 
-    /// Back to the globe camera, by the flight in played backwards. A walk not yet
-    /// reported is dropped: its station move would turn the flight around.
+    /// Back to the globe camera, by the flight in played backwards.
     mutating func leaveSky(animated: Bool, uptime now: Double) {
+        // A walk not yet reported would move the station and turn the flight around.
         skyWalk = SkyWalk()
         fadesProjection = animated
         if var flight = skyFlight, flight.entering {
@@ -234,8 +234,7 @@ struct CameraRig {
         cameraMode = .orbit
     }
 
-    /// A key of the walk (`SkyWalk.press`); false outside the sky view, which
-    /// takes no walking keys.
+    /// A key of the walk (`SkyWalk.press`); false outside the sky view.
     mutating func pressWalkKey(_ key: SkyWalk.Key?, sprint: Bool, shortcut: Bool) -> Bool {
         guard cameraMode == .sky else {
             return false
@@ -254,8 +253,7 @@ struct CameraRig {
         skyWalk.releaseAll()
     }
 
-    /// Walks the sky view by the keys held up to `now`, in seconds of uptime;
-    /// where the observer stands once a walk has come to rest, else nil.
+    /// Walks the sky view up to `now`, in seconds of uptime: where it came to rest, else nil.
     mutating func stepWalk(uptime now: Double) -> GeoCoordinate? {
         guard cameraMode == .sky, var camera = skyCamera else {
             return nil
@@ -387,9 +385,8 @@ struct CameraRig {
         return true
     }
 
-    /// Ends the broadcast, its view left to the free camera about where it looks
-    /// (`OrbitCamera.facing`), as the web app's camera stays where the broadcast left
-    /// it. `animated` flies there from the last pose, which takes out only its roll.
+    /// Ends the broadcast, its view left to the free camera about where it looks, as the
+    /// web app's stays where the broadcast left it; `animated` eases out only its roll.
     mutating func stopBroadcast(animated: Bool, uptime: Double) {
         guard broadcast != nil else {
             return
@@ -446,9 +443,8 @@ struct CameraRig {
     }
 
     /// A drag of `points` on a view of `size` points: moves the free camera over
-    /// the globe, circles what is followed, or turns the sky view. `groundHeight` is
-    /// the ground's in metres at a place, which the free camera turns about
-    /// (`OrbitCamera.pivotOnGround`).
+    /// the globe, circles what is followed, or turns the sky view.
+    /// `groundHeight` gives the ground's height in metres, which the free camera turns about.
     mutating func drag(by points: SIMD2<Double>, viewSize size: CGSize, groundHeight: (GeoCoordinate) -> Double? = { _ in 0 }) {
         let longerSide = Double(max(size.width, size.height))
         if steerMap(movesCentre: true, { $0.pan(by: points, longerSide: longerSide) }) {
@@ -465,7 +461,7 @@ struct CameraRig {
         }
     }
 
-    /// A pinch: nearer for a scale above 1. `groundHeight` as `drag` takes it.
+    /// A pinch: nearer for a scale above 1.
     mutating func zoom(by scale: Double, groundHeight: (GeoCoordinate) -> Double? = { _ in 0 }) {
         if steerMap({ $0.zoom(by: scale) }) {
             return
@@ -481,7 +477,7 @@ struct CameraRig {
         }
     }
 
-    /// A twist, in radians. `groundHeight` as `drag` takes it.
+    /// A twist, in radians.
     mutating func rotate(by radians: Double, groundHeight: (GeoCoordinate) -> Double? = { _ in 0 }) {
         if steerMap({ $0.rotate(by: radians) }) {
             return
@@ -497,19 +493,17 @@ struct CameraRig {
         }
     }
 
-    /// Whether a tilt steers the camera: as on the web, only the free camera over
-    /// the globe tilts, not the map, what is followed or the sky view.
+    /// Whether a tilt steers the camera: as on the web, only the free camera over the globe.
     var canTilt: Bool { cameraMode == .orbit && drawnProjection == .threeD }
 
-    /// A tilt of `radians` towards the horizon. `groundHeight` as `drag` takes it.
+    /// A tilt of `radians` towards the horizon.
     mutating func tilt(by radians: Double, groundHeight: (GeoCoordinate) -> Double? = { _ in 0 }) {
         if canTilt {
             steerFreeCamera(groundHeight) { $0.tilt(by: radians) }
         }
     }
 
-    /// A gesture's `change` to the free camera, about the ground under the view's
-    /// centre, calling off the flight home where it has got to.
+    /// A gesture's `change` to the free camera, about the ground under the view's centre.
     private mutating func steerFreeCamera(_ groundHeight: (GeoCoordinate) -> Double?, _ change: (inout OrbitCamera) -> Void) {
         homeFlight = nil
         guard var camera = orbitCamera else {
@@ -652,8 +646,7 @@ struct CameraRig {
     }
 
     /// The free camera from `camera` at `uptime` and the clock at `now`: partway
-    /// through any flight home, turned with the Earth in the inertial frame, and
-    /// out of the ground `groundHeight` gives.
+    /// through any flight home, turned with the Earth in the inertial frame, and above ground.
     private mutating func freeCamera(
         _ camera: OrbitCamera, uptime: Double, time now: Double, groundHeight: (GeoCoordinate) -> Double?
     ) -> OrbitCamera {

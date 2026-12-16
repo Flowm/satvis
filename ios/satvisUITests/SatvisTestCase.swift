@@ -29,9 +29,8 @@ nonisolated class SatvisTestCase: XCTestCase {
         (control.exists ? control : row).tap()
     }
 
-    /// The button `label` of the sheet's or card's toolbar: in its navigation bar, or
-    /// on a closed Duo's short screen in a column beside the sheet, where only the
-    /// panel's own Close, an `xmark`, has the name too.
+    /// The toolbar button `label`: in the navigation bar, or on a closed Duo's short screen in
+    /// a column beside the sheet, where the panel's own Close, an `xmark`, has the name too.
     @MainActor
     func toolbarButton(_ app: XCUIApplication, _ label: String) -> XCUIElement {
         let inBar = app.navigationBars.buttons[label].firstMatch
@@ -86,8 +85,7 @@ nonisolated class SatvisTestCase: XCTestCase {
         return XCTWaiter().wait(for: [expectation], timeout: timeout) == .completed
     }
 
-    /// Launches on `link` and searches the satellite browser for `text`, waiting for the
-    /// button `finding`, by default a satellite of that name.
+    /// Searches the browser for `text` and waits for the button `finding`, by default `text`.
     @MainActor
     func search(_ text: String, finding: String? = nil, link: String = "/", time: String? = nil) -> XCUIApplication {
         let app = launch(link: link, time: time)

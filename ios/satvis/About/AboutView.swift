@@ -22,8 +22,7 @@ struct AboutView: View {
         ? "Find satellites overhead in the ground-level sky view, aimed by dragging or by pointing your \(Platform.deviceKind), with the camera's picture of the sky behind them"
         : "Find satellites overhead in the ground-level sky view, aimed by dragging"
 
-    /// "Version 2.2 (73)", the marketing version and the build, as a Mac's standard
-    /// About panel reads under the app's name: this view stands in for it there.
+    /// "Version 2.2 (73)", as a Mac's standard About panel reads; this view stands in for it.
     private static let version: String = {
         let info = Bundle.main.infoDictionary ?? [:]
         return "Version \(info["CFBundleShortVersionString"] as? String ?? "") (\(info["CFBundleVersion"] as? String ?? ""))"

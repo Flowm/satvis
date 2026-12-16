@@ -5,8 +5,7 @@ import simd
 
 @testable import SatvisRender
 
-/// The walk, driven through `press`, `release` and `step` as the frame loop
-/// drives it: the web app's `SkyMovement.test.ts`, case for case.
+/// The walk, as the web app's `SkyMovement.test.ts`, case for case.
 @Suite struct SkyWalkTests {
     private static let degree = Double.pi / 180
 
@@ -48,7 +47,6 @@ import simd
     @Test func forwardGoesTheWayTheViewIsFacingAtTheWalkingSpeed() {
         let walked = Self.walk([.forward])
         #expect(abs(Self.metres(Self.munich(), walked) - SkyWalk.walkSpeed) < 0.05)
-        // Facing north, so due north.
         #expect(Self.metres(Self.munich(east: 0, north: SkyWalk.walkSpeed), walked) < 0.01)
     }
 
@@ -58,14 +56,12 @@ import simd
     }
 
     @Test func forwardFollowsTheAimRatherThanTheCompass() {
-        // Facing east: forward is east, and left of the aim is north.
         let east = Self.munich(azimuth: 90)
         #expect(Self.metres(Self.munich(east: SkyWalk.walkSpeed, north: 0), Self.walk([.forward], from: east)) < 0.01)
         #expect(Self.metres(Self.munich(east: 0, north: SkyWalk.walkSpeed), Self.walk([.left], from: east)) < 0.01)
     }
 
     @Test func lookingUpDoesNotWalkIntoTheSky() {
-        // Forward at 80° pitch would otherwise be a takeoff.
         let steep = Self.walk([.forward], from: Self.munich(pitch: 80))
         #expect(abs(Self.metres(Self.munich(), steep) - SkyWalk.walkSpeed) < 0.05)
         #expect(steep.eyeHeight == 2)
@@ -105,7 +101,6 @@ import simd
     }
 
     @Test func aWindowComingBackDoesNotTeleport() {
-        // Ten seconds between frames is a window that was not drawn, not ten seconds of walking.
         var walk = SkyWalk()
         var camera = Self.munich()
         _ = walk.step(at: 0, camera: &camera, settled: true)
@@ -126,7 +121,6 @@ import simd
     // MARK: Which keys count
 
     @Test func aShortcutStopsTheWalkRatherThanJoiningIt() {
-        // The release of a key already down may go to whatever the shortcut opens.
         var walk = SkyWalk()
         var camera = Self.munich()
         _ = walk.step(at: 0, camera: &camera, settled: true)
@@ -137,7 +131,6 @@ import simd
     }
 
     @Test func theKeyboardGoingElsewhereLetsGoOfEveryKey() {
-        // A key held as the window loses the keyboard never sends its release here.
         var walk = SkyWalk()
         var camera = Self.munich()
         _ = walk.step(at: 0, camera: &camera, settled: true)
@@ -165,7 +158,6 @@ import simd
         var camera = Self.munich()
         #expect(!walk.step(at: 0, camera: &camera, settled: true))
         walk.press(.forward, sprint: false)
-        // Still walking: a station move every frame would predict every pass again.
         #expect(!walk.step(at: 0.5, camera: &camera, settled: true))
 
         walk.release(.forward, sprint: false)
@@ -242,7 +234,6 @@ import simd
         #expect(abs(Self.metres(Self.munich(), camera) - SkyWalk.walkSpeed) < 0.05)
     }
 
-    // Reported on the way out, the walk's station move would turn the flight around.
     @Test func leavingDropsAWalkNotYetReported() {
         var rig = Self.rig()
         rig.enterSky(Self.munich(), animated: false, uptime: 1)

@@ -6,8 +6,7 @@ import SatvisData
 /// What can be shown and what is: the preset's groups, the catalog of what has
 /// loaded, the activation over it, the components drawn, and the tracked
 /// satellite. Groups load when something needs them, as on the web: from the
-/// kept copy at once, then from the worker (`GroupLoader`). The custom satellites
-/// are in the catalog before the first link opens (ADR 0014).
+/// kept copy at once, then from the worker (`GroupLoader`).
 @Observable
 final class CatalogModel {
     struct Group: Identifiable, Hashable {
@@ -42,8 +41,7 @@ final class CatalogModel {
     /// The custom satellites, kept on the device (ADR 0014).
     private(set) var customSatellites: [CustomSatellite] = []
     @ObservationIgnored private let customStorage: CustomSatelliteStorage
-    /// Reads and keeps the custom satellites in turn, off the main thread: a pasted
-    /// catalog's run to megabytes.
+    /// Reads and keeps in turn, off the main thread: a pasted catalog runs to megabytes.
     @ObservationIgnored private let customFile = DispatchQueue(label: "org.frcy.app.satvis.customSatellites", qos: .utility)
     /// Clear all or a new link supersedes edits still waiting for a group.
     @ObservationIgnored private var pendingTags: [String: UUID] = [:]
@@ -56,8 +54,7 @@ final class CatalogModel {
         self.customStorage = customStorage
     }
 
-    /// Reads the kept custom satellites into the catalog, keeping any added since
-    /// over a kept one of their name.
+    /// Reads the kept custom satellites in, under any added meanwhile of the same name.
     func loadCustom() async {
         let storage = customStorage
         let kept = await withCheckedContinuation { continuation in
@@ -113,8 +110,7 @@ final class CatalogModel {
         await loadShown()
     }
 
-    /// What `open` shows before it loads: the preset's groups, what is active and
-    /// what is drawn.
+    /// What `open` shows before it loads.
     func show(preset: String?, activation: Activation, components: SatelliteComponents, named: SatelliteComponents = []) {
         pendingTags.removeAll()
         presetName = preset
@@ -150,8 +146,7 @@ final class CatalogModel {
         return loadedEntry(named: name)
     }
 
-    /// A satellite by name, among the groups loaded: a custom satellite before a
-    /// group's of its name, as on the web, whose catalog takes them in first.
+    /// A satellite by name, among the groups loaded: a custom one first, as on the web.
     func loadedEntry(named name: String) -> CatalogEntry? {
         let named = catalog.entries.values.filter { $0.name == name }
         return named.first { $0.record.isCustom } ?? named.first
@@ -172,8 +167,8 @@ final class CatalogModel {
         await loader.revalidate(groups.map(\.name), deliver: deliver(to: groups))
     }
 
-    /// Every tag a browsable group carries, and `Custom` while there are custom
-    /// satellites, A to Z as the web app's `localeCompare` lists them.
+    /// Every tag a browsable group carries, and `Custom` while there are custom satellites,
+    /// A to Z as the web app's `localeCompare` lists them.
     var tags: [String] {
         var seen = Set<String>()
         let custom = customSatellites.isEmpty ? [] : [CustomSatellites.tag]
@@ -198,14 +193,12 @@ final class CatalogModel {
         return (0, groups.filter { $0.tags.contains(tag) }.map(\.count).reduce(0, +))
     }
 
-    /// Tags that only search-only groups carry: their satellites are found by a search,
-    /// but they have no group row (CONTEXT.md, Search-only).
+    /// Tags only search-only groups carry, which have no group row (CONTEXT.md, Search-only).
     var searchOnlyTags: Set<String> {
         Set(groups.filter(\.searchOnly).flatMap(\.tags)).subtracting(tags)
     }
 
-    /// Searching looks through everything, so it loads everything, then walks the
-    /// catalog off the main thread.
+    /// Searching looks through everything, so it loads everything.
     func search(_ query: String) async -> CatalogMatches {
         await loadAll()
         let (catalog, tags, searchOnly) = (catalog, tags, searchOnlyTags)
@@ -247,8 +240,7 @@ final class CatalogModel {
         }
     }
 
-    /// Adds custom satellites, each replacing a kept one of its name, and shows the
-    /// first `CustomSatellites.showCap` of them by name, as every activation writer does.
+    /// Adds custom satellites over kept ones of their names, and shows the first `showCap`.
     func addCustom(_ added: [CustomSatellite]) {
         let names = Set(added.map(\.record.name))
         setCustom(customSatellites.filter { !names.contains($0.record.name) } + added)
@@ -256,9 +248,8 @@ final class CatalogModel {
         changed()
     }
 
-    /// Drops the custom satellite `name`, and its name from every activation list;
-    /// the last one takes its tag along. Followed or open, it is let go as a
-    /// satellite a group no longer serves is (`Focus.catalogChanged`).
+    /// Drops the custom satellite `name` from the catalog and the activation, the last with
+    /// its tag. Followed or open, it is let go by `Focus.catalogChanged`.
     func removeCustom(named name: String) {
         setCustom(customSatellites.filter { $0.record.name != name })
         activation.forget(name)

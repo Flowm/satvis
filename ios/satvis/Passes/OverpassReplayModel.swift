@@ -67,9 +67,8 @@ final class OverpassReplayModel {
     private(set) var camera = ReplayCamera.nadir
     /// The steps a replay was started with from a Passes table.
     private var steps: [RecordedOverpass]?
-    /// Counts the replays started from a pass's row or Last imaged: the Passes table
-    /// scrolls to now after each, as the web app's after `replayRow` and
-    /// `replayRecorded`, and not after the replay bar's steps or Exit.
+    /// Counts replays started from a pass's row or Last imaged, after which the Passes
+    /// table scrolls to now, as the web app's after `replayRow` and `replayRecorded`.
     private(set) var started = 0
     /// A layer's overpasses by day over a station, as fetched for a replay opened from a link.
     private var listed: (key: String, steps: [RecordedOverpass])?
