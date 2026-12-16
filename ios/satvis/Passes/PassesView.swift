@@ -594,10 +594,12 @@ private struct TimelineStrip: View {
                             }
                             .frame(width: block.width * width, height: blockHeight)
                             .offset(x: block.left * width, y: height - blockHeight)
-                            .onTapGesture { picked = picked == block.start ? nil : block.start }
+                            .onTapGesture { pick(block.start) }
                             .accessibilityLabel(passes.first { $0.start == block.start }?.summary ?? "")
                             .tooltip(title(of: block.start))
                             .accessibilityAddTraits(.isButton)
+                            // A tap gesture is no action to a Mac's VoiceOver, which found nothing to press.
+                            .accessibilityAction { pick(block.start) }
                     }
                     Rectangle()
                         .fill(.green)
@@ -621,6 +623,11 @@ private struct TimelineStrip: View {
             .font(.panelCaption2)
             .foregroundStyle(.secondary)
         }
+    }
+
+    /// Picks the pass starting at `start`, or lets it go if it is picked.
+    private func pick(_ start: Double) {
+        picked = picked == start ? nil : start
     }
 
     /// The web app's hover title: whose pass, when, and what it is like.
