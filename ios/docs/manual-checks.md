@@ -104,7 +104,8 @@ runs up to 2026-11-15 is `manual-verification.md` in git history
   open at launch; the ISS's model on its Spacecraft tab zoomed by a mouse's
   wheel and a trackpad's scroll begun on it, while a scroll begun on the card's
   list runs on past the model, and "scroll to zoom" under it; Locations' Pick
-  on globe banner reading "Choose a spot on the globe for the station".
+  on globe banner reading "Choose a spot on the globe for the station"; Satvis
+  → About Satvis showing "Version 2.2 (1)" under the name in a local build.
 
 ## Cost, on the iPad mini
 

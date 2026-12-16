@@ -3,7 +3,7 @@ import SatvisRender
 import SwiftUI
 
 /// The web app's About dialog (`about.html`), for the app, in its order: the app's
-/// name, what Satvis is, its featured bookmarks, what it does, where its data comes from, and
+/// name and version, what Satvis is, its featured bookmarks, what it does, where its data comes from, and
 /// the links and credits.
 struct AboutView: View {
     let session: Session
@@ -21,6 +21,13 @@ struct AboutView: View {
         Platform.aimsByDevice
         ? "Find satellites overhead in the ground-level sky view, aimed by dragging or by pointing your \(Platform.deviceKind), with the camera's picture of the sky behind them"
         : "Find satellites overhead in the ground-level sky view, aimed by dragging"
+
+    /// "Version 2.2 (73)", the marketing version and the build, as a Mac's standard
+    /// About panel reads under the app's name: this view stands in for it there.
+    private static let version: String = {
+        let info = Bundle.main.infoDictionary ?? [:]
+        return "Version \(info["CFBundleShortVersionString"] as? String ?? "") (\(info["CFBundleVersion"] as? String ?? ""))"
+    }()
 
     /// The web app's feature rows, each with the Lucide icon the about page gives it.
     private static let features: [(icon: ImageResource, text: LocalizedStringKey)] = [
@@ -123,7 +130,7 @@ struct AboutView: View {
         }
     }
 
-    /// The app's icon, its name and the about page's tagline.
+    /// The app's icon, its name, the about page's tagline and the version.
     private var hero: some View {
         HStack(spacing: 14) {
             if let icon = Platform.appIcon {
@@ -139,6 +146,9 @@ struct AboutView: View {
                 Text("3D satellite tracker and pass predictor")
                     .font(.panelLabel)
                     .foregroundStyle(.secondary)
+                Text(Self.version)
+                    .font(.panelNote.monospacedDigit())
+                    .foregroundStyle(.tertiary)
             }
         }
         .accessibilityElement(children: .combine)

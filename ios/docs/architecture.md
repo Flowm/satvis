@@ -444,7 +444,9 @@ The individual panels live with the views and models for their features in
   bezel-less buttons (`titleRowButton`): a Mac's navigation stack has no bar, and
   hands a toolbar and title to the window's.
 - Bookmarks is a panel beside the column, as the web app's, rather than a sheet
-  over the globe, and About a window of its own. The Bookmarks share stays
+  over the globe, and About a window of its own, which replaces the standard
+  About panel and so shows the version under the app's name, as the panel
+  would (an iPhone's About sheet too). The Bookmarks share stays
   `NSSharingServicePicker`, as iOS's stays `UIActivityViewController`, rather
   than `ShareLink`: the link is made as it is tapped, for the clock's minute then.
 - The window hides its title bar, and the globe is drawn up to its top edge
