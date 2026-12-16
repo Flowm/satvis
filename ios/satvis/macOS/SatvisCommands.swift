@@ -6,6 +6,8 @@ extension FocusedValues {
     /// The window's panels, Bookmarks among them, and Hide UI, while it is in
     /// front: the window's state, not the session's.
     @Entry var windowChrome: Binding<WindowChrome>?
+    /// The sheet the window shows over the globe, for an item to open one.
+    @Entry var appSheet: Binding<AppSheet?>?
 }
 
 /// The Mac's menu bar: the menu column's entries, the projection, the sky view and
@@ -14,6 +16,7 @@ extension FocusedValues {
 struct SatvisCommands: Commands {
     let session: Session
     @FocusedBinding(\.windowChrome) private var window
+    @FocusedBinding(\.appSheet) private var sheet
     @Environment(\.openWindow) private var openWindow
 
     /// The column's panels after Satellites, numbered in its order.
@@ -66,6 +69,8 @@ struct SatvisCommands: Commands {
         CommandMenu("Satellite") {
             Button("Find Satellite…") { window?.reveal(.satellites) }
                 .keyboardShortcut("f")
+                .disabled(window == nil)
+            Button("Add Custom Satellites…") { sheet = AppSheet.customSatellites }
                 .disabled(window == nil)
             Divider()
             track

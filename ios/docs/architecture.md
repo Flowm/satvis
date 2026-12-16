@@ -289,7 +289,9 @@ The individual panels live with the views and models for their features in
   the room above the clock deck.
 - The sheets over the globe are one `sheet(item:)` (`AppSheet`): SwiftUI presents
   one at a time from a view, and a changed item swaps one for the next, as a menu
-  entry tapped under an iPhone's info sheet does.
+  entry tapped under an iPhone's info sheet does. Each closes the open panel, the
+  custom satellites' too, opened from the Satellites panel: left open under it on
+  an iPad, the panel's list measured itself in a loop as the sheet's keyboard came up.
 - Bookmarks are the web app's (ADR 0011, `BookmarksView.swift`): the code that
   describes and names them (`Bookmarks` in SatvisCore) is held to its
   `src/modules/util/bookmarks.ts` by the parity fixtures. The featured ones are
@@ -493,7 +495,7 @@ The individual panels live with the views and models for their features in
   `UIView` would have to take again from SwiftUI's own focus system.
 - The menu bar (`SatvisCommands`) holds the menu column's panels, the
   projection, the sky view, the base map, the way home and Hide UI (⇧⌘H) under
-  View; Find, Track and Info under Satellite; the clock deck's controls under
+  View; Find, Add Custom Satellites…, Track and Info under Satellite; the clock deck's controls under
   Time: play or pause (⌥⌘P), a rung of the speed ladder up or down (Faster ⌘],
   Slower ⌘[, `ViewerClock.step`, as the web app's ladder steps under its arrow
   keys) and Back to Now (⌘\), the time and the speed together as the deck's
@@ -501,7 +503,7 @@ The individual panels live with the views and models for their features in
   site's links under Help. The space bar alone stays the globe's: as a menu's key
   it would be taken from every text field. What only the window holds, its
   panels, Bookmarks among them, and Hide UI (`WindowChrome`), reaches it as a
-  focused scene binding.
+  focused scene binding, as the window's sheet does.
 - The clock deck opens at launch, as the web app's does on a desktop; on a touch
   screen, an iPad's too, it starts folded (`Platform.hasTouch`, the web app's
   `DeviceDetect.hasTouch`). What the app tells the user to do is worded for a

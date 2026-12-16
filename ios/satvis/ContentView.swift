@@ -82,6 +82,7 @@ struct ContentView: View {
         .ignoresSafeArea()
         #if os(macOS)
             .focusedSceneValue(\.windowChrome, $chrome)
+            .focusedSceneValue(\.appSheet, $openSheet)
         #endif
         .overlay {
             // In the whole screen's points, as the globe reports them: anchored on the
@@ -312,7 +313,9 @@ struct ContentView: View {
                     openSheet = nil
                 }
             case .browser:
-                BrowserView(catalog: session.catalog) { session.select(.satellite($0.id)) }
+                BrowserView(catalog: session.catalog, onAddCustom: { openSheet = .customSatellites }) { session.select(.satellite($0.id)) }
+            case .customSatellites:
+                CustomSatellitesView(catalog: session.catalog, onAdded: addedCustom)
             case .about:
                 AboutView(session: session)
             case .acknowledgements:
@@ -392,6 +395,14 @@ struct ContentView: View {
                 // Not as an iPhone Duo opens, where the card takes the sheet's place.
                 session.select(nil)
             }
+        }
+    }
+
+    /// One added alone opens its info panel, as on the web; more are on the globe.
+    private func addedCustom(_ added: [CustomSatellite]) {
+        openSheet = nil
+        if added.count == 1, let entry = session.catalog.catalog.entries[Catalog.id(of: added[0].record)] {
+            open(.satellite(entry.id))
         }
     }
 
@@ -492,6 +503,8 @@ struct ContentView: View {
 /// What a sheet over the globe shows.
 enum AppSheet: Identifiable {
     case bookmarks, browser, about, acknowledgements
+    /// The custom satellites dialog, from the browser or the Mac's Satellite menu.
+    case customSatellites
     /// The info panel, on a compact width; a card elsewhere.
     case info
 

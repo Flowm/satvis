@@ -97,6 +97,11 @@ runs up to 2026-11-15 is `manual-verification.md` in git history
   started from a row, stepped on the replay bar and exited scrolls the table to the
   pass it is at, then back to now; with Reduce Motion it jumps. On a Mac too, with a
   station's table, its Satellite column first, scrolled to now by Past.
+- **Custom satellites from a file.** Satellites → Add custom, on the Mac
+  Satellite → Add Custom Satellites… too: Open a file takes a `.tle`, `.3le`,
+  `.json`, `.csv`, `.xml` and `.kvn` and puts its text in the box. On the Mac, a
+  file dragged from the Finder onto the sheet outlines it and does the same,
+  dropped on the box too, where it must be the file's text and not its path.
 - **Bookmarks' pictures.** Recent pictured from the frame, the demos with the
   site's pictures, both still there on a launch with no network.
 - **Launch.** A never-used simulator, launched twice and the second recorded

@@ -63,7 +63,7 @@ struct GlobeTools: View {
                         switch panel {
                         case .satellites:
                             // Closed under the info card, as the web app's.
-                            BrowserPanel(catalog: session.catalog) { open(.satellite($0.id)) }
+                            BrowserPanel(catalog: session.catalog, onAddCustom: { openSheet = .customSatellites }) { open(.satellite($0.id)) }
                         case .components: ComponentsPanel(catalog: session.catalog)
                         case .map: MapPanel(session: session) { open(.satellite($0.id)) }
                         case .locations: LocationsPanel(passes: session.passes, onPick: pickFromLocations) { open(.station($0)) }

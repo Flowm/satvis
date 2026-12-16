@@ -8,6 +8,8 @@ import SwiftUI
 /// phone; `BrowserPanel` where there is room.
 struct BrowserView: View {
     let catalog: CatalogModel
+    /// Opens the custom satellites dialog.
+    let onAddCustom: () -> Void
     let onShow: (CatalogEntry) -> Void
     @State private var query = ""
     @FocusState private var isSearching: Bool
@@ -29,6 +31,13 @@ struct BrowserView: View {
                 ToolbarItem(placement: .navigation) {
                     ClearAllButton(catalog: catalog)
                 }
+                // In the bar, as in the web app's catalog sheet's header: at the foot,
+                // the search bar took the taps on its lower half.
+                ToolbarItem(placement: .primaryAction) {
+                    AddCustomButton(action: onAddCustom)
+                        .labelStyle(.iconOnly)
+                }
+                ToolbarSpacer(.fixed, placement: .primaryAction)
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
                 }
@@ -49,6 +58,8 @@ struct BrowserView: View {
 /// up to the room it is given, which the list then scrolls in.
 struct BrowserPanel: View {
     let catalog: CatalogModel
+    /// Opens the custom satellites dialog.
+    let onAddCustom: () -> Void
     let onShow: (CatalogEntry) -> Void
     @State private var query = ""
     /// The list's rows, measured, which it is as tall as where they fit.
@@ -80,6 +91,11 @@ struct BrowserPanel: View {
             HStack {
                 ActiveCount(catalog: catalog)
                 Spacer(minLength: 8)
+                // Its words wrapped the count onto a second line in 320 points.
+                AddCustomButton(action: onAddCustom)
+                    .labelStyle(.iconOnly)
+                    .font(.panelLabel)
+                    .buttonStyle(.borderless)
                 ClearAllButton(catalog: catalog)
                     .font(.panelLabel)
                     .buttonStyle(.borderless)
@@ -233,6 +249,17 @@ private struct ClearAllButton: View {
 
     var body: some View {
         Button("Clear all", role: .destructive) { catalog.clearAll() }
+    }
+}
+
+/// Opens the custom satellites dialog, as the web app's catalog sheet's Add custom.
+private struct AddCustomButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button("Add custom", systemImage: "plus", action: action)
+            .accessibilityLabel("Add a custom satellite")
+            .tooltip("Add a satellite from its TLE or OMM")
     }
 }
 
