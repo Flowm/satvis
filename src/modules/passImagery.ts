@@ -67,7 +67,9 @@ export function passTable(
   passes: readonly PassTimes[],
   recorded: readonly RecordedOverpass[],
   { nowMs, showPast, subject }: { nowMs: number; showPast: boolean; subject: "satellite" | "station" },
-): PassTableRow[] {
+): readonly PassTableRow[] {
+  // A station has 120,000 rows at 12,000 satellites, rebuilt every second.
+  if (recorded.length === 0 && !showPast) return rows;
   const bySatellite = new Map<string, RecordedOverpass[]>();
   for (const entry of recorded) {
     const group = bySatellite.get(entry.satellite);

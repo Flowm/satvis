@@ -30,6 +30,9 @@ export function setFormatLocale(tag: string): void {
   cache.clear();
 }
 
+/** The locale numbers are written in, for a cache of text made with it. */
+export const formatLocale = (): string => locale;
+
 /** The formatter `make` builds for the current locale and `options`, built once. */
 function cached<Format extends Intl.NumberFormat | Intl.DateTimeFormat>(kind: string, options: object, make: () => Format): Format {
   const key = `${kind}${locale}${JSON.stringify(options)}`;

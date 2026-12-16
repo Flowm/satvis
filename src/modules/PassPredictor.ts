@@ -3,7 +3,7 @@ import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
 
 import type { SwathExtents } from "@/config/satelliteMetadata";
-import { formatFixed } from "@/modules/util/formats";
+import { formatFixed, formatLocale } from "@/modules/util/formats";
 import type { PassPredictorSource, WorkerPass } from "@/modules/util/passSource";
 
 import type { GroundStationPosition } from "./Orbit";
@@ -349,31 +349,83 @@ export function passSummary(pass: Pass): string {
   return `${window} · ${formatFixed(pass.minDistance, 0)} km off track, swath ${formatFixed(pass.swathWidth, 0)} km`;
 }
 
-export function toPassRows(passes: Pass[], time: JulianDate, nameField: "name" | "groundStationName", mode: string): PassRow[] {
+/**
+ * Changes exactly when `formatCountdown`'s text does, without making the text: a station's
+ * table at 12,000 satellites has 120,000 rows, and most countdowns change once a minute or
+ * an hour.
+ */
+function countdownKey(nowMs: number, pass: Pass): number {
+  if (pass.end < nowMs) {
+    return -2;
+  }
+  if (pass.start <= nowMs) {
+    return -1;
+  }
+  const seconds = Math.floor((pass.start - nowMs) / 1000);
+  if (seconds < 3600) {
+    return seconds;
+  }
+  if (seconds < 86_400) {
+    return 3600 + Math.floor(seconds / 60);
+  }
+  return 1_000_000 + Math.floor(seconds / 3600);
+}
+
+/** The last table `toPassRows` made, and what for: the next, a second on, is mostly the same passes. */
+let lastRows: { passes: readonly Pass[]; rows: PassRow[]; countdownKeys: Float64Array; nameField: string; mode: string; locale: string } | undefined;
+
+function passRow(pass: Pass, countdown: string, nameField: "name" | "groundStationName", mode: string): PassRow {
+  let primary: string;
+  let secondary: string;
+  if (mode === "swath" && "minDistance" in pass) {
+    primary = `${formatFixed(pass.minDistance, 1)}km`;
+    secondary = `${formatFixed(pass.swathWidth, 0)}km`;
+  } else if ("maxElevation" in pass) {
+    primary = `${formatFixed(pass.maxElevation, 0)}°`;
+    secondary = `${formatFixed(pass.azimuthApex, 2)}°`;
+  } else {
+    primary = "";
+    secondary = "";
+  }
+  const name = pass[nameField] ?? "";
+  return {
+    key: `${name}-${pass.start}-${pass.end}`,
+    name,
+    countdown,
+    startLabel: utcDayClock(pass.start),
+    endLabel: utcClock(pass.end),
+    primary,
+    secondary,
+    startMs: pass.start,
+  };
+}
+
+/** Rows of the last call's passes are carried over, remade only where the countdown changed. Both lists by start, as the tables are. */
+export function toPassRows(passes: readonly Pass[], time: JulianDate, nameField: "name" | "groundStationName", mode: string): PassRow[] {
   const nowMs = JulianDate.toDate(time).getTime();
-  return passes.map((pass) => {
-    let primary: string;
-    let secondary: string;
-    if (mode === "swath" && "minDistance" in pass) {
-      primary = `${formatFixed(pass.minDistance, 1)}km`;
-      secondary = `${formatFixed(pass.swathWidth, 0)}km`;
-    } else if ("maxElevation" in pass) {
-      primary = `${formatFixed(pass.maxElevation, 0)}°`;
-      secondary = `${formatFixed(pass.azimuthApex, 2)}°`;
-    } else {
-      primary = "";
-      secondary = "";
+  const locale = formatLocale();
+  const last = lastRows?.nameField === nameField && lastRows.mode === mode && lastRows.locale === locale ? lastRows : undefined;
+  const rows: PassRow[] = [];
+  const countdownKeys = new Float64Array(passes.length);
+  let carried = 0;
+  for (let index = 0; index < passes.length; index += 1) {
+    const pass = passes[index]!;
+    const key = countdownKey(nowMs, pass);
+    countdownKeys[index] = key;
+    if (last) {
+      const before = last.passes;
+      while (carried < before.length && before[carried] !== pass && before[carried]!.start <= pass.start) {
+        carried += 1;
+      }
+      if (before[carried] === pass) {
+        const row = last.rows[carried]!;
+        rows.push(last.countdownKeys[carried] === key ? row : { ...row, countdown: formatCountdown(nowMs, pass) });
+        carried += 1;
+        continue;
+      }
     }
-    const name = pass[nameField] ?? "";
-    return {
-      key: `${name}-${pass.start}-${pass.end}`,
-      name,
-      countdown: formatCountdown(nowMs, pass),
-      startLabel: utcDayClock(pass.start),
-      endLabel: utcClock(pass.end),
-      primary,
-      secondary,
-      startMs: pass.start,
-    };
-  });
+    rows.push(passRow(pass, formatCountdown(nowMs, pass), nameField, mode));
+  }
+  lastRows = { passes, rows, countdownKeys, nameField, mode, locale };
+  return rows;
 }
