@@ -160,27 +160,30 @@ struct PassesSections: View {
             }
             ForEach(table) { row in
                 let mark = row.recorded.map { PassImageryMark(imagery: recorded.imagery(of: $0), replays: $0.isDay) }
-                switch row {
-                case .pass(let pass, let entry):
-                    PassRow(
-                        pass: pass, now: now, subject: subjects.count > 1 ? subjectName(pass) : nil, isNext: pass == next, isPicked: pass.start == picked,
-                        mark: mark, columns: columns
-                    ) {
-                        replay.replay(pass, recorded: entry, among: overpasses)
-                    }
-                    .task(id: entry?.id) {
-                        if let entry {
+                // One view a row. With a bare switch of two row views, a Mac's list rebuilt every
+                // row each second and asked each its id a hundred times: 750 rows kept it busy.
+                ZStack {
+                    switch row {
+                    case .pass(let pass, let entry):
+                        PassRow(pass: pass, now: now, subject: subjects.count > 1 ? subjectName(pass) : nil, isNext: pass == next, mark: mark, columns: columns) {
+                            replay.replay(pass, recorded: entry, among: overpasses)
+                        }
+                        .task(id: entry?.id) {
+                            if let entry {
+                                await recorded.ask(entry)
+                            }
+                        }
+                    case .recorded(let entry):
+                        RecordedRow(entry: entry, now: now, subject: subjects.count > 1 || isStation ? recordedName(entry) : nil, mark: mark, columns: columns) {
+                            replay.replay(entry, among: overpasses)
+                        }
+                        .task(id: entry.id) {
                             await recorded.ask(entry)
                         }
                     }
-                case .recorded(let entry):
-                    RecordedRow(entry: entry, now: now, subject: subjects.count > 1 || isStation ? recordedName(entry) : nil, mark: mark, columns: columns) {
-                        replay.replay(entry, among: overpasses)
-                    }
-                    .task(id: entry.id) {
-                        await recorded.ask(entry)
-                    }
                 }
+                // Out here: inside the stack, the list never sees it.
+                .listRowBackground(row.start == picked ? Color.timelineHigh.opacity(0.2) : Color.panelRaised)
             }
         } header: {
             if let columns, !table.isEmpty {
@@ -302,7 +305,6 @@ private struct PassRow: View {
     let now: Double
     let subject: String?
     let isNext: Bool
-    let isPicked: Bool
     /// What a granule layer recorded of it, where one did.
     let mark: PassImageryMark?
     /// The table's columns, where the list is one.
@@ -321,7 +323,6 @@ private struct PassRow: View {
             }
         }
         .buttonStyle(.plain)
-        .listRowBackground(isPicked ? Color.timelineHigh.opacity(0.2) : Color.panelRaised)
         .accessibilityHint(mark?.replays == true ? "Replays the pass, with its granules" : "Replays the pass")
         .tooltip(mark?.replays == true ? "Replay this pass, with its granules" : "Replay this pass")
     }
