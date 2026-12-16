@@ -130,10 +130,21 @@ final class Session {
     /// there rather than finish over the newer one.
     @ObservationIgnored private var linkGeneration = 0
     @ObservationIgnored private var locationRequest: UUID?
-    @ObservationIgnored private var started = false
+    @ObservationIgnored private(set) var started = false
     /// What the last link carried that the app does not show (ADR 0001's foreign
     /// parameters), written back into every link the app makes.
     private var foreign = SceneState.Foreign()
+    /// The window's undo manager, which keeps each change to the view as a step back
+    /// (`ViewHistory`), as the web app's Back takes it: Edit > Undo and Redo, their
+    /// keys, and the system's undo gestures.
+    @ObservationIgnored weak var undoManager: UndoManager? {
+        didSet { undoManager?.levelsOfUndo = ViewHistory.depth }
+    }
+    @ObservationIgnored var history = ViewHistory()
+    /// Links being opened, whose changes are one step once they are shown.
+    @ObservationIgnored var opening = 0
+    /// Whether the links being opened make a step: not one taken back.
+    @ObservationIgnored var openingMakesStep = true
     /// The performance panel, the web app's: in the link as `fps=true`, or
     /// `fps=graph` with its frame-time graph open.
     var showsPerformance: Bool {
@@ -274,6 +285,7 @@ final class Session {
                     })
             },
             Task { await countViews() },
+            Task { await watchHistory() },
         ]
         await withTaskCancellationHandler {
             let custom = Task { await catalog.loadCustom() }
@@ -289,6 +301,7 @@ final class Session {
             // The first launch opens on the default preset.
             let (link, records) = pendingLink ?? Self.launchLink.map { ($0, true) } ?? (Self.keptView ?? Link(), false)
             pendingLink = nil
+            beginOpening(makingStep: false)
             await apply(link)
             if records {
                 Task { await recordOpened() }
@@ -374,6 +387,7 @@ final class Session {
             pendingLink = (link, records)
             return
         }
+        beginOpening(makingStep: true)
         Task {
             await apply(link)
             if records {
@@ -418,8 +432,11 @@ final class Session {
             preset: catalog.presetName, presetDefaults: catalog.presetDefaults, overBudget: catalog.overBudget, sharing: sharing, replayTarget: replay.target.map(LinkStation.init))
     }
 
-    /// Shows what a link says, over its preset's defaults.
-    private func apply(_ link: Link) async {
+    /// Shows what a link says, over its preset's defaults, and ends the opening
+    /// `beginOpening` began for it once what it sets is shown: its step is that, as
+    /// the web app's history entry is the link. The satellite it follows and the
+    /// sky it stands in, which wait for the catalog or the location, join the step.
+    func apply(_ link: Link) async {
         locationRequest = nil
         linkGeneration += 1
         let generation = linkGeneration
@@ -429,6 +446,7 @@ final class Session {
         if let named = link.preset, catalog.index?.presets[named] == nil {
             await catalog.refreshIndex()
             guard generation == linkGeneration else {
+                endOpening()
                 return
             }
         }
@@ -489,7 +507,9 @@ final class Session {
         setProjection(scene.projection, animated: false)
         passes.setVisiting(scene.stations.map { GroundStation($0) })
         replay.open(scene)
-        await catalog.open(preset: preset, activation: scene.activation, components: scene.components, named: named)
+        catalog.show(preset: preset, activation: scene.activation, components: scene.components, named: named)
+        endOpening()
+        await catalog.loadShown()
         guard generation == linkGeneration else {
             return
         }
@@ -504,8 +524,10 @@ final class Session {
             } else if let here = await stationHere(), generation == linkGeneration {
                 lookUp(at: here)
             }
+            joinOpenedStep()
         } else if let name = scene.tracked, let entry = await catalog.entry(named: name), generation == linkGeneration {
             perform(focus.follow(.satellite(entry.id), selecting: false))
+            joinOpenedStep()
         }
     }
 

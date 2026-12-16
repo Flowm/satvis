@@ -642,9 +642,42 @@ private final class ScaledMTKView: MTKView {
             }
         }
     #else
+        /// Fields that end editing hand the keyboard back.
+        private var fieldObservers: [NSObjectProtocol] = []
+
+        /// Holds the keyboard where no field has it, as the Mac's view does: Shake to
+        /// Undo and the three-finger gestures act only through a first responder,
+        /// and reach the window's undo manager (`Session.undoManager`) through this.
+        override var canBecomeFirstResponder: Bool { true }
+
         override func didMoveToWindow() {
             super.didMoveToWindow()
             applyPixelRatio()
+            watchFields()
+            takeKeys()
+        }
+
+        private func watchFields() {
+            for observer in fieldObservers {
+                NotificationCenter.default.removeObserver(observer)
+            }
+            fieldObservers = []
+            guard window != nil else {
+                return
+            }
+            fieldObservers = [UITextField.textDidEndEditingNotification, UITextView.textDidEndEditingNotification].map { name in
+                NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                    // Once another field the tap went to has taken it, if one did.
+                    Task { @MainActor in self?.takeKeys() }
+                }
+            }
+        }
+
+        private func takeKeys() {
+            guard window != nil, !UIApplication.shared.sendAction(#selector(UIResponder.satvisHoldsKeyboard), to: nil, from: nil, for: nil) else {
+                return
+            }
+            becomeFirstResponder()
         }
 
         private func applyPixelRatio() {
@@ -655,3 +688,11 @@ private final class ScaledMTKView: MTKView {
         }
     #endif
 }
+
+#if os(iOS)
+    extension UIResponder {
+        /// Sent to the first responder, if there is one: whether anything holds the
+        /// keyboard is whether this is handled.
+        @objc fileprivate func satvisHoldsKeyboard() {}
+    }
+#endif

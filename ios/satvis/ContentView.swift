@@ -35,6 +35,8 @@ struct ContentView: View {
     /// Where the info card is, in the window, for the sky view's lock card.
     @State private var cardFrame: CGRect?
     @Environment(\.scenePhase) private var scenePhase
+    /// The window's, which the session keeps the view's changes with.
+    @Environment(\.undoManager) private var undoManager
     @Environment(\.horizontalSizeClass) private var sizeClass
     /// Dynamic Type's scale, as the menu toggle and the corner's buttons take it.
     @ScaledMetric(relativeTo: .body) private var textScale = 1.0
@@ -345,6 +347,9 @@ struct ContentView: View {
             for await _ in Platform.memoryWarnings() {
                 session.renderer?.trimMemory()
             }
+        }
+        .onChange(of: undoManager, initial: true) { _, manager in
+            session.undoManager = manager
         }
         .onChange(of: scenePhase) { _, phase in
             switch phase {

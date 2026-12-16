@@ -109,6 +109,13 @@ final class CatalogModel {
     /// `named` is what the link names in `elements`, which a budget crossed on
     /// the way does not switch off.
     func open(preset: String?, activation: Activation, components: SatelliteComponents, named: SatelliteComponents = []) async {
+        show(preset: preset, activation: activation, components: components, named: named)
+        await loadShown()
+    }
+
+    /// What `open` shows before it loads: the preset's groups, what is active and
+    /// what is drawn.
+    func show(preset: String?, activation: Activation, components: SatelliteComponents, named: SatelliteComponents = []) {
         pendingTags.removeAll()
         presetName = preset
         if let index {
@@ -120,6 +127,10 @@ final class CatalogModel {
         // Counted afresh for what this link activates.
         budgets = ComponentBudgets()
         changed()
+    }
+
+    /// The rest of `open`: loads the groups what is shown needs.
+    func loadShown() async {
         // A custom satellite's name is known to be no group's.
         let custom = Set(customSatellites.map(\.record.name))
         if !activation.enabledSatellites.union(activation.disabledSatellites).isSubset(of: custom) {
@@ -127,7 +138,7 @@ final class CatalogModel {
         } else {
             await load(groups.filter { !$0.tags.isEmpty && !Set($0.tags).isDisjoint(with: activation.enabledTags) })
         }
-        self.named = []
+        named = []
     }
 
     /// A satellite by name, among the groups loaded, loading every one first.

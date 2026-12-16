@@ -149,6 +149,14 @@ they came. The frame rate is the link's `framerate`, as the pixel ratio is its
 moved into links once the web's Graphics panel had one, so a shared view keeps it
 and the device keeps it with its kept view.
 
+Undo and Redo are the web app's Back and Forward. Each change to what a link carries
+but the clock is a step, kept by the system's undo manager, so that Edit > Undo,
+⌘Z, a shake and a three-finger swipe take it back, each where its platform has it.
+Taking a step back opens its link, so its stations come back as visits, never saved.
+Keeping the steps in a stack of the app's own was the alternative, with the undo
+manager only to trigger them: two histories to keep in step, for nothing the undo
+manager's lacks, as it caps them (50, a browser tab's) and names them for its menu.
+
 **The sky view is the web's (ADR 0003, 0004), with two native differences.**
 Compass aiming reads CoreMotion's attitude, referenced to true north where the
 location is known and to magnetic north where it is not: either way a measured

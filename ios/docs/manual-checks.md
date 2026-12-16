@@ -88,6 +88,10 @@ runs up to 2026-11-15 is `manual-verification.md` in git history
   (MSG-4), its card reading "178° S · 33° up". The card has four lines on a
   phone, seven on an iPad. Munich at 2026-10-05T17:45:00Z dims what is
   in the Earth's shadow.
+- **Undo.** Switch to 2D, then track the ISS: a shake offers "Undo Track", then
+  "Undo 2D Map"; a three-finger swipe left undoes and right redoes; with the
+  search field typed in, both undo the typing first. On an iPad with a keyboard,
+  ⌘Z and ⇧⌘Z do the same, and ⌘ held lists Undo and Redo.
 - **Layout**, on a phone and an iPad: the burger and the cross swap in one
   frame; each panel opens beside the column, Satellites too on an iPad; the
   Graphics panel shows whole at the XXL text size; the Map panel's imagery
@@ -126,7 +130,10 @@ runs up to 2026-11-15 is `manual-verification.md` in git history
   the station's coordinates and the link (⇧⌘C) changing once the keys stop, not
   while held; the globe under the title bar,
   which still drags the window; the View, Satellite, Time, Bookmarks and Help
-  menus, Copy Link (⇧⌘C) and Bookmarks (⌘B) as a panel; no compass or camera in
+  menus, Copy Link (⇧⌘C) and Bookmarks (⌘B) as a panel; Edit > Undo and Redo, ⌘Z and ⇧⌘Z, after 3D Globe → 2D Map and
+  Track: the items read "Undo Track", then "Undo 2D Map" and "Redo Track"; in
+  the Find field (⌘F) ⌘Z undoes the typing first, and once the field is left no
+  typing comes back; no compass or camera in
   the sky view; GPU use falls to nothing when the window is covered; the window,
   its size and tracking restored after quitting; closing it quits; the clock deck
   open at launch; the ISS's model on its Spacecraft tab zoomed by a mouse's

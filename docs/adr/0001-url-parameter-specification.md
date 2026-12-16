@@ -218,7 +218,8 @@ is pinned it rewrites `time` every minute, so **any change that moves only `time
 replaces instead of pushing**. The cost is that pinning by scrubbing is not
 separately undoable, which is better than a history of clock ticks. All history
 writes go through vue-router so `currentRoute` stays current, and back/forward
-re-apply state from the query.
+re-apply state from the query. The native app's Undo and Redo take the same steps
+(ADR 0009).
 
 ### Time
 

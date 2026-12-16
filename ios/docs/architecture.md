@@ -14,6 +14,7 @@ The individual panels live with the views and models for their features in
 `iOS/` and `macOS/` so the target's source exclusions still apply.
 
 `Session.swift` coordinates launch, links, focus and model observation.
+`Session+Undo.swift` keeps each change to the view as an undo step,
 `Bookmarks/Session+Bookmarks.swift` handles the scenes and their pictures,
 `Passes/Session+Passes.swift` refreshes predictions and station links, and
 `Globe/GlobeResources.swift` supplies the renderer's tile and model loaders.
@@ -167,6 +168,23 @@ The individual panels live with the views and models for their features in
   here are unsigned and carry no entitlements, so a universal link needs a
   signed build on a device; `SATVIS_LINK` takes the same path from
   `Session.run`: applied and recorded as an opened link.
+- Every change to the view is a step back, as on the web every change to the url
+  but the clock's pushes a history entry: the window's undo manager keeps them
+  (`Session.undoManager`, the environment's), so Edit > Undo and Redo, ⌘Z and
+  ⇧⌘Z and the system's undo gestures take them back and forth, named for what
+  changed ("Undo Track", `ViewHistory`). The session watches its link as the
+  analytics do, so a panel needs nothing of its own. A link opened is one step,
+  taken once what it sets is shown, before its groups load, so a change made
+  meanwhile is a step of its own; the satellite it follows and the sky it stands
+  in, which wait for them or the location, join it. A benchmark's scenes are no
+  step, and a step is taken by opening its link, whose stations come back as
+  visits. A field being edited keeps its own undo: a UIKit field has an undo
+  manager of its own, and on the Mac the field editor's typing, the latest on the
+  window's, is undone first. Shake to Undo and the three-finger gestures act
+  only through a first responder, so on iOS too the globe's view takes the
+  keyboard wherever no field has it, and back from a field that ends editing:
+  iOS key commands come from its responder chain. The UI test shakes the
+  simulator, which hands ⌘Z only to the first launch after it boots.
 - The globe's gestures are SwiftUI's, not UIKit recognizers on the MTKView, so
   the controls laid over it take the touches that land on them. They go to the
   renderer, which steers whichever camera its `CameraMode` says is in use: the
@@ -496,6 +514,8 @@ The individual panels live with the views and models for their features in
   so clicks and sideways swipes still reach the scroll view). An iPad's hardware
   keyboard has none of these keys: the globe's are AppKit's `keyDown`, which a
   `UIView` would have to take again from SwiftUI's own focus system.
+- Edit > Undo and Redo are AppKit's own, on the window's undo manager, which the
+  globe's view reaches as the first responder.
 - The menu bar (`SatvisCommands`) holds the menu column's panels, the
   projection, the sky view, the base map, the way home and Hide UI (⇧⌘H) under
   View; Find, Add Custom Satellites…, Track and Info under Satellite; the clock deck's controls under

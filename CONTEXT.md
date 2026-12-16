@@ -380,6 +380,9 @@ discussion; sharpen them here when they drift.
 - **Globe menu**: the short menu a right click or a held finger opens on the
   globe, to add a ground station there or look up from it, or to remove the
   station whose pin it is on. Never on its own "the menu", which is the column.
+- **Undo and Redo**: the native app's Back and Forward: they take back and forth
+  each change to the view a link carries, the clock's aside, as the web app's
+  history entries are. Not the clock deck's way back to now.
 - **Parity fixture**: an output of the web app's own code for a fixed element
   set: a position, a pass, a url round trip. The native app's tests must
   reproduce it, so the fixtures are regenerated from the web code, never edited
