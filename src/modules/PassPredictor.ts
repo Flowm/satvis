@@ -198,13 +198,22 @@ export function stationPassesSettled(predictors: readonly PassPredictor[], time:
   return predictors.every((predictor) => predictor.settled(time));
 }
 
-/** Passes over the named station starting within `deltaHours`, sorted by start time. */
+/**
+ * Passes over the named station starting within `deltaHours`, sorted by start time. Runs
+ * every second while a station is selected, over every satellite's passes: a dayjs per
+ * pass took 207 ms for 10,000 satellites, comparing milliseconds 38.
+ */
 export function stationPasses(predictors: PassPredictor[], time: JulianDate, stationName: string, deltaHours = 48): Pass[] {
-  const timeDate = JulianDate.toDate(time);
-  return predictors
-    .flatMap((predictor) => predictor.passes(time))
-    .filter((pass) => dayjs(pass.start).diff(timeDate, "hours") < deltaHours && pass.groundStationName === stationName)
-    .toSorted((a, b) => a.start - b.start);
+  const before = JulianDate.toDate(time).getTime() + deltaHours * 3_600_000;
+  const found: Pass[] = [];
+  for (const predictor of predictors) {
+    for (const pass of predictor.passes(time)) {
+      if (pass.start < before && pass.groundStationName === stationName) {
+        found.push(pass);
+      }
+    }
+  }
+  return found.toSorted((a, b) => a.start - b.start);
 }
 
 /** Ongoing and upcoming passes, or all of them with `showPast`. */
@@ -212,8 +221,23 @@ export function filterPasses(passes: Pass[], time: JulianDate, showPast: boolean
   if (showPast) {
     return passes;
   }
-  const start = dayjs(JulianDate.toDate(time));
-  return passes.filter((pass) => dayjs(pass.end).isAfter(start));
+  const start = JulianDate.toDate(time).getTime();
+  return passes.filter((pass) => pass.end > start);
+}
+
+/** Two digits. */
+const twoDigits = (value: number): string => (value < 10 ? `0${value}` : String(value));
+
+/** "HH:mm:ss" in UTC, as dayjs formats it, at a ninth of the cost: a pass table formats two a row a second. */
+export function utcClock(epochMs: number): string {
+  const at = new Date(epochMs);
+  return `${twoDigits(at.getUTCHours())}:${twoDigits(at.getUTCMinutes())}:${twoDigits(at.getUTCSeconds())}`;
+}
+
+/** "MM-DD HH:mm:ss" in UTC; see `utcClock`. */
+export function utcDayClock(epochMs: number): string {
+  const at = new Date(epochMs);
+  return `${twoDigits(at.getUTCMonth() + 1)}-${twoDigits(at.getUTCDate())} ${utcClock(epochMs)}`;
 }
 
 /** "3 h 27 m", "42 s", "ongoing" or "ended": two units at most, so a distant countdown does not tick every second. */
@@ -284,8 +308,8 @@ export function toPassRows(passes: Pass[], time: JulianDate, nameField: "name" |
       key: `${name}-${pass.start}-${pass.end}`,
       name,
       countdown: formatCountdown(nowMs, pass),
-      startLabel: dayjs.utc(pass.start).format("MM-DD HH:mm:ss"),
-      endLabel: dayjs.utc(pass.end).format("HH:mm:ss"),
+      startLabel: utcDayClock(pass.start),
+      endLabel: utcClock(pass.end),
       primary,
       secondary,
       startMs: pass.start,

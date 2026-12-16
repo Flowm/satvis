@@ -5,7 +5,20 @@ import { describe, expect, test } from "vitest";
 import { parseGpPayload, type GpRecord } from "@/modules/util/gp";
 import { InlinePassSource, type PassPredictorSource, type PassQuery } from "@/modules/util/passSource";
 
-import { PassPredictor, filterPasses, formatCountdown, passMinutes, passQuality, passSummary, stationPasses, toPassRows, type GroundStation, type Pass } from "./PassPredictor";
+import {
+  PassPredictor,
+  filterPasses,
+  formatCountdown,
+  passMinutes,
+  passQuality,
+  passSummary,
+  stationPasses,
+  toPassRows,
+  utcClock,
+  utcDayClock,
+  type GroundStation,
+  type Pass,
+} from "./PassPredictor";
 
 const T0 = Date.UTC(2026, 6, 1, 12, 0, 0); // 2026-07-01T12:00:00Z
 const NOW = JulianDate.fromDate(new Date(T0));
@@ -243,6 +256,15 @@ describe("filterPasses", () => {
   test("keeps every pass when past passes are shown", () => {
     const passes = [elevationPass(-2 * HOUR, -1 * HOUR), elevationPass(-5 * MIN, 5 * MIN), elevationPass(1 * HOUR, 2 * HOUR)];
     expect(filterPasses(passes, NOW, true)).toHaveLength(3);
+  });
+});
+
+describe("utcClock and utcDayClock", () => {
+  test("write what dayjs writes, in UTC", () => {
+    for (const ms of [Date.UTC(2026, 0, 1), Date.UTC(2026, 11, 31, 23, 59, 59, 999), Date.UTC(2026, 6, 4, 9, 5, 7, 500), 1_789_012_345_678]) {
+      expect(utcClock(ms)).toBe(dayjs.utc(ms).format("HH:mm:ss"));
+      expect(utcDayClock(ms)).toBe(dayjs.utc(ms).format("MM-DD HH:mm:ss"));
+    }
   });
 });
 

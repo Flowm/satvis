@@ -2,15 +2,10 @@
 // layer is the overpass CMR lists over the station, which says whether it was imaged and
 // replays it. What is to come is predicted; what is past is recorded, where a record is.
 
-import dayjs from "dayjs";
-import utc from "dayjs/plugin/utc";
-
 import type { GranuleLayer } from "@/config/instrumentImagery";
 import type { GroundPoint, Overpass } from "@/modules/util/cmrGranules";
 
-import type { PassRow } from "./PassPredictor";
-
-dayjs.extend(utc);
+import { type PassRow, utcClock, utcDayClock } from "./PassPredictor";
 
 /** An overpass CMR lists of one satellite's granule layer over one station. */
 export interface RecordedOverpass {
@@ -97,8 +92,8 @@ export function passTable(
       key: `recorded-${name}-${start}`,
       name,
       countdown: end < nowMs ? "ended" : "ongoing",
-      startLabel: dayjs.utc(start).format("MM-DD HH:mm:ss"),
-      endLabel: dayjs.utc(end).format("HH:mm:ss"),
+      startLabel: utcDayClock(start),
+      endLabel: utcClock(end),
       // The predictor looks back a day: older passes have no elevation or azimuth.
       primary: "–",
       secondary: "–",
