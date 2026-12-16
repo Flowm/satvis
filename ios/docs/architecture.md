@@ -443,6 +443,19 @@ The individual panels live with the views and models for their features in
   plays or pauses the clock, and Escape shows the UI, else closes the panel,
   else the selection, as the web app's Escape does; in the sky view W, A, S, D,
   E and Q walk (The sky view).
+- The clock deck's scale row takes the keys from a click, as the web app's
+  timeline and ladder take focus: SwiftUI's focus, which makes the hosting view
+  the first responder, so the globe leaves it be. Its arrows move the timeline 10
+  minutes, an hour with Shift, or the ladder a rung, and the space bar plays or
+  pauses. Escape, folding the deck or a click on the globe gives the keys back:
+  the first two to the window (`makeFirstResponder(nil)`), from which the globe
+  takes them. The other keys wait for that. A Mac's scroll view follows a
+  trackpad's swipe but neither a mouse's drag nor its wheel, so the ladder steps
+  a rung for each rung's width a drag moves, and a rung a notch
+  (`WheelSteps`, which watches the window's wheel events rather than taking them,
+  so clicks and sideways swipes still reach the scroll view). An iPad's hardware
+  keyboard has none of these keys: the globe's are AppKit's `keyDown`, which a
+  `UIView` would have to take again from SwiftUI's own focus system.
 - The menu bar (`SatvisCommands`) holds the menu column's panels, the
   projection, the sky view, the base map, the way home and Hide UI (⇧⌘H) under
   View; Find, Track and Info under Satellite; the clock deck's controls under

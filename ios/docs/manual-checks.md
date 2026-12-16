@@ -96,7 +96,11 @@ runs up to 2026-11-15 is `manual-verification.md` in git history
   the column folds; open, it opens as on an iPad. The UI tests on both.
 - **The Mac.** `make run-mac`: drag, scroll, pinch and twist; clicks, double and
   triple; right-, Control- and force-click for the globe menu; the arrows, + and
-  -, space and Escape without clicking first; in the sky view, the Sky panel's
+  -, space and Escape without clicking first; the clock deck open, a click on
+  the timeline, then ← and → 10 minutes, with Shift an hour, space, Escape and
+  the arrows turning the globe again, a click on the ladder and the arrows a rung,
+  a mouse drag and a wheel notch a rung, a click on the globe taking the arrows
+  back; in the sky view, the Sky panel's
   movement note, W, A, S and D along the aim with Shift faster, E and Q the eye,
   the station's coordinates and the link (⇧⌘C) changing once the keys stop, not
   while held; the globe under the title bar,

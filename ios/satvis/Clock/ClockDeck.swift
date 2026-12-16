@@ -23,6 +23,14 @@ struct ClockDeck<Accessory: View>: View {
     /// app's on a desktop.
     @State private var isOpen = !Platform.hasTouch
     @State private var onLadder = false
+    #if os(macOS)
+        /// Whether the scale row has the keyboard, rather than the globe.
+        @FocusState private var scaleHasKeys: Bool
+        /// Whether the scale row can take the keyboard: only from a click until it
+        /// loses it, as the web app's. Focusable from the start, the open deck took
+        /// it as the window came up, and the globe's keys stepped the clock.
+        @State private var scaleTakesKeys = false
+    #endif
 
     var body: some View {
         // Once a second, for what follows the wall clock rather than the deck's
@@ -37,7 +45,8 @@ struct ClockDeck<Accessory: View>: View {
         VStack(spacing: 0) {
             controlRow
             if isOpen {
-                Group {
+                // One view either scale is in, so the keys stay with the row as it switches.
+                ZStack {
                     if onLadder {
                         Ladder(clock: clock)
                     } else {
@@ -45,6 +54,38 @@ struct ClockDeck<Accessory: View>: View {
                     }
                 }
                 .frame(height: Metrics.scaleHeight)
+                #if os(macOS)
+                    .focusable(scaleTakesKeys)
+                    .focused($scaleHasKeys)
+                    // A click gives the scale the keys, as it focuses the web app's.
+                    .simultaneousGesture(
+                        DragGesture(minimumDistance: 0)
+                            .onChanged { _ in
+                                scaleTakesKeys = true
+                                scaleHasKeys = true
+                            }
+                            // Again once it is focusable: on the click it was not yet.
+                            .onEnded { _ in scaleHasKeys = true }
+                    )
+                    .onChange(of: scaleHasKeys) { _, has in
+                        if !has {
+                            scaleTakesKeys = false
+                        }
+                    }
+                    .onKeyPress(keys: [.leftArrow, .rightArrow]) { press in
+                        stepScale(press.key == .rightArrow ? 1 : -1, shift: press.modifiers.contains(.shift))
+                        return .handled
+                    }
+                    // As on the globe, so a scrub can be played from without a click away.
+                    .onKeyPress(.space) {
+                        clock.togglePlaying()
+                        return .handled
+                    }
+                    .onKeyPress(.escape) {
+                        handKeysToGlobe()
+                        return .handled
+                    }
+                #endif
             }
         }
         // Held when the row goes, so the clock does not drop as the deck folds.
@@ -100,6 +141,12 @@ struct ClockDeck<Accessory: View>: View {
             }
 
             Button {
+                #if os(macOS)
+                    // Folded, the scale that has the keys goes.
+                    if scaleHasKeys {
+                        handKeysToGlobe()
+                    }
+                #endif
                 withAnimation(.snappy) {
                     isOpen.toggle()
                     // Coming back to the ladder is coming back to the wrong instrument.
@@ -158,6 +205,24 @@ struct ClockDeck<Accessory: View>: View {
         .buttonStyle(.plain)
         .accessibilityLabel(title)
     }
+
+    #if os(macOS)
+        /// An arrow on the scale that has the keys, as on the web: the timeline by 10
+        /// minutes, an hour with Shift, the ladder by a rung.
+        private func stepScale(_ direction: Int, shift: Bool) {
+            if onLadder {
+                clock.step(rungs: direction)
+            } else {
+                clock.scrub(to: clock.now() + Double(direction) * (shift ? TimelineScale.major : TimelineScale.minor))
+            }
+        }
+
+        /// Gives the keyboard back to the window, where the globe takes it (`GlobeView`).
+        private func handKeysToGlobe() {
+            scaleHasKeys = false
+            NSApplication.shared.keyWindow?.makeFirstResponder(nil)
+        }
+    #endif
 
     /// Whether the clock is away from where it rests, its time or its speed: the
     /// reset puts back both, on either scale, as the web app's.
@@ -259,8 +324,8 @@ private struct TimelineScale: View {
     @State private var flick: Task<Void, Never>?
 
     private static let msPerPoint = 24_000.0
-    private static let minor = 600_000.0
-    private static let major = 3_600_000.0
+    static let minor = 600_000.0
+    static let major = 3_600_000.0
 
     var body: some View {
         // Read here, so that a scrub, a flick, a pause or a new rate redraws the
@@ -375,6 +440,10 @@ private struct TimelineScale: View {
 private struct Ladder: View {
     let clock: ViewerClock
     @State private var rung: Int?
+    #if os(macOS)
+        /// The rung a mouse's drag set off from; nil between drags.
+        @State private var dragFrom: Int?
+    #endif
 
     private static let rungWidth = 64.0
 
@@ -405,6 +474,19 @@ private struct Ladder: View {
             .scrollTargetBehavior(.viewAligned)
             .scrollPosition(id: $rung, anchor: .center)
             .contentMargins(.horizontal, (proxy.size.width - Self.rungWidth) / 2, for: .scrollContent)
+            #if os(macOS)
+                // A Mac's scroll view follows a trackpad's swipe but not a mouse's
+                // drag: a rung for every rung's width the mouse moves.
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 3)
+                        .onChanged { value in
+                            let from = dragFrom ?? clock.clock.rung
+                            dragFrom = from
+                            clock.setRung(from - Int((value.translation.width / Self.rungWidth).rounded()))
+                        }
+                        .onEnded { _ in dragFrom = nil }
+                )
+            #endif
             // Rungs cut off mid-glyph at either end read as damage, not as more ladder.
             .mask {
                 LinearGradient(
@@ -414,6 +496,11 @@ private struct Ladder: View {
                     ], startPoint: .leading, endPoint: .trailing)
             }
         }
+        #if os(macOS)
+            .background {
+                WheelSteps(pointsPerStep: Self.rungWidth) { clock.step(rungs: $0) }
+            }
+        #endif
         .onAppear { rung = clock.clock.rung }
         .onChange(of: rung) { _, rung in
             if let rung {
@@ -429,6 +516,18 @@ private struct Ladder: View {
         .accessibilityValue(SimulationClock.rateLabel(clock.clock.multiplier))
     }
 }
+
+#if os(macOS)
+    extension ViewerClock {
+        /// The ladder's rung at `index`, or the end nearest it; the ladder follows.
+        fileprivate func setRung(_ index: Int) {
+            let rung = min(max(index, 0), SimulationClock.ladder.count - 1)
+            if rung != clock.rung {
+                setMultiplier(SimulationClock.ladder[rung])
+            }
+        }
+    }
+#endif
 
 /// The web app's sizes (ClockDeck.vue), shared by the layout and the surface.
 private enum Metrics {
