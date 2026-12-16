@@ -66,7 +66,7 @@ nonisolated final class StationTests: SatvisTestCase {
         let bell = app.buttons["Notify for upcoming passes"]
         XCTAssert(bell.waitForExistence(timeout: 5))
         // The station's own, not the panel's: a phone's sheet covers the pin.
-        app.navigationBars.buttons["Close"].firstMatch.tap()
+        toolbarButton(app, "Close").tap()
         XCTAssert(bell.waitForNonExistence(timeout: 5))
 
         spot.press(forDuration: 1)

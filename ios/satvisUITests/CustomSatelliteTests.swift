@@ -28,7 +28,7 @@ nonisolated final class CustomSatelliteTests: SatvisTestCase {
             app.collectionViews.firstMatch.swipeUp()
         }
         XCTAssert(lines.exists)
-        app.navigationBars.buttons["Close"].firstMatch.tap()
+        toolbarButton(app, "Close").tap()
         XCTAssert(app.navigationBars["MY ISS"].waitForNonExistence(timeout: 5))
 
         openFromMenu(app, "Satellites")

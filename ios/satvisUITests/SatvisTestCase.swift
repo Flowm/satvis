@@ -29,6 +29,15 @@ nonisolated class SatvisTestCase: XCTestCase {
         (control.exists ? control : row).tap()
     }
 
+    /// The button `label` of the sheet's or card's toolbar: in its navigation bar, or
+    /// on a closed Duo's short screen in a column beside the sheet, where only the
+    /// panel's own Close, an `xmark`, has the name too.
+    @MainActor
+    func toolbarButton(_ app: XCUIApplication, _ label: String) -> XCUIElement {
+        let inBar = app.navigationBars.buttons[label].firstMatch
+        return inBar.exists ? inBar : app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != 'xmark'", label)).firstMatch
+    }
+
     /// Whether `element`'s value is `value` within five seconds.
     @MainActor
     func waitForValue(_ element: XCUIElement, _ value: String) -> Bool {
