@@ -121,7 +121,7 @@
             <div v-if="passesPending" class="empty">Computing passes…</div>
             <div v-else-if="!hasAnyPasses" class="empty">{{ emptyPassText }}</div>
             <div v-else-if="tableRows.length === 0" class="empty">{{ onlyImaged ? "No imaged passes" : "No upcoming passes" }}</div>
-            <table v-else ref="tableEl" class="info-table">
+            <table v-else ref="tableEl" class="info-table" :class="{ 'info-table--windowed': rowWindow.windowed.value }">
               <thead>
                 <tr>
                   <th v-if="subjectCount > 1">{{ selection.kind === "groundstation" ? "Satellite" : "Station" }}</th>
@@ -135,9 +135,15 @@
                   </th>
                 </tr>
               </thead>
-              <tbody>
+              <!-- A long table draws only the rows near the view (useRowWindow); these stand in for the rest. -->
+              <tbody v-if="rowWindow.above.value > 0" class="rows-spacer" aria-hidden="true">
+                <tr :style="{ height: `${rowWindow.above.value}px` }">
+                  <td :colspan="columnCount" />
+                </tr>
+              </tbody>
+              <tbody ref="rowsEl">
                 <tr
-                  v-for="row in tableRows"
+                  v-for="row in rowWindow.shown.value"
                   :key="row.key"
                   :data-start-ms="row.startMs"
                   :class="{ 'is-next': row.startMs === nextPass?.start, 'is-picked': row.startMs === pickedPassMs }"
@@ -170,6 +176,21 @@
                       :aria-label="PASS_IMAGERY[imageryOf(row.recorded)].title"
                     />
                   </td>
+                </tr>
+              </tbody>
+              <tbody v-if="rowWindow.windowed.value" class="rows-spacer" aria-hidden="true">
+                <tr :style="{ height: `${rowWindow.below.value}px` }">
+                  <td :colspan="columnCount" />
+                </tr>
+                <!-- The widest text of each column, unseen, so the columns keep their widths while the drawn rows change. -->
+                <tr class="rows-sizer">
+                  <td v-if="subjectCount > 1">{{ widest.name }}</td>
+                  <td class="mono">{{ widest.countdown }}</td>
+                  <td>{{ widest.startLabel }}</td>
+                  <td>{{ widest.endLabel }}</td>
+                  <td class="num">{{ widest.primary }}</td>
+                  <td class="num">{{ widest.secondary }}</td>
+                  <td v-if="recorded.length > 0" />
                 </tr>
               </tbody>
             </table>
@@ -280,6 +301,7 @@ import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
 import { useController } from "@/composables/useController";
 import { useLatestReplay } from "@/composables/useLatestReplay";
 import { useRecordedOverpasses } from "@/composables/useRecordedOverpasses";
+import { useRowWindow } from "@/composables/useRowWindow";
 import { type InfoTab, useSelectedEntity } from "@/composables/useSelectedEntity";
 import { externalLinks } from "@/config/externalLinks";
 import { ORBIT_CLASS_COLOR } from "@/config/orbitClass";
@@ -479,13 +501,40 @@ function showImagery(instrument: string): void {
 }
 
 const tableEl = useTemplateRef<HTMLTableElement>("tableEl");
+const rowWindow = useRowWindow(tableRows, useTemplateRef<HTMLTableSectionElement>("rowsEl"));
+const columnCount = computed(() => 5 + (subjectCount.value > 1 ? 1 : 0) + (recorded.value.length > 0 ? 1 : 0));
+/** The longest text of each column, for the row that keeps a windowed table's column widths. */
+const widest = computed(() => {
+  const longest = { name: "", countdown: "", startLabel: "", endLabel: "", primary: "", secondary: "" };
+  if (!rowWindow.windowed.value) {
+    return longest;
+  }
+  for (const row of tableRows.value) {
+    if (row.name.length > longest.name.length) longest.name = row.name;
+    if (row.countdown.length > longest.countdown.length) longest.countdown = row.countdown;
+    if (row.startLabel.length > longest.startLabel.length) longest.startLabel = row.startLabel;
+    if (row.endLabel.length > longest.endLabel.length) longest.endLabel = row.endLabel;
+    if (row.primary.length > longest.primary.length) longest.primary = row.primary;
+    if (row.secondary.length > longest.secondary.length) longest.secondary = row.secondary;
+  }
+  return longest;
+});
+
+/** Scrolls the row at `index` into view, drawn or not. */
+function scrollToRow(index: number, block: "center" | "nearest"): void {
+  if (index < 0 || rowWindow.scrollToRow(index, block)) {
+    return;
+  }
+  tableEl.value?.querySelector<HTMLElement>(`tr[data-start-ms="${tableRows.value[index]!.startMs}"]`)?.scrollIntoView({ block });
+}
 
 /** Brings the pass the clock is at to the middle: with Past, a month of passes lies above it. */
 function scrollToNow(): void {
   void nextTick(() => {
-    const rows = [...(tableEl.value?.tBodies[0]?.rows ?? [])];
+    const rows = tableRows.value;
     const at = nextPass.value?.start ?? nowMs.value;
-    (rows.find((row) => Number(row.dataset.startMs) >= at) ?? rows.at(-1))?.scrollIntoView({ block: "center" });
+    const index = rows.findIndex((row) => row.startMs >= at);
+    scrollToRow(index === -1 ? rows.length - 1 : index, "center");
   });
 }
 watch([showPastPasses, onlyImaged], scrollToNow);
@@ -527,7 +576,10 @@ watch(pickedPassMs, (startMs) => {
   }
   // Wait for the row's class, so `nearest` measures the right element.
   nextTick(() => {
-    tableEl.value?.querySelector(`tr[data-start-ms="${startMs}"]`)?.scrollIntoView({ block: "nearest" });
+    scrollToRow(
+      tableRows.value.findIndex((row) => row.startMs === startMs),
+      "nearest",
+    );
   });
 });
 
@@ -885,6 +937,26 @@ async function notifyForPasses(): Promise<void> {
 
 .info-table tbody tr:nth-child(odd) {
   background: #ffffff08;
+}
+
+/* Scroll anchoring would move the view by what the spacer above grows, as the drawn rows change. */
+.info-table--windowed {
+  overflow-anchor: none;
+}
+
+.info-table tbody.rows-spacer tr {
+  background: none;
+}
+
+.info-table tbody.rows-spacer td {
+  padding: 0;
+}
+
+/* Sets the columns' widths, without a height. */
+.info-table tbody .rows-sizer td {
+  visibility: hidden;
+  padding-block: 0;
+  line-height: 0;
 }
 
 .info-table--below-model {
