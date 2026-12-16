@@ -37,7 +37,7 @@ const selection: ShallowRef<Selection | null> = shallowRef(null);
 const isTracked = ref(false);
 const name = ref("");
 const position: Ref<PositionRow[]> = ref([]);
-const passRows: Ref<PassRow[]> = ref([]);
+const passRows: ShallowRef<readonly PassRow[]> = shallowRef([]);
 /** The passes behind `passRows`, in the same order. */
 const passes: ShallowRef<readonly Pass[]> = shallowRef([]);
 /** The selected satellite's passes, past ones included, which the clock deck marks; empty for anything else. */
