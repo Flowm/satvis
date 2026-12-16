@@ -317,6 +317,19 @@ public struct Activation: Sendable, Equatable {
         }
     }
 
+    /// Satellites on by name, whatever their tags, as a link names them.
+    public mutating func enable(named names: some Sequence<String>) {
+        let names = Set(names)
+        enabledSatellites.formUnion(names)
+        disabledSatellites.subtract(names)
+    }
+
+    /// Drops a name from both lists, for a satellite no longer in the catalog.
+    public mutating func forget(_ name: String) {
+        enabledSatellites.remove(name)
+        disabledSatellites.remove(name)
+    }
+
     public mutating func clear() {
         self = Activation()
     }

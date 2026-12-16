@@ -19,7 +19,9 @@ struct SatvisApp: App {
     init() {
         let site = Self.site
         let loader = GroupLoader(repository: Self.repository(site: site))
-        _session = State(initialValue: Session(loader: loader, site: site, alerts: PassAlerts(loader: loader)))
+        let custom = Self.customSatellites()
+        _session = State(
+            initialValue: Session(loader: loader, site: site, alerts: PassAlerts(loader: loader, customSatellites: custom), customSatellites: custom))
     }
 
     var body: some Scene {
@@ -73,6 +75,15 @@ struct SatvisApp: App {
             await session.alerts.reschedule()
         }
     #endif
+
+    private static func customSatellites() -> CustomSatelliteStorage {
+        #if DEBUG
+            if let storage = TestCatalog.customSatelliteStorage() {
+                return storage
+            }
+        #endif
+        return .applicationSupport()
+    }
 
     private static func repository(site: URL) -> GroupRepository {
         #if DEBUG

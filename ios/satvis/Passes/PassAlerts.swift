@@ -27,6 +27,8 @@ final class PassAlerts {
     /// Where the stations and mode are read from, with no `PassModel` about in a
     /// background refresh.
     @ObservationIgnored private let stationStorage: StationStorage
+    /// Where the custom satellites are read from, which no group serves.
+    @ObservationIgnored private let customSatellites: CustomSatelliteStorage
     @ObservationIgnored private let center = UNUserNotificationCenter.current()
     @ObservationIgnored private let presenter = Presenter()
     @ObservationIgnored private var scheduling: Task<PassNotificationPlan?, Never>?
@@ -38,9 +40,10 @@ final class PassAlerts {
         @ObservationIgnored private var refreshing: Task<Void, Never>?
     #endif
 
-    init(loader: GroupLoader, stationStorage: StationStorage = .app) {
+    init(loader: GroupLoader, stationStorage: StationStorage = .app, customSatellites: CustomSatelliteStorage) {
         self.loader = loader
         self.stationStorage = stationStorage
+        self.customSatellites = customSatellites
         alerts = UserDefaults.standard.data(forKey: Self.key).map(PassAlert.decodeAll) ?? []
         center.delegate = presenter
     }
@@ -154,7 +157,9 @@ final class PassAlerts {
             nextRefresh = nil
             return PassNotificationPlan(passes: [], now: 0, predictedUntil: 0)
         }
-        let catalog = await loader.catalog(of: Set(alerts.flatMap(\.groups)))
+        var catalog = await loader.catalog(of: Set(alerts.flatMap(\.groups)))
+        let storage = customSatellites
+        catalog.setCustom(await Task.detached(priority: .utility) { storage.satellites() }.value)
         let now = Date().timeIntervalSince1970 * 1000
         guard let plan = await PassNotificationPlan.planning(alerts, in: catalog, settings: settings, at: now) else {
             log.notice("Rescheduling cancelled; the pending notifications stay")

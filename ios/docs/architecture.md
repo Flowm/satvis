@@ -391,6 +391,18 @@ The individual panels live with the views and models for their features in
 - Every element set reaches SGP4 as OMM keywords (`MeanElements`). The worker's
   pseudo element sets still arrive as TLE lines; they are read into the same
   keywords at parse time, and Vallado's `twoline2rv` is never called.
+- Custom satellites (ADR 0014) are read by `CustomSatellites` in SatvisCore,
+  a port of `customSatellites.ts` down to JavaScript's whitespace, `Number()`
+  and `Date` parsing, held to it by the parity fixtures. They are kept in
+  `customSatellites.json` in Application Support (`CustomSatelliteStorage`),
+  synced nowhere, and enter the catalog as `CatalogModel` starts, before any
+  group, so a link naming only custom satellites loads no group to find them.
+  `GPRecord.isCustom` gives one the catalog id `custom|<satnum>|<name>`, and
+  everything keyed by catalog id, the renderer's satellites, `TrajectoryStore`'s
+  samples and `PassStore`'s passes, keeps it apart from a catalog satellite of
+  its NORAD id; a successor is never looked for across the prefix. `PassAlerts`
+  builds its catalog without the session's, so it reads the file itself. A
+  launch on the test catalog keeps them in a file of its own.
 - Ground stations are kept in `UserDefaults` and synced nowhere (ADR 0009). A
   station has an id, and everything that refers to one holds the id, not its
   place in the list or its name: the open panel, the renderer's marker

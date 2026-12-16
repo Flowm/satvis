@@ -173,13 +173,13 @@ final class Session {
     /// with the index.
     private static let launchMap = SceneState.read((launchLink ?? keptView ?? Link()).query, presetDefaults: [:]).scene
 
-    init(loader: GroupLoader, site: URL, alerts: PassAlerts) {
+    init(loader: GroupLoader, site: URL, alerts: PassAlerts, customSatellites: CustomSatelliteStorage) {
         self.site = site
         analytics = Analytics(site: site)
         resources = GlobeResources(site: site)
         repository = loader.repository
         self.alerts = alerts
-        catalog = CatalogModel(loader: loader)
+        catalog = CatalogModel(loader: loader, customStorage: customSatellites)
         satellites = SatelliteLayer(globe: globe)
         starMapLoader = StarMap(globe: globe, repository: repository)
         aim = SkyAim(globe: globe)
@@ -262,6 +262,7 @@ final class Session {
             Task { await countViews() },
         ]
         await withTaskCancellationHandler {
+            let custom = Task { await catalog.loadCustom() }
             let waiting = String(localized: "No satellites yet. They load once Satvis is online.")
             await catalog.loadIndex { @MainActor in
                 self.notice = waiting
@@ -269,6 +270,7 @@ final class Session {
             if notice == waiting {
                 notice = nil
             }
+            await custom.value
             started = true
             // The first launch opens on the default preset.
             let (link, records) = pendingLink ?? Self.launchLink.map { ($0, true) } ?? (Self.keptView ?? Link(), false)

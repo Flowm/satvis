@@ -6,7 +6,8 @@ import SatvisData
 /// What can be shown and what is: the preset's groups, the catalog of what has
 /// loaded, the activation over it, the components drawn, and the tracked
 /// satellite. Groups load when something needs them, as on the web: from the
-/// kept copy at once, then from the worker (`GroupLoader`).
+/// kept copy at once, then from the worker (`GroupLoader`). The custom satellites
+/// are in the catalog before the first link opens (ADR 0014).
 @Observable
 final class CatalogModel {
     struct Group: Identifiable, Hashable {
@@ -38,14 +39,41 @@ final class CatalogModel {
     /// the catalog can hold tens of thousands.
     private(set) var activeEntries: [CatalogEntry] = []
     @ObservationIgnored private let loader: GroupLoader
+    /// The custom satellites, kept on the device (ADR 0014).
+    private(set) var customSatellites: [CustomSatellite] = []
+    @ObservationIgnored private let customStorage: CustomSatelliteStorage
+    /// Reads and keeps the custom satellites in turn, off the main thread: a pasted
+    /// catalog's run to megabytes.
+    @ObservationIgnored private let customFile = DispatchQueue(label: "org.frcy.app.satvis.customSatellites", qos: .utility)
     /// Clear all or a new link supersedes edits still waiting for a group.
     @ObservationIgnored private var pendingTags: [String: UUID] = [:]
     /// Every tag's counts, worked out at the first read after the catalog or the
     /// activation changes: each tag row reads its own on every redraw.
     @ObservationIgnored private var tagCounts: [String: (active: Int, total: Int)]?
 
-    init(loader: GroupLoader) {
+    init(loader: GroupLoader, customStorage: CustomSatelliteStorage) {
         self.loader = loader
+        self.customStorage = customStorage
+    }
+
+    /// Reads the kept custom satellites into the catalog, keeping any added since
+    /// over a kept one of their name.
+    func loadCustom() async {
+        let storage = customStorage
+        let kept = await withCheckedContinuation { continuation in
+            customFile.async { continuation.resume(returning: storage.satellites()) }
+        }
+        guard !kept.isEmpty else {
+            return
+        }
+        if customSatellites.isEmpty {
+            customSatellites = kept
+            catalog.setCustom(kept)
+        } else {
+            let added = Set(customSatellites.map(\.record.name))
+            setCustom(kept.filter { !added.contains($0.record.name) } + customSatellites)
+        }
+        changed()
     }
 
     /// The components past their budget for what is active, which links leave
@@ -92,7 +120,9 @@ final class CatalogModel {
         // Counted afresh for what this link activates.
         budgets = ComponentBudgets()
         changed()
-        if !activation.enabledSatellites.isEmpty || !activation.disabledSatellites.isEmpty {
+        // A custom satellite's name is known to be no group's.
+        let custom = Set(customSatellites.map(\.record.name))
+        if !activation.enabledSatellites.union(activation.disabledSatellites).isSubset(of: custom) {
             await load(groups)
         } else {
             await load(groups.filter { !$0.tags.isEmpty && !Set($0.tags).isDisjoint(with: activation.enabledTags) })
@@ -109,9 +139,11 @@ final class CatalogModel {
         return loadedEntry(named: name)
     }
 
-    /// A satellite by name, among the groups loaded.
+    /// A satellite by name, among the groups loaded: a custom satellite before a
+    /// group's of its name, as on the web, whose catalog takes them in first.
     func loadedEntry(named name: String) -> CatalogEntry? {
-        catalog.entries.values.first { $0.name == name }
+        let named = catalog.entries.values.filter { $0.name == name }
+        return named.first { $0.record.isCustom } ?? named.first
     }
 
     /// Asks the worker for the index again and takes it up and, `refetching`, asks
@@ -129,10 +161,12 @@ final class CatalogModel {
         await loader.revalidate(groups.map(\.name), deliver: deliver(to: groups))
     }
 
-    /// Every tag a browsable group carries, A to Z as the web app's `localeCompare` lists them.
+    /// Every tag a browsable group carries, and `Custom` while there are custom
+    /// satellites, A to Z as the web app's `localeCompare` lists them.
     var tags: [String] {
         var seen = Set<String>()
-        return groups.filter { !$0.searchOnly }.flatMap(\.tags).filter { seen.insert($0).inserted }.alphabetical()
+        let custom = customSatellites.isEmpty ? [] : [CustomSatellites.tag]
+        return (groups.filter { !$0.searchOnly }.flatMap(\.tags) + custom).filter { seen.insert($0).inserted }.alphabetical()
     }
 
     /// Satellites carrying a tag, loading its groups first.
@@ -200,6 +234,34 @@ final class CatalogModel {
         if !activation.isActive(entry) {
             setSatellite(entry, enabled: true)
         }
+    }
+
+    /// Adds custom satellites, each replacing a kept one of its name, and shows the
+    /// first `CustomSatellites.showCap` of them by name, as every activation writer does.
+    func addCustom(_ added: [CustomSatellite]) {
+        let names = Set(added.map(\.record.name))
+        setCustom(customSatellites.filter { !names.contains($0.record.name) } + added)
+        activation.enable(named: added.prefix(CustomSatellites.showCap).map(\.record.name))
+        changed()
+    }
+
+    /// Drops the custom satellite `name`, and its name from every activation list;
+    /// the last one takes its tag along. Followed or open, it is let go as a
+    /// satellite a group no longer serves is (`Focus.catalogChanged`).
+    func removeCustom(named name: String) {
+        setCustom(customSatellites.filter { $0.record.name != name })
+        activation.forget(name)
+        if customSatellites.isEmpty {
+            activation.setTag(CustomSatellites.tag, enabled: false, members: [])
+        }
+        changed()
+    }
+
+    private func setCustom(_ satellites: [CustomSatellite]) {
+        customSatellites = satellites
+        catalog.setCustom(satellites)
+        let storage = customStorage
+        customFile.async { storage.keep(satellites) }
     }
 
     func clearAll() {

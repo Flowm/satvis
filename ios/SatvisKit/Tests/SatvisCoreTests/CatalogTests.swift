@@ -95,6 +95,16 @@ import Testing
         activation.setTag("Active", enabled: false, members: catalog.entries(tagged: "Active"))
         #expect(!activation.enabledSatellites.contains("GOES 19"))
     }
+
+    @Test func enablesAndForgetsByName() {
+        var activation = Activation(enabledTags: ["Weather"], enabledSatellites: ["GOES 19"], disabledSatellites: ["METOP-C", "NOAA 18"])
+        activation.enable(named: ["METOP-C", "NOAA 19"])
+        #expect(activation.enabledSatellites == ["GOES 19", "METOP-C", "NOAA 19"])
+        #expect(activation.disabledSatellites == ["NOAA 18"])
+        activation.forget("NOAA 18")
+        activation.forget("GOES 19")
+        #expect(activation == Activation(enabledTags: ["Weather"], enabledSatellites: ["METOP-C", "NOAA 19"]))
+    }
 }
 
 @Suite struct CatalogRefreshTests {
