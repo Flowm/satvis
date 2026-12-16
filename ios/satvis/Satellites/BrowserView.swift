@@ -321,6 +321,7 @@ private struct SatelliteRow: View {
             }
             .labelStyle(.iconOnly)
             .buttonStyle(.borderless)
+            .tooltip("Show info for \(entry.name)")
         }
     }
 
@@ -340,6 +341,7 @@ private struct SatelliteRow: View {
             Text(entry.record.orbitClass.rawValue)
                 .font(.panelCaption.bold())
                 .foregroundStyle(Color(orbitClass: entry.record.orbitClass))
+                .tooltip("\(entry.record.orbitClass.rawValue) — the colour this satellite's point is drawn in")
             Text(entry.satnum)
                 .font(.panelCaption.monospacedDigit())
                 .foregroundStyle(.secondary)

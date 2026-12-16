@@ -228,6 +228,7 @@ private struct SatelliteImageryList: View {
             .menuStyle(.button)
             .buttonStyle(.plain)
             .accessibilityLabel("Show the imagery of a satellite of the \(row.name.lowercased())")
+            .tooltip("Show the imagery of one of its satellites")
         } else if case .satellite(let satellite, _) = row.cells.first?.listing.kind {
             Button {
                 onShow(satellite)
@@ -236,6 +237,7 @@ private struct SatelliteImageryList: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Show the imagery of \(row.name)")
+            .tooltip("Show the imagery of \(row.name)")
         }
     }
 

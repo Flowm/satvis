@@ -28,6 +28,9 @@ struct InfoPanel: View {
 
     private var subtitleApart: Bool { sizeClass == .compact }
 
+    /// Why an old element set's notice matters, the web app's tooltip on it.
+    private static let drift: LocalizedStringKey = "Only the latest element set is kept, so positions far from its epoch drift by kilometres to thousands of kilometres."
+
     private var propagator: SGP4Propagator? { try? SGP4Propagator(entry.record.meanElements) }
 
     var body: some View {
@@ -86,7 +89,8 @@ struct InfoPanel: View {
                             Label(notice, systemImage: "exclamationmark.triangle")
                                 .font(.panelNote)
                                 .foregroundStyle(Color.panelAmber)
-                                .accessibilityHint("Only the latest element set is kept, so positions far from its epoch drift by kilometres to thousands of kilometres.")
+                                .accessibilityHint(Self.drift)
+                                .help(Self.drift)
                                 .padding(.horizontal, 16)
                                 .padding(.bottom, 12)
                         }
@@ -424,6 +428,7 @@ private struct TrackButton: View {
                     session.follow(target, animated: true)
                 }
             }
+            .tooltip(isTracked ? "Stop tracking" : "Track entity")
         }
     }
 }
@@ -634,6 +639,7 @@ struct StationPanel: View {
     /// Where to look from.
     @ViewBuilder private var skyActions: some View {
         Button("View the sky from here", image: .lucideTelescope) { session.enterSky(at: station.id) }
+            .tooltip("View the sky from here")
         TrackButton(session: session, target: .station(station.id))
     }
 }
@@ -663,6 +669,7 @@ private struct AlertButton: View {
                 }
             }
         }
+        .tooltip(isOn ? "Stop notifying" : "Notify for upcoming passes")
         .alert("Ground station required", isPresented: $needsStation) {
             Button("OK", role: .cancel) {}
         } message: {

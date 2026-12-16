@@ -69,7 +69,7 @@ struct ToolMenu<Tools: View>: View {
 }
 
 /// An entry of the menu column, highlighted while its panel is open. `hint` is
-/// the web app's hover text, read by VoiceOver.
+/// the web app's hover text, read by VoiceOver and shown as the pointer rests on it.
 struct ToolEntry: View {
     let title: LocalizedStringKey
     let image: ImageResource
@@ -85,6 +85,7 @@ struct ToolEntry: View {
         // Named even where the column shows the icon alone.
         .accessibilityLabel(Text(title))
         .accessibilityHint(hint)
+        .help(hint)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

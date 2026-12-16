@@ -125,12 +125,15 @@ struct ContentView: View {
             }
         }
         .overlay(alignment: .topTrailing) {
-            // The web app's buttons, in its order.
+            // The web app's buttons, in its order, each named in its tooltip.
             VStack(spacing: PanelMetrics.gap) {
                 if !chrome.showsUI {
                     Button("Show UI", systemImage: "eye") { chrome.showsUI = true }
+                        .tooltip("Show UI")
                 } else {
-                    Button(session.observer != nil ? "Leave the sky view" : "Home view", systemImage: "globe") { session.goHome() }
+                    let home = session.observer != nil ? "Leave the sky view" : "Home view"
+                    Button(home, systemImage: "globe") { session.goHome() }
+                        .tooltip(home)
                     if session.observer != nil, Platform.aimsByDevice {
                         Button {
                             session.aim.toggleCompass()
@@ -153,6 +156,7 @@ struct ContentView: View {
                     // The way out of following something once its panel is closed.
                     if session.tracked != nil {
                         Button("Stop tracking", systemImage: "video.slash") { session.stopTracking(animated: true) }
+                            .tooltip("Stop tracking")
                     }
                 }
             }

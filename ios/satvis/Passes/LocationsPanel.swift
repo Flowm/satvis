@@ -113,9 +113,11 @@ private struct StationRow: View {
             Button("Show passes", systemImage: "chevron.right", action: onShow)
                 .labelStyle(.iconOnly)
                 .foregroundStyle(.secondary)
+                .tooltip("Show passes")
             Button("Remove \(station.displayName)", systemImage: "xmark") { passes.remove(station.id) }
                 .labelStyle(.iconOnly)
                 .foregroundStyle(.secondary)
+                .tooltip("Remove")
         }
         .buttonStyle(.borderless)
         .padding(.horizontal, PanelRowMetrics.inset)

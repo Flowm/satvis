@@ -438,7 +438,11 @@ The individual panels live with the views and models for their features in
   screen, an iPad's too, it starts folded (`Platform.hasTouch`, the web app's
   `DeviceDetect.hasTouch`). What the app tells the user to do is worded for a
   pointer there, in the web app's words for one, and sends them to System
-  Settings (`Platform.settingsApp`).
+  Settings (`Platform.settingsApp`). The web app's hover titles are its
+  tooltips, in the same words (`tooltip` in `Platform.swift`): `help` on a Mac
+  alone, since on an iPhone `help` is only the accessibility hint, which
+  VoiceOver reads after a name it mostly repeats. The menu column's entries and
+  an old element set's warning have that hint anyway, and take `help`.
 - The info card draws its title and buttons in a bar of its own
   (`cardHeader` in `InfoPanel.swift`), as the tool panels' title row with their
   bezel-less buttons (`titleRowButton`): a Mac's navigation stack has no bar, and

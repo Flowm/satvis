@@ -176,6 +176,17 @@ extension View {
         #endif
     }
 
+    /// A pointer's tooltip, the web app's `title`: `help` on a Mac. Not on an iPhone
+    /// or iPad, where `help` is the accessibility hint alone, which VoiceOver would
+    /// read after a name it mostly repeats.
+    func tooltip(_ text: some StringProtocol) -> some View {
+        #if os(macOS)
+            help(text)
+        #else
+            self
+        #endif
+    }
+
     /// Typed as it is, with no capital letter put first; a Mac puts none.
     func noAutocapitalization() -> some View {
         #if os(macOS)

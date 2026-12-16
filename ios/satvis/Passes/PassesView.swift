@@ -427,6 +427,7 @@ struct PassImageryMark: View {
             .foregroundStyle(color)
             .frame(width: 22)
             .accessibilityLabel(imagery.title)
+            .tooltip(replays ? "\(imagery.title). Replay it, with its granules" : imagery.title)
     }
 
     private var symbol: String {
@@ -515,6 +516,7 @@ private struct TimelineStrip: View {
                             .offset(x: block.left * width, y: height - blockHeight)
                             .onTapGesture { picked = picked == block.start ? nil : block.start }
                             .accessibilityLabel(passes.first { $0.start == block.start }?.summary ?? "")
+                            .tooltip(passes.first { $0.start == block.start }.map { "\($0.station) · in \($0.countdown(at: now)) · \($0.summary)" } ?? "")
                             .accessibilityAddTraits(.isButton)
                     }
                     Rectangle()

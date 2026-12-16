@@ -105,7 +105,11 @@ runs up to 2026-11-15 is `manual-verification.md` in git history
   wheel and a trackpad's scroll begun on it, while a scroll begun on the card's
   list runs on past the model, and "scroll to zoom" under it; Locations' Pick
   on globe banner reading "Choose a spot on the globe for the station"; Satvis
-  → About Satvis showing "Version 2.2 (1)" under the name in a local build.
+  → About Satvis showing "Version 2.2 (1)" under the name in a local build;
+  tooltips on the corner's buttons, the column's entries, Graphics' Hide UI, an
+  old element set's warning (`SATVIS_TIME` a year back), a Satellites row's
+  orbit class and info button, a satellite's pass strip and imagery marks, the
+  Instruments tab's bands and imagery button, and the Map panel's imagery names.
 
 ## Cost, on the iPad mini
 

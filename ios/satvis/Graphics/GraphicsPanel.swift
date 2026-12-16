@@ -16,6 +16,7 @@ struct GraphicsPanel: View {
         // in view under it, as the web app's panel.
         PanelCard {
             Place(Text("Hide UI"), image: .lucideEyeOff, action: hideUI)
+                .tooltip("For a clear view of the globe. Show UI, top right, brings it back.")
             Toggle("FPS", isOn: $session.showsPerformance)
             Toggle(
                 "Benchmark",
