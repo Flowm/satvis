@@ -171,14 +171,48 @@ public struct Catalog: Sendable {
         entriesByName { $0.tags.contains(tag) }
     }
 
-    /// By name or catalog number, ignoring case: what the browser's search box finds.
-    public func search(_ query: String) -> [CatalogEntry] {
-        let needle = query.trimmingCharacters(in: .whitespaces).uppercased()
+    /// What the browser's search box finds, as the web app's: of `tags`, those that
+    /// hold the query, then the satellites whose "NAME SATNUM" does, ignoring case, so
+    /// "2554" finds 25544. One satellite a name, as a name is what switches one on.
+    /// None that only `searchOnly` tags carry when another entry of its catalog
+    /// number has a group row: a group can rename a satellite a search-only group
+    /// also serves, which the catalog then holds under both names.
+    public func search(_ query: String, tags: [String] = [], searchOnly: Set<String> = []) -> CatalogMatches {
+        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         guard !needle.isEmpty else {
-            return []
+            return CatalogMatches()
         }
-        return entriesByName { $0.name.uppercased().contains(needle) || $0.satnum == needle }
+        // Without a space the needle lies wholly in the name or in the number.
+        let spans = needle.contains(" ")
+        var found = entriesByName { entry in
+            spans ? "\(entry.name.uppercased()) \(entry.satnum)".contains(needle) : entry.name.uppercased().contains(needle) || entry.satnum.contains(needle)
+        }
+        let isSearchOnly = { (entry: CatalogEntry) in !entry.tags.isEmpty && entry.tags.isSubset(of: searchOnly) }
+        let searchOnlySatnums = Set(found.lazy.filter(isSearchOnly).map(\.satnum))
+        if !searchOnlySatnums.isEmpty {
+            let pickable = Set(entries.values.lazy.filter { searchOnlySatnums.contains($0.satnum) && !isSearchOnly($0) }.map(\.satnum))
+            found.removeAll { isSearchOnly($0) && pickable.contains($0.satnum) }
+        }
+        var names = Set<String>()
+        found.removeAll { !names.insert($0.name).inserted }
+        return CatalogMatches(tags: tags.filter { $0.uppercased().contains(needle) }, entries: found)
     }
+}
+
+/// What the browser's search finds (`Catalog.search`), the groups before the
+/// satellites, as the web app lists them.
+public struct CatalogMatches: Sendable, Equatable {
+    /// The tags that hold the query, in the order they were given.
+    public var tags: [String]
+    /// The satellites, by name.
+    public var entries: [CatalogEntry]
+
+    public init(tags: [String] = [], entries: [CatalogEntry] = []) {
+        self.tags = tags
+        self.entries = entries
+    }
+
+    public var isEmpty: Bool { tags.isEmpty && entries.isEmpty }
 }
 
 /// Which catalog entries are live satellites (CONTEXT.md, Activation): those an

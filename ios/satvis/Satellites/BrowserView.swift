@@ -109,7 +109,7 @@ private struct BrowserList: View {
     let catalog: CatalogModel
     let query: String
     let onShow: (CatalogEntry) -> Void
-    @State private var results: [CatalogEntry]?
+    @State private var results: CatalogMatches?
     @State private var searching = false
     @State private var expanded: Set<String> = []
     @State private var members: [String: [CatalogEntry]] = [:]
@@ -143,15 +143,20 @@ private struct BrowserList: View {
                     if results.isEmpty {
                         ContentUnavailableView.search(text: query)
                     }
-                    ForEach(results) { entry in
-                        SatelliteRow(entry: entry, catalog: catalog, showsTags: true, onShow: show)
+                    // The groups it names first, switched as a whole, as on the web.
+                    ForEach(results.tags, id: \.self) { tag in
+                        TagRow(tag: tag, catalog: catalog)
+                    }
+                    let searchOnly = catalog.searchOnlyTags
+                    ForEach(results.entries) { entry in
+                        SatelliteRow(entry: entry, catalog: catalog, groups: groupsLabel(entry, leaving: searchOnly), onShow: show)
                     }
                 } else {
                     ForEach(catalog.tags, id: \.self) { tag in
                         DisclosureGroup(isExpanded: expansion(of: tag)) {
                             if let entries = members[tag] {
                                 ForEach(entries) { entry in
-                                    SatelliteRow(entry: entry, catalog: catalog, showsTags: false, onShow: show)
+                                    SatelliteRow(entry: entry, catalog: catalog, groups: nil, onShow: show)
                                 }
                             } else {
                                 ProgressView()
@@ -191,6 +196,13 @@ private struct BrowserList: View {
     private func show(_ entry: CatalogEntry) {
         catalog.activate(entry)
         onShow(entry)
+    }
+
+    /// The groups a search result is in, A to Z, but those with no group row, as the
+    /// web app's; nil for none.
+    private func groupsLabel(_ entry: CatalogEntry, leaving searchOnly: Set<String>) -> String? {
+        let groups = entry.tags.subtracting(searchOnly)
+        return groups.isEmpty ? nil : groups.alphabetical().joined(separator: ", ")
     }
 
     /// Expanding a tag loads its groups, once.
@@ -301,7 +313,8 @@ private struct TagRow: View {
 private struct SatelliteRow: View {
     let entry: CatalogEntry
     let catalog: CatalogModel
-    let showsTags: Bool
+    /// Its groups, under its name, in a search's results.
+    let groups: String?
     let onShow: (CatalogEntry) -> Void
 
     var body: some View {
@@ -331,8 +344,8 @@ private struct SatelliteRow: View {
                 .foregroundStyle(active ? Color.accentColor : .secondary)
             VStack(alignment: .leading) {
                 Text(entry.name)
-                if showsTags {
-                    Text(entry.tags.alphabetical().joined(separator: ", "))
+                if let groups {
+                    Text(groups)
                         .font(.panelCaption)
                         .foregroundStyle(.secondary)
                 }

@@ -77,10 +77,11 @@ nonisolated class SatvisTestCase: XCTestCase {
         return XCTWaiter().wait(for: [expectation], timeout: timeout) == .completed
     }
 
-    /// Launches and searches the satellite browser.
+    /// Launches on `link` and searches the satellite browser for `text`, waiting for the
+    /// button `finding`, by default a satellite of that name.
     @MainActor
-    func search(_ name: String) -> XCUIApplication {
-        let app = launch()
+    func search(_ text: String, finding: String? = nil, link: String = "/", time: String? = nil) -> XCUIApplication {
+        let app = launch(link: link, time: time)
 
         openFromMenu(app, "Satellites")
         let search = app.searchFields["Search satellites"]
@@ -92,8 +93,8 @@ nonisolated class SatvisTestCase: XCTestCase {
         }
         XCTAssert(search.waitForExistence(timeout: 5))
         search.tap()
-        search.typeText(name)
-        XCTAssert(app.buttons[name].waitForExistence(timeout: 10))
+        search.typeText(text)
+        XCTAssert(app.buttons[finding ?? text].waitForExistence(timeout: 10))
         return app
     }
 }

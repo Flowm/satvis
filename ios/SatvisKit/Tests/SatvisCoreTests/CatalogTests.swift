@@ -17,8 +17,60 @@ import Testing
         #expect(catalog.entries.count == 4)
         #expect(catalog.entries.values.first { $0.name == "METOP-C" }?.tags == ["Weather", "Active"])
         #expect(catalog.entries.values.first { $0.name == "METOP-C" }?.groups == ["weather", "active"])
-        #expect(catalog.search("metop").map(\.name) == ["METOP-C"])
-        #expect(catalog.search("25544").map(\.name) == ["ISS (ZARYA)"])
+    }
+
+    // The search finds a satellite by any part of its name or catalog number, as the web
+    // app's matches a part of "NAME SATNUM", and lists the groups it names first.
+    @Test func searchesNamesNumbersAndGroups() throws {
+        let catalog = try catalog()
+        #expect(catalog.search("metop").entries.map(\.name) == ["METOP-C"])
+        #expect(catalog.search("25544").entries.map(\.name) == ["ISS (ZARYA)"])
+        #expect(catalog.search(" 2554 ").entries.map(\.name) == ["ISS (ZARYA)"])
+        #expect(catalog.search("zarya) 255").entries.map(\.name) == ["ISS (ZARYA)"])
+        #expect(catalog.search("(zarya)255").isEmpty)
+        #expect(catalog.search("4368").entries.map(\.name) == ["METOP-C"])
+        #expect(catalog.search("19 60").entries.map(\.name) == ["GOES 19"])
+        #expect(catalog.search("   ").isEmpty)
+
+        let tags = ["Active", "GPS", "Weather"]
+        #expect(catalog.search("weather", tags: tags) == CatalogMatches(tags: ["Weather"], entries: []))
+        let both = catalog.search("gps", tags: tags)
+        #expect(both.tags == ["GPS"])
+        #expect(both.entries.map(\.satnum) == ["26407"])
+    }
+
+    // A satellite another group renamed is in the catalog under both names: the
+    // search-only group's copy is left out where a browsable group serves its number,
+    // and the copy kept where it is the only one.
+    @Test func searchLeavesOutASearchOnlyCopyOfARenamedSatellite() throws {
+        let records = try Parity.records()
+        var renamed = records[0]
+        renamed.name = "ISS"
+        var catalog = Catalog()
+        catalog.add([records[0], records[1]], tags: ["Everything"], group: "catalog")
+        catalog.add([renamed], tags: ["Stations"], group: "stations")
+
+        #expect(catalog.search("25544").entries.map(\.name) == ["ISS", "ISS (ZARYA)"])
+        #expect(catalog.search("25544", searchOnly: ["Everything"]).entries.map(\.name) == ["ISS"])
+        #expect(catalog.search("METOP", searchOnly: ["Everything"]).entries.map(\.name) == ["METOP-C"])
+        // A copy that a browsable group also serves is no search-only copy.
+        catalog.add([records[0]], tags: ["Active"], group: "active")
+        #expect(catalog.search("25544", searchOnly: ["Everything"]).entries.map(\.name) == ["ISS", "ISS (ZARYA)"])
+    }
+
+    // Activation goes by name, so two catalog numbers under one name are one result.
+    @Test func searchListsANameOnce() throws {
+        let records = try Parity.records()
+        var other = records[1]
+        other.name = records[0].name
+        if case .omm(let objectID, _) = other.elements {
+            other.elements = .omm(objectID: objectID, noradCatID: "99999")
+        }
+        var catalog = Catalog()
+        catalog.add([records[0], other], tags: ["Weather"], group: "weather")
+        #expect(catalog.entries.count == 2)
+        #expect(catalog.search("zarya").entries.map(\.satnum) == ["25544"])
+        #expect(catalog.search("99999").entries.map(\.satnum) == ["99999"])
     }
 
     @Test func activatesByTagLessOptOutsPlusByName() throws {

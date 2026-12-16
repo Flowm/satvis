@@ -153,10 +153,20 @@ final class CatalogModel {
         return (0, groups.filter { $0.tags.contains(tag) }.map(\.count).reduce(0, +))
     }
 
-    /// Searching looks through everything, so it loads everything.
-    func search(_ query: String) async -> [CatalogEntry] {
+    /// Tags that only search-only groups carry: their satellites are found by a search,
+    /// but they have no group row (CONTEXT.md, Search-only).
+    var searchOnlyTags: Set<String> {
+        Set(groups.filter(\.searchOnly).flatMap(\.tags)).subtracting(tags)
+    }
+
+    /// Searching looks through everything, so it loads everything, then walks the
+    /// catalog off the main thread.
+    func search(_ query: String) async -> CatalogMatches {
         await loadAll()
-        return catalog.search(query)
+        let (catalog, tags, searchOnly) = (catalog, tags, searchOnlyTags)
+        return await Task.detached(priority: .userInitiated) {
+            catalog.search(query, tags: tags, searchOnly: searchOnly)
+        }.value
     }
 
     /// Every group of the preset, for a search about to start.

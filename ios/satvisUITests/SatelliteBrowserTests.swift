@@ -8,6 +8,33 @@ nonisolated final class SatelliteBrowserTests: SatvisTestCase {
         _ = search("METOP-C")
     }
 
+    // A part of a catalog number finds its satellite, as on the web: METOP-C is 43689.
+    @MainActor
+    func testFindsASatelliteByPartOfItsNumber() {
+        _ = search("4368", finding: "METOP-C")
+    }
+
+    // A search lists the groups it names first, as the web app's: "sat" finds Eutelsat
+    // above INSAT-3D.
+    @MainActor
+    func testListsTheGroupsASearchNamesFirst() {
+        let app = search("sat", finding: "INSAT-3D")
+        let group = app.buttons["Show Eutelsat"]
+        XCTAssert(group.exists)
+        XCTAssertLessThan(group.frame.maxY, app.buttons["INSAT-3D"].frame.minY)
+    }
+
+    // A group a search finds switches as a whole, with its count, as the browser's group
+    // rows do: the default preset shows the whole of Weather.
+    @MainActor
+    func testSwitchesAGroupASearchFinds() {
+        let app = search("weather", finding: "Hide Weather")
+        XCTAssert(app.staticTexts["74/74"].exists)
+        app.buttons["Hide Weather"].tap()
+        XCTAssert(app.buttons["Show Weather"].waitForExistence(timeout: 5))
+        XCTAssert(app.staticTexts["0/74"].exists)
+    }
+
     // A search result's info button switches it on and opens its panel.
     @MainActor
     func testOpensASatelliteFromTheBrowser() {
