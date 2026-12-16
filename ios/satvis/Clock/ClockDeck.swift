@@ -19,7 +19,9 @@ struct ClockDeck<Accessory: View>: View {
     /// When the granule layer on has granules (ADR 0023).
     let sensed: [Overpass]
     @ViewBuilder let accessory: Accessory
-    @State private var isOpen = false
+    /// Folded on a touch screen, tablets included, and open on a Mac, as the web
+    /// app's on a desktop.
+    @State private var isOpen = !Platform.hasTouch
     @State private var onLadder = false
 
     var body: some View {

@@ -39,6 +39,16 @@ enum Platform {
         #endif
     }
 
+    /// Whether the screen is touched rather than pointed at, as the web app's
+    /// `DeviceDetect.hasTouch` asks: an iPad with a trackpad still has touch.
+    static var hasTouch: Bool {
+        #if os(iOS)
+            true
+        #else
+            false
+        #endif
+    }
+
     /// The system's version, "26.1".
     static var systemVersion: String {
         let version = ProcessInfo.processInfo.operatingSystemVersion

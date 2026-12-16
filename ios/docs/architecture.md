@@ -432,6 +432,9 @@ The individual panels live with the views and models for their features in
   (⇧⌘C: ⌘C copies a field's text) and the site's links under Help. What only the
   window holds, its panels, Bookmarks among them, and Hide UI (`WindowChrome`),
   reaches it as a focused scene binding.
+- The clock deck opens at launch, as the web app's does on a desktop; on a touch
+  screen, an iPad's too, it starts folded (`Platform.hasTouch`, the web app's
+  `DeviceDetect.hasTouch`).
 - The info card draws its title and buttons in a bar of its own
   (`cardHeader` in `InfoPanel.swift`), as the tool panels' title row with their
   bezel-less buttons (`titleRowButton`): a Mac's navigation stack has no bar, and
