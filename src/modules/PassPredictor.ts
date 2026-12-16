@@ -238,22 +238,43 @@ export function stationPassesSettled(predictors: readonly PassPredictor[], time:
   return predictors.every((predictor) => predictor.settled(time));
 }
 
+/** The last `stationPasses` merge: the predictors' lists it read, and every pass over the station from them, by start. */
+let merged: { stationName: string; lists: readonly Pass[][]; passes: Pass[] } | undefined;
+
 /**
  * Passes over the named station starting within `deltaHours`, sorted by start time. Runs
- * every second while a station is selected, over every satellite's passes: a dayjs per
- * pass took 207 ms for 10,000 satellites, comparing milliseconds 38.
+ * every second while a station is selected, over every satellite's passes; the merge is
+ * kept until a predictor's list changes, which at 12,000 satellites took 75 ms of every
+ * second to redo.
  */
 export function stationPasses(predictors: PassPredictor[], time: JulianDate, stationName: string, deltaHours = 48): Pass[] {
   const before = JulianDate.toDate(time).getTime() + deltaHours * 3_600_000;
-  const found: Pass[] = [];
-  for (const predictor of predictors) {
-    for (const pass of predictor.passes(time)) {
-      if (pass.start < before && pass.groundStationName === stationName) {
-        found.push(pass);
+  // Asked of every predictor each time: a read outside its window starts the next prediction.
+  const lists = predictors.map((predictor) => predictor.passes(time));
+  if (!merged || merged.stationName !== stationName || merged.lists.length !== lists.length || lists.some((list, index) => list !== merged!.lists[index])) {
+    const found: Pass[] = [];
+    for (const list of lists) {
+      for (const pass of list) {
+        if (pass.groundStationName === stationName) {
+          found.push(pass);
+        }
       }
     }
+    merged = { stationName, lists, passes: found.toSorted((a, b) => a.start - b.start) };
   }
-  return found.toSorted((a, b) => a.start - b.start);
+  // By start, so the passes before the cut-off are a prefix.
+  const { passes } = merged;
+  let low = 0;
+  let high = passes.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (passes[middle]!.start < before) {
+      low = middle + 1;
+    } else {
+      high = middle;
+    }
+  }
+  return passes.slice(0, low);
 }
 
 /** Ongoing and upcoming passes, or all of them with `showPast`. */

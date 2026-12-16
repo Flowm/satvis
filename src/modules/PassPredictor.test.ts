@@ -241,6 +241,29 @@ describe("stationPasses", () => {
     const startLimit = JulianDate.toDate(EPOCH_TIME).getTime() + 2 * HOUR;
     expect(horizon.every((pass) => pass.start < startLimit)).toBe(true);
   });
+
+  test("answers from the last merge until a predictor's passes change", async () => {
+    const { predictor: first } = issPredictor();
+    const { predictor: second } = issPredictor();
+    first.groundStations = [MUNICH, VIENNA];
+    second.groundStations = [MUNICH];
+    await passesAt(first, EPOCH_TIME);
+    await passesAt(second, EPOCH_TIME);
+    const naive = (hours: number) => {
+      const before = JulianDate.toDate(EPOCH_TIME).getTime() + hours * HOUR;
+      return [first, second]
+        .flatMap((predictor) => predictor.passes(EPOCH_TIME))
+        .filter((pass) => pass.groundStationName === "Munich" && pass.start < before)
+        .toSorted((a, b) => a.start - b.start);
+    };
+    for (const hours of [0, 1, 12, 48, 200]) {
+      expect(stationPasses([first, second], EPOCH_TIME, "Munich", hours)).toEqual(naive(hours));
+    }
+    // A new answer replaces the list, which the next call merges.
+    second.groundStations = [];
+    expect(stationPasses([first, second], EPOCH_TIME, "Munich")).toEqual(naive(48));
+    expect(stationPasses([first, second], EPOCH_TIME, "Vienna").every((pass) => pass.groundStationName === "Vienna")).toBe(true);
+  });
 });
 
 describe("filterPasses", () => {
