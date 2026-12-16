@@ -27,13 +27,17 @@ extension PassSubject {
 
 /// The web app's Passes tab: the next pass as a headline, the timeline strip for a
 /// satellite, the newest overpass imaged, the overpass mode, and the list, with what a
-/// granule layer recorded of each pass (ADR 0023). Tapping a pass replays it.
+/// granule layer recorded of each pass (ADR 0023). Tapping a pass replays it. The list
+/// scrolls to now when Past or Imaged is switched and after a replay a row or Last
+/// imaged starts, and to a pass picked off the strip.
 struct PassesSections: View {
     let subject: PassSubject
     let clock: ViewerClock
     let passes: PassModel
     let recorded: RecordedOverpasses
     let replay: OverpassReplayModel
+    /// The list the sections are in.
+    let scroller: ScrollViewProxy
     @AppStorage("showPastPasses") private var showsPast = false
     /// Only the passes recorded with a granule layer by day.
     @State private var onlyImaged = false
@@ -42,10 +46,14 @@ struct PassesSections: View {
     @State private var picked: Double?
     /// The last settled passes, which `top` stands in while new ones are predicted.
     @State private var held = Held()
+    /// Set until the list has the passes around the clock to scroll to now among: a
+    /// replay moves the clock where none are predicted yet.
+    @State private var scrollsToNow = false
     /// A row's width, measured, which the table's columns have to fit.
     @State private var rowWidth: CGFloat?
     /// Regular on an iPad and a Mac, where the list is a table, as the web app's.
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The table's text size, which its columns' widths follow.
     @ScaledMetric(relativeTo: .caption) private var scale = 1.0
 
@@ -63,6 +71,7 @@ struct PassesSections: View {
         // Mac, unless the card is narrowed for what the camera follows or the text is at
         // its largest. A phone's rows are two lines.
         let columns = sizeClass == .regular && (rowWidth ?? .infinity) >= layout.leastWidth(scale: scale) ? layout : nil
+        let nowRow = scrollsToNow && settled ? Self.nowRow(in: table, next: next, now: now) : nil
         Section {
             Group {
                 if let top, !top.passes.isEmpty, let next = topVisible.first(where: { $0.end >= now }) {
@@ -110,6 +119,26 @@ struct PassesSections: View {
         .onChange(of: onlyImaged) {
             if onlyImaged {
                 showsPast = true
+            }
+            scrollsToNow = true
+        }
+        // With Past, a day of passes and a month of recorded overpasses lie above now.
+        .onChange(of: showsPast) { scrollsToNow = true }
+        .onChange(of: replay.started) {
+            // The clock's new time at once: until the next tick, the last time's passes
+            // would choose the row.
+            now = clock.now()
+            scrollsToNow = true
+        }
+        .onChange(of: nowRow) { _, row in
+            if let row {
+                scrollsToNow = false
+                scroll(to: row, anchor: .center)
+            }
+        }
+        .onChange(of: picked) {
+            if let row = table.first(where: { $0.start == picked }) {
+                scroll(to: row.id, anchor: nil)
             }
         }
         .task(id: clock.clock) {
@@ -168,7 +197,27 @@ struct PassesSections: View {
                     .textCase(nil)
             }
         }
-        .onChange(of: subjectID) { picked = nil }
+        .onChange(of: subjectID) {
+            picked = nil
+            scrollsToNow = false
+        }
+    }
+
+    /// The row the clock is at, as the web app's `scrollToNow`: the first from the
+    /// ongoing or next pass, else the last.
+    private static func nowRow(in table: [PassTableRow], next: Pass?, now: Double) -> PassTableRow.ID? {
+        let at = next?.start ?? now
+        return (table.first { $0.start >= at } ?? table.last)?.id
+    }
+
+    /// Scrolls the list to `row`, the least that shows it where `anchor` is nil. A pass
+    /// later, once the list has the rows the change that asked for it brings.
+    private func scroll(to row: PassTableRow.ID, anchor: UnitPoint?) {
+        Task { @MainActor in
+            withAnimation(reduceMotion ? nil : .snappy) {
+                scroller.scrollTo(row, anchor: anchor)
+            }
+        }
     }
 
     /// What the headline and the strip show: the settled passes, or until they

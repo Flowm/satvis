@@ -86,6 +86,10 @@ runs up to 2026-11-15 is `manual-verification.md` in git history
   Graphics panel shows whole at the XXL text size; the Map panel's imagery
   names fit; the Instruments table without full names on a phone and with them
   aligned on an iPad.
+- **The Passes table's scroll**, which needs CMR's recorded overpasses: a replay
+  started from a row, stepped on the replay bar and exited scrolls the table to the
+  pass it is at, then back to now; with Reduce Motion it jumps. On a Mac too, with a
+  station's table, its Satellite column first, scrolled to now by Past.
 - **Bookmarks' pictures.** Recent pictured from the frame, the demos with the
   site's pictures, both still there on a launch with no network.
 - **Launch.** A never-used simulator, launched twice and the second recorded

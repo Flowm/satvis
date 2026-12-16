@@ -63,7 +63,8 @@ struct InfoPanel: View {
                                 latest: latestPasses)
                         default:
                             PassesSections(
-                                subject: .satellite(entry), clock: session.clock, passes: session.passes, recorded: recorded, replay: session.replay)
+                                subject: .satellite(entry), clock: session.clock, passes: session.passes, recorded: recorded, replay: session.replay,
+                                scroller: scroller)
                         }
                     }
                     .raisedRows()
@@ -502,26 +503,29 @@ struct StationPanel: View {
     var body: some View {
         NavigationStack {
             let shownTab = InfoTab.resolved(tab, among: Self.tabs)
-            List {
-                Group {
-                    switch shownTab {
-                    case .location:
-                        Section {
-                            FactRow(label: "Name", value: station.displayName)
-                            FactRow(label: "Latitude", value: "\(Formats.fixed(station.latitude, 2))°")
-                            FactRow(label: "Longitude", value: "\(Formats.fixed(station.longitude, 2))°")
+            ScrollViewReader { scroller in
+                List {
+                    Group {
+                        switch shownTab {
+                        case .location:
+                            Section {
+                                FactRow(label: "Name", value: station.displayName)
+                                FactRow(label: "Latitude", value: "\(Formats.fixed(station.latitude, 2))°")
+                                FactRow(label: "Longitude", value: "\(Formats.fixed(station.longitude, 2))°")
+                            }
+                        default:
+                            PassesSections(
+                                subject: .station(station, session.catalog.activeEntries), clock: session.clock, passes: session.passes, recorded: recorded,
+                                replay: session.replay, scroller: scroller)
                         }
-                    default:
-                        PassesSections(
-                            subject: .station(station, session.catalog.activeEntries), clock: session.clock, passes: session.passes, recorded: recorded,
-                            replay: session.replay)
                     }
+                    .raisedRows()
                 }
-                .raisedRows()
-            }
-            .id(shownTab)
-            .tabBar {
-                TabPicker(tabs: Self.tabs, tab: $tab, subject: .station(station, session.catalog.activeEntries), clock: session.clock, passes: session.passes)
+                .id(shownTab)
+                .tabBar {
+                    TabPicker(
+                        tabs: Self.tabs, tab: $tab, subject: .station(station, session.catalog.activeEntries), clock: session.clock, passes: session.passes)
+                }
             }
             .panelList()
             .alertNotice(session.alerts)
