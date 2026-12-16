@@ -29,6 +29,25 @@ import simd
         #expect(worst < tolerance, "\(name): \(worst) m")
     }
 
+    // A window resampled from the one before, as it goes stale, is the window
+    // sampled afresh, deep-space orbits included, whose SGP4 integrates on from
+    // the last instant it was asked for, back in time too. A window too far on
+    // shares nothing.
+    @Test(arguments: ["ISS (ZARYA)", "GOES 19", "POLAR"]) func resamplesFromTheSharedNodesAsAfresh(name: String) throws {
+        let record = try #require(try Parity.records().first { $0.name == name })
+        let now = (try SGP4Propagator(record.meanElements).epochJulianDate - 2440587.5) * 86_400_000 + 7_200_000
+        let period = record.approximatePeriodMinutes * 60_000
+        let propagator = try SGP4Propagator(record.meanElements)
+        let before = try #require(SampledTrajectory(propagator, around: now))
+        for later in [0.55 * period, 1.7 * period, 9 * period, -0.55 * period] {
+            let reused = try #require(SampledTrajectory(propagator, around: now + later, reusing: before))
+            let fresh = try #require(SampledTrajectory(try SGP4Propagator(record.meanElements), around: now + later))
+            #expect(reused.firstIndex == fresh.firstIndex && reused.positions.count == fresh.positions.count)
+            let worst = zip(reused.positions, fresh.positions).map { distance($0, $1) }.max() ?? .infinity
+            #expect(worst < 1e-6, "\(name) \(later / period) periods on: \(worst) m")
+        }
+    }
+
     @Test func centresTheStencilOnTheInstant() throws {
         let record = try #require(try Parity.records().first)
         let propagator = try SGP4Propagator(record.meanElements)

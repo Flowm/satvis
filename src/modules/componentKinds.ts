@@ -27,6 +27,7 @@ import {
   PointGraphics,
   PolylineGlowMaterialProperty,
   PolylineGraphics,
+  type SampledPositionProperty,
   SceneMode,
   VelocityOrientationProperty,
 } from "@cesium/engine";
@@ -38,8 +39,10 @@ import { defaultViewDistance } from "@/config/defaultView";
 import { modelLevel } from "@/config/modelLevels";
 import { ORBIT_CLASS_COLOR, type OrbitClass } from "@/config/orbitClass";
 import type { ModelLod } from "@/config/satelliteMetadata";
-import { drawable } from "@/modules/util/drawablePositions";
+import { MIN_DRAWABLE_POSITIONS } from "@/modules/util/drawablePositions";
 import { GroundTrack, type GroundTrackBatch, RIBBON_COLOR } from "@/modules/util/GroundTrackBatch";
+import { satellitePath } from "@/modules/util/MapPathVisualizer";
+import { OrbitRotations } from "@/modules/util/OrbitRotations";
 import { BatchedLine, type PolylineBatch } from "@/modules/util/PolylineBatch";
 
 import {
@@ -402,8 +405,13 @@ export function deferPointToModel(point: Component | undefined, host: ComponentH
 function bindAtSatellite(component: Component, host: ComponentHost): void {
   const position = host.props.trajectory.entityPosition;
   if (component instanceof Entity && position) {
-    component.position = position as typeof component.position;
-    component.orientation = new VelocityOrientationProperty(position) as unknown as typeof component.orientation;
+    if (component.position !== position) component.position = position as typeof component.position;
+    // Replacing the orientation leaves its velocity subscribed to every future refill.
+    if (component.orientation instanceof VelocityOrientationProperty) {
+      component.orientation.position = position;
+    } else {
+      component.orientation = new VelocityOrientationProperty(position) as unknown as typeof component.orientation;
+    }
   }
 }
 
@@ -426,13 +434,23 @@ function drawnAsPath(host: ComponentHost): boolean {
   return orbitUsesPathGraphic(host.isTracked, host.viewer.scene.mode === SceneMode.SCENE3D);
 }
 
+/** PathVisualizer samples at the stored times only for a SampledPositionProperty. */
+function orbitPath(host: ComponentHost, path: PathGraphics, position: SampledPositionProperty | undefined): Entity {
+  const entity = host.entity("path", path, position);
+  return satellitePath(entity, host.props.orbit.maxFixedSpeedKmS, () => !!host.viewer.trackedEntity && host.isTracked);
+}
+
 function fitsDrawing(component: Component, host: ComponentHost): boolean {
   return drawnAsPath(host) ? component instanceof Entity : component instanceof BatchedLine;
 }
 
+/** BatchedLine copies its points before the next satellite reuses them. */
+const trackSamples: Cartesian3[] = [];
+const orbitSamples = { loop: [] as Cartesian3[], positions: [] as Cartesian3[], rotations: new OrbitRotations() };
+
 function orbitTrackLine(host: ComponentHost, time: JulianDate): BatchedLine | undefined {
-  const positions = drawable(host.props.trajectory.positionsForTrack(time));
-  return positions && new BatchedLine(positions);
+  const positions = host.props.trajectory.positionsForTrack(time, trackSamples);
+  return positions.length >= MIN_DRAWABLE_POSITIONS ? new BatchedLine(positions) : undefined;
 }
 
 /** Keyed by the config list, so a component without a kind is a compile error. */
@@ -509,11 +527,11 @@ export const COMPONENT_KINDS: Record<ComponentName, ComponentKind> = {
           resolution: 600,
           width: ORBIT_WIDTH,
         });
-        return host.entity("path", path, trajectory.inertial);
+        return orbitPath(host, path, trajectory.inertial);
       }
       const now = host.viewer.clock.currentTime;
-      const positions = drawable(trajectory.positionsForNextOrbit(now));
-      const line = positions && new BatchedLine(positions);
+      const positions = trajectory.positionsForNextOrbit(now, orbitSamples);
+      const line = positions.length >= MIN_DRAWABLE_POSITIONS ? new BatchedLine(positions) : undefined;
       if (line) {
         orbitCutAt.set(line, JulianDate.clone(now));
       }
@@ -538,9 +556,6 @@ export const COMPONENT_KINDS: Record<ComponentName, ComponentKind> = {
   "Orbit track": {
     create: (host) => {
       if (drawnAsPath(host)) {
-        // Resampled every frame by PathVisualizer, about 60 µs each, so only for the
-        // tracked satellite. The sampled property, so PathVisualizer sub-samples at
-        // the stored sample times rather than at `resolution`.
         const path = new PathGraphics({
           ...orbitTrackTimes(host.props.orbit.orbitalPeriod),
           material: Color.GOLD.withAlpha(0.15),
@@ -548,7 +563,7 @@ export const COMPONENT_KINDS: Record<ComponentName, ComponentKind> = {
           width: ORBIT_WIDTH,
         });
         host.props.trajectory.requireSampled();
-        return host.entity("path", path, host.props.trajectory.fixed);
+        return orbitPath(host, path, host.props.trajectory.fixed);
       }
       return orbitTrackLine(host, host.viewer.clock.currentTime);
     },

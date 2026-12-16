@@ -40,6 +40,9 @@ final class CatalogModel {
     @ObservationIgnored private let loader: GroupLoader
     /// Clear all or a new link supersedes edits still waiting for a group.
     @ObservationIgnored private var pendingTags: [String: UUID] = [:]
+    /// Every tag's counts, worked out at the first read after the catalog or the
+    /// activation changes: each tag row reads its own on every redraw.
+    @ObservationIgnored private var tagCounts: [String: (active: Int, total: Int)]?
 
     init(loader: GroupLoader) {
         self.loader = loader
@@ -140,7 +143,12 @@ final class CatalogModel {
 
     /// An estimate until its groups load: the index's counts.
     func counts(tagged tag: String) -> (active: Int, total: Int) {
-        let counts = activation.counts(tagged: tag, in: catalog)
+        // Read every time, so a row is still redrawn when either changes.
+        let (catalog, activation) = (catalog, activation)
+        if tagCounts == nil {
+            tagCounts = activation.tagCounts(in: catalog)
+        }
+        let counts = tagCounts?[tag] ?? (0, 0)
         guard counts.total == 0 else { return counts }
         return (0, groups.filter { $0.tags.contains(tag) }.map(\.count).reduce(0, +))
     }
@@ -242,6 +250,7 @@ final class CatalogModel {
 
     /// Works out what is drawn again.
     private func changed() {
+        tagCounts = nil
         let active = activation.active(in: catalog, tracked: tracked.flatMap { catalog.entries[$0]?.name })
         if active != activeEntries {
             activeEntries = active

@@ -25,6 +25,15 @@ public struct SampledTrajectory: Sendable {
     /// out on its own, as the web app's sampler skips it, so a satellite is hidden
     /// only where its interpolation needs one. Nil when SGP4 refuses every node.
     public init?(_ propagator: SGP4Propagator, around epochMilliseconds: Double) {
+        self.init(propagator, around: epochMilliseconds, reusing: nil)
+    }
+
+    /// As above, taking the nodes it shares with `previous` from it: the grid is the
+    /// epoch's, so they fall on the same instants, and a window resampled as it goes
+    /// stale shares three quarters of them, which SGP4 took most of the refresh to
+    /// work out again. Internal: only a grid is checked, so `previous` must be the
+    /// same propagator's window, as `TrajectoryStore` keeps it.
+    init?(_ propagator: SGP4Propagator, around epochMilliseconds: Double, reusing previous: SampledTrajectory?) {
         // As the web app's sgp4Worker grids it: one revolution of the mean motion
         // SGP4 recovered, over the sampling rate.
         let periodMilliseconds = Self.periodMilliseconds(propagator)
@@ -37,7 +46,14 @@ public struct SampledTrajectory: Sendable {
         let last = Int(((epochMilliseconds + Self.orbitsForward * periodMilliseconds - anchor) / step).rounded(.up)) + Self.stencil / 2
         var positions = SamplePositions(capacity: last - first + 1)
         var propagated = false
+        let kept = previous.flatMap { $0.anchorMilliseconds == anchor && $0.stepMilliseconds == step ? $0 : nil }
         for index in first...last {
+            if let kept, case let offset = index - kept.firstIndex, kept.positions.indices.contains(offset) {
+                let position = kept.positions[offset]
+                propagated = propagated || position.x.isFinite
+                positions.append(position)
+                continue
+            }
             let instant = anchor + Double(index) * step
             // Propagated at the whole millisecond a JavaScript Date holds, and rotated
             // from the truncated anchor, both as the web app does.
@@ -85,6 +101,13 @@ public struct SampledTrajectory: Sendable {
             return nil
         }
         return (start, u - Double(start))
+    }
+
+    /// Whether `other` holds these very samples, as a window kept through a refresh
+    /// does: the same grid, and the same storage rather than equal values.
+    public func hasSamples(of other: SampledTrajectory) -> Bool {
+        anchorMilliseconds == other.anchorMilliseconds && stepMilliseconds == other.stepMilliseconds && firstIndex == other.firstIndex
+            && positions.sharesStorage(with: other.positions)
     }
 
     /// Whether SGP4 gave every node: then no stencil needs its nodes checked.
@@ -135,8 +158,17 @@ public struct SamplePositions: RandomAccessCollection, Sendable, Equatable {
         SIMD3(storage[3 * index], storage[3 * index + 1], storage[3 * index + 2])
     }
 
+    /// Whether both are the same array, not only equal ones.
+    func sharesStorage(with other: SamplePositions) -> Bool {
+        storage.count == other.storage.count
+            && storage.withUnsafeBufferPointer { mine in other.storage.withUnsafeBufferPointer { $0.baseAddress == mine.baseAddress } }
+    }
+
     mutating func append(_ position: SIMD3<Double>) {
-        storage += [position.x, position.y, position.z]
+        // One at a time: `+= [x, y, z]` allocated an array a node.
+        storage.append(position.x)
+        storage.append(position.y)
+        storage.append(position.z)
     }
 }
 
@@ -147,13 +179,17 @@ extension SampledTrajectory {
     }
 }
 
-/// The Lagrange basis on nodes 0...5 at `u`. The Metal shader computes the same.
-func lagrangeWeights(_ u: Double) -> [Double] {
-    (0..<SampledTrajectory.stencil).map { j in
+/// The Lagrange basis on nodes 0...5 at `u`, in the first six lanes. The Metal
+/// shader computes the same. Not an array: allocating one was most of the cost
+/// of an interpolation.
+func lagrangeWeights(_ u: Double) -> SIMD8<Double> {
+    var weights = SIMD8<Double>()
+    for j in 0..<SampledTrajectory.stencil {
         var weight = 1.0
         for m in 0..<SampledTrajectory.stencil where m != j {
             weight *= (u - Double(m)) / Double(j - m)
         }
-        return weight
+        weights[j] = weight
     }
+    return weights
 }

@@ -301,18 +301,27 @@ export class GridPositionProperty {
   /** The times are derived from the anchor, so no JulianDate is kept per sample. */
   samplesBetween(from: JulianDate, to: JulianDate): { times: JulianDate[]; positions: Cartesian3[] } {
     const times: JulianDate[] = [];
-    const positions: Cartesian3[] = [];
+    const positions = this.positionsBetween(from, to, [], times);
+    return { times, positions };
+  }
+
+  /** Reuses the caller's points. An orbit track needs no dates for its interior samples. */
+  positionsBetween(from: JulianDate, to: JulianDate, positions: Cartesian3[] = [], times?: JulianDate[]): Cartesian3[] {
     if (this.#count === 0 || this.#stepSeconds <= 0) {
-      return { times, positions };
+      positions.length = 0;
+      return positions;
     }
     const first = Math.max(this.indexAtOrAfter(from), this.#firstIndex);
     const last = Math.min(Math.floor(JulianDate.secondsDifference(to, this.#anchor) / this.#stepSeconds), this.#firstIndex + this.#count - 1);
+    let count = 0;
     for (let index = first; index <= last; index += 1) {
       const at = (index - this.#firstIndex) * 3;
-      times.push(this.timeAt(index));
-      positions.push(new Cartesian3(this.#positions[at] as number, this.#positions[at + 1] as number, this.#positions[at + 2] as number));
+      times?.push(this.timeAt(index));
+      positions[count] = Cartesian3.fromElements(this.#positions[at]!, this.#positions[at + 1]!, this.#positions[at + 2]!, positions[count]);
+      count++;
     }
-    return { times, positions };
+    positions.length = count;
+    return positions;
   }
 
   /** Calls `visit` with each sample in order and its seconds after `time`, allocating nothing. */

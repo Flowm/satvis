@@ -1,5 +1,5 @@
 import { JulianDate, Matrix3, TimeInterval } from "@cesium/core";
-import { Entity, SceneMode, Transforms } from "@cesium/engine";
+import { Entity, EntityCollection, SceneMode, Transforms } from "@cesium/engine";
 import type { Viewer } from "@cesium/widgets";
 import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -20,7 +20,6 @@ const TLES = [
 
 /** The parts of a viewer the manager and its satellites touch, with entities recorded. */
 function fakeViewer() {
-  const entities = new Set<unknown>();
   const listeners = () => {
     const set = new Set<() => void>();
     return { addEventListener: (listener: () => void) => (set.add(listener), () => set.delete(listener)), raise: () => set.forEach((listener) => listener()) };
@@ -37,7 +36,7 @@ function fakeViewer() {
       globe: {},
     },
     camera: { cancelFlight: () => {}, flyTo: () => {} },
-    entities: { add: (e: unknown) => entities.add(e) && e, remove: (e: unknown) => entities.delete(e), contains: (e: unknown) => entities.has(e), size: () => entities.size },
+    entities: new EntityCollection(),
     selectedEntity: undefined,
     trackedEntity: undefined,
     selectedEntityChanged: listeners(),
@@ -61,7 +60,7 @@ function setup() {
   const viewer = fakeViewer();
   const sats = new SatelliteManager(viewer, { samples: new InlineSampleSource(), passes: new InlinePassSource() });
   sats.addRecords(parseGpPayload(TLES), ["Test"]);
-  return { sats, entityCount: () => (viewer.entities as unknown as { size: () => number }).size() };
+  return { sats, entityCount: () => viewer.entities.values.length };
 }
 
 beforeEach(() => {
@@ -75,6 +74,28 @@ afterEach(() => {
 });
 
 describe("SatelliteManager", () => {
+  test("visits satellites for scheduled re-cuts only while orbit tracks are on", async () => {
+    const { sats } = setup();
+    const { clock } = sats.viewer;
+    const tick = () => {
+      clock.currentTime = JulianDate.addSeconds(clock.currentTime, 10, new JulianDate());
+      (clock.onTick as unknown as { raise: () => void }).raise();
+    };
+    sats.reconcile(scene({ enabledTags: ["Test"] }));
+    await sats.buildSettled();
+    const sat = sats.getSatellite("NOAA 20")!;
+    const recut = vi.spyOn(sat, "recut");
+    tick();
+    expect(recut).not.toHaveBeenCalled();
+
+    sats.reconcile(scene({ enabledTags: ["Test"], components: ["Point", "Orbit track"] }));
+    tick();
+    expect(recut).toHaveBeenCalledWith("Orbit track", clock.currentTime);
+    sats.suppressComponent("Orbit track");
+    tick();
+    expect(recut).toHaveBeenCalledOnce();
+  });
+
   test("builds the satellites a tag enables, each once, however often it is reconciled", async () => {
     const { sats, entityCount } = setup();
 
@@ -86,6 +107,52 @@ describe("SatelliteManager", () => {
     expect(sats.activeSatellites.every((sat) => sat.componentNames.join() === "Point,Label")).toBe(true);
     // db9f546: a reconcile while windows were in flight built a satellite twice and leaked the first.
     expect(entityCount()).toBe(4);
+  });
+
+  test("reuses pending and ready samples while groups arrive and layers change", async () => {
+    vi.stubGlobal("requestAnimationFrame", () => 1);
+    const samples = new InlineSampleSource();
+    const samplerFor = vi.spyOn(samples, "samplerFor");
+    const sats = new SatelliteManager(fakeViewer(), { samples, passes: new InlinePassSource() });
+    const [first, second] = parseGpPayload(TLES);
+    sats.reconcile(scene({ enabledTags: ["Test"] }));
+    sats.addRecords([first!], ["Test"]);
+    const { clock } = sats.viewer;
+    clock.currentTime = JulianDate.addSeconds(clock.currentTime, 1, new JulianDate());
+    sats.addRecords([second!], ["Other"]);
+    sats.addRecords([second!], ["Test"]);
+    expect(samplerFor).toHaveBeenCalledTimes(2);
+
+    // Hold the frame until the inline replies have arrived. Reconcile can use them immediately.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    sats.reconcile(scene({ enabledTags: ["Test"], components: ["Point", "Label"] }));
+    expect(sats.building).toBe(false);
+    expect(sats.activeSatellites).toHaveLength(2);
+    expect(sats.viewer.entities.values).toHaveLength(4);
+  });
+
+  test("a removed group stops holding up the build and its late replies do not create satellites", async () => {
+    const { sats } = setup();
+    sats.reconcile(scene({ enabledTags: ["Test"] }));
+    const settled = sats.buildSettled();
+    sats.reconcile(scene({}));
+    expect(sats.building).toBe(false);
+    await settled;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(sats.activeSatellites).toHaveLength(0);
+    expect(sats.building).toBe(false);
+  });
+
+  test("a replacement under the same key gets fresh samples even before the first reply", async () => {
+    const { sats } = setup();
+    const [first] = parseGpPayload(TLES);
+    const [replacement] = parseGpPayload(TLES.replace("51.6407", "60.0000"));
+    sats.setCustomRecords([first!]);
+    sats.reconcile(scene({ enabledTags: ["Custom"] }));
+    sats.setCustomRecords([replacement!]);
+    await sats.buildSettled();
+    expect(sats.activeSatellites.map((sat) => sat.props.entry.record)).toEqual([replacement]);
+    expect(sats.viewer.entities.values).toHaveLength(1);
   });
 
   test("a second build after a clock jump uses its own opening windows", async () => {
@@ -136,6 +203,37 @@ describe("SatelliteManager", () => {
     await sats.buildSettled();
     expect(sats.activeSatellites).toHaveLength(2);
     expect(sats.getSatellite("NOAA 20")?.componentNames).toEqual(["Point"]);
+  });
+
+  test("drops a group in one change before enabling the next layers on a tracked survivor", async () => {
+    const { sats } = setup();
+    const { viewer } = sats;
+    const groundStations = [{ lat: 48.14, lon: 11.58, name: "Munich" }];
+    sats.reconcile(scene({ enabledTags: ["Test"], components: ["Point", "Label"], groundStations }));
+    await sats.buildSettled();
+    const kept = sats.getSatellite("ISS (ZARYA)")!;
+    const leaving = sats.getSatellite("NOAA 20")!;
+    const removed = Object.values(leaving.components);
+    const enable = vi.spyOn(leaving, "enableComponent");
+    viewer.trackedEntity = kept.defaultEntity;
+    sats.groundStations[0]!.select();
+    const station = viewer.selectedEntity!;
+    const changes: Entity[][] = [];
+    viewer.entities.collectionChanged.addEventListener((_collection, _added, dropped) => {
+      if (dropped.length) changes.push(dropped);
+    });
+
+    sats.reconcile(scene({ components: ["Point", "Label", "Orbit track"], groundStations }));
+    await sats.buildSettled();
+
+    expect(changes).toHaveLength(1);
+    expect(changes[0]).toEqual(expect.arrayContaining(removed));
+    expect(enable).not.toHaveBeenCalled();
+    expect(kept.components["Orbit track"]).toBeDefined();
+    expect(viewer.trackedEntity).toBe(kept.defaultEntity);
+    expect(viewer.entities.contains(station)).toBe(true);
+    expect(leaving.componentNames).toEqual([]);
+    expect(leaving.eventListeners).toEqual({});
   });
 
   test("replaces a custom satellite's elements, and keeps its satrec apart from the satnum's", async () => {

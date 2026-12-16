@@ -52,13 +52,15 @@ export class BatchedLine {
   constructor(positions: readonly Cartesian3[]) {
     const count = Math.min(positions.length, POINTS_PER_SLOT - 1);
     this.points = new Float32Array(count * 3);
-    let radius = 0;
+    let radiusSquared = 0;
     for (let i = 0; i < count; i += 1) {
       const { x, y, z } = positions[i]!;
-      this.points.set([x, y, z], i * 3);
-      radius = Math.max(radius, Math.hypot(x, y, z));
+      this.points[i * 3] = x;
+      this.points[i * 3 + 1] = y;
+      this.points[i * 3 + 2] = z;
+      radiusSquared = Math.max(radiusSquared, x * x + y * y + z * z);
     }
-    this.radius = radius;
+    this.radius = Math.sqrt(radiusSquared);
   }
 }
 
@@ -76,9 +78,9 @@ export class LineSlots {
   /** Slots changed since the last `takeDirty`. */
   #dirty = new Set<number>();
 
-  /** One past the highest slot in use: the slots drawn. */
+  /** One slot per live line after packing. */
   get extent(): number {
-    return this.#lines.length;
+    return this.#slotOf.size;
   }
 
   /** Whether a slot changed since the last `takeDirty`. */
@@ -104,7 +106,6 @@ export class LineSlots {
     this.#lines[slot] = undefined;
     this.#free.push(slot);
     this.#dirty.add(slot);
-    this.#trim();
     return true;
   }
 
@@ -121,8 +122,9 @@ export class LineSlots {
     return true;
   }
 
-  /** The changed slots since the last call, in order. */
+  /** Packs the draw and returns the slots to upload, in order. */
   takeDirty(): number[] {
+    this.#compact();
     const slots = [...this.#dirty].filter((slot) => slot < this.#lines.length).toSorted((a, b) => a - b);
     this.#dirty.clear();
     return slots;
@@ -146,6 +148,7 @@ export class LineSlots {
 
   /** Every slot up to the extent, packed for one upload. */
   writeAll(capacity: number): Float32Array {
+    this.#compact();
     const out = new Float32Array(capacity * FLOATS_PER_SLOT);
     for (let slot = 0; slot < this.#lines.length; slot += 1) {
       this.write(slot, out, slot * FLOATS_PER_SLOT);
@@ -153,13 +156,20 @@ export class LineSlots {
     return out;
   }
 
-  /** Drops trailing empty slots, so the draw stops at the last line. */
-  #trim(): void {
-    while (this.#lines.length > 0 && this.#lines[this.#lines.length - 1] === undefined) {
-      const slot = this.#lines.length - 1;
-      this.#lines.pop();
-      this.#free = this.#free.filter((free) => free !== slot);
+  /** Fills holes only at upload, so a remove and add in the same frame can reuse a slot. */
+  #compact(): void {
+    if (this.#free.length === 0) return;
+    const extent = this.extent;
+    for (const slot of this.#free) {
+      if (slot >= extent) continue;
+      // Each hole inside the draw has one live line beyond it. The hole is already dirty.
+      let line = this.#lines.pop();
+      while (!line) line = this.#lines.pop();
+      this.#lines[slot] = line;
+      this.#slotOf.set(line, slot);
     }
+    this.#lines.length = extent;
+    this.#free.length = 0;
   }
 }
 

@@ -7,17 +7,9 @@
 // 92% in PointVisualizer and the property reads under it, 8% interpolating positions.
 
 import { Cartesian3, type JulianDate } from "@cesium/core";
-import {
-  DataSourceDisplay,
-  type Entity,
-  type EntityCluster,
-  type EntityCollection,
-  HeightReference,
-  type PointGraphics,
-  type PointPrimitive,
-  PointVisualizer,
-  type Property,
-} from "@cesium/engine";
+import { type Entity, type EntityCluster, type EntityCollection, HeightReference, type PointGraphics, type PointPrimitive, PointVisualizer, type Property } from "@cesium/engine";
+
+import { indexVisualizerItems } from "./visualizerItems";
 
 /** PointVisualizer's per-entity record, with whether the fast path may take it. */
 interface Item {
@@ -70,6 +62,7 @@ export class ConstantStylePointVisualizer extends PointVisualizer {
   /** Draws the points of `collection`'s entities into `cluster`, as PointVisualizer does. */
   constructor(cluster: EntityCluster, collection: EntityCollection) {
     super(cluster, collection);
+    indexVisualizerItems(this);
     this.#collection = collection;
     // Registered after the base class's listener, so a changed entity's item exists.
     collection.collectionChanged.addEventListener(this.#onCollectionChanged, this);
@@ -133,26 +126,4 @@ export class ConstantStylePointVisualizer extends PointVisualizer {
     this.#collection.collectionChanged.removeEventListener(this.#onCollectionChanged, this);
     super.destroy();
   }
-}
-
-/** A second wrap would replace each of ours with another. */
-let installed = false;
-
-/** Has every DataSourceDisplay created from now on draw points with ConstantStylePointVisualizer. */
-export function useConstantStylePoints(): void {
-  if (installed) {
-    return;
-  }
-  installed = true;
-  // Typed as taking no arguments in Cesium's declarations.
-  const display = DataSourceDisplay as unknown as { defaultVisualizersCallback: DataSourceDisplay.VisualizersCallback };
-  const defaults = display.defaultVisualizersCallback;
-  display.defaultVisualizersCallback = (scene, cluster, dataSource) =>
-    defaults(scene, cluster, dataSource).map((visualizer) => {
-      if (!(visualizer instanceof PointVisualizer)) {
-        return visualizer;
-      }
-      visualizer.destroy();
-      return new ConstantStylePointVisualizer(cluster, dataSource.entities);
-    });
 }

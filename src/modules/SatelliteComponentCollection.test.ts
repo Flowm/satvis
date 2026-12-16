@@ -128,6 +128,7 @@ async function setup({ modelFile = "ISS-(ZARYA).glb", lods }: { modelFile?: stri
   const sat = new SatelliteComponentCollection(viewer, entry, batches, sampler, predictor, opening);
   return {
     sat,
+    sampler,
     viewer,
     entities,
     removed,
@@ -182,6 +183,41 @@ describe("SatelliteComponentCollection ground station link", () => {
 });
 
 describe("SatelliteComponentCollection lifetime", () => {
+  test("keeps the same position listeners through repeated refills and releases them on disable", async () => {
+    const { sat, viewer } = await setup({ lods: [{ file: "copy.glb", maxPoints: 100 }] });
+    const position = sat.props.trajectory.entityPosition!;
+    const listeners = () => position.definitionChanged.numberOfListeners;
+    const before = listeners();
+    sat.show(["Point", "Label", "3D model", LINK]);
+    const drawing = listeners();
+    expect(drawing).toBeGreaterThan(before);
+    const refill = (quarter: number) =>
+      sat.props.trajectory.ensure(JulianDate.addSeconds(viewer.clock.currentTime, sat.props.orbit.orbitalPeriod * 15 * quarter, new JulianDate()));
+    await refill(1);
+    await refill(2);
+    expect(listeners()).toBe(drawing);
+    for (const name of sat.componentNames) sat.disableComponent(name);
+    expect(listeners()).toBe(before);
+  });
+
+  test("moves the point and its orientation off the grid after a gap", async () => {
+    const { sat, viewer, sampler } = await setup();
+    const grid = sat.props.trajectory.entityPosition!;
+    const before = grid.definitionChanged.numberOfListeners;
+    sat.show(["Point"]);
+    const point = sat.components.Point as Entity;
+    const samples = sampler.samples.bind(sampler);
+    vi.spyOn(sampler, "samples").mockImplementation(async (from, to) => {
+      const chunk = await samples(from, to);
+      return chunk && { ...chunk, refusedIndices: [1] };
+    });
+    const later = JulianDate.addSeconds(viewer.clock.currentTime, 1500, new JulianDate());
+    await sat.props.trajectory.ensure(later);
+    expect(grid.definitionChanged.numberOfListeners).toBe(before);
+    expect(point.position).toBe(sat.props.trajectory.fixed);
+    expect(point.orientation?.getValue(later)).toBeDefined();
+  });
+
   test("draws again after every component was switched off", async () => {
     const { sat, viewer } = await setup();
     sat.show(["Point"]);

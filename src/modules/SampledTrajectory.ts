@@ -5,8 +5,9 @@ import type { Viewer } from "@cesium/widgets";
 
 import { CesiumCallbackHelper } from "@/modules/util/CesiumCallbackHelper";
 import "@/modules/util/CesiumSampledPositionRawValueAccess";
-import { drawablePositions } from "@/modules/util/drawablePositions";
+import { appendDistinct, drawablePositions } from "@/modules/util/drawablePositions";
 import { GridPositionProperty, type SampleVisitor } from "@/modules/util/GridPositionProperty";
+import type { OrbitRotations } from "@/modules/util/OrbitRotations";
 import type { SampleChunk, TrajectorySampler } from "@/modules/util/sampleSource";
 import { trajectoryWindow } from "@/modules/util/trajectoryWindow";
 
@@ -16,6 +17,10 @@ import type Orbit from "./Orbit";
  * Cesium 1.143's LagrangePolynomialApproximation typings lag the widened InterpolationAlgorithm interface.
  */
 const lagrangeInterpolation = LagrangePolynomialApproximation as unknown as InterpolationAlgorithm;
+
+/** Bounds for evicting samples from Cesium's sampled properties. */
+const EARLIEST = JulianDate.fromIso8601("1957");
+const LATEST = JulianDate.fromIso8601("2100");
 
 interface SampledPositionData {
   interval: TimeInterval;
@@ -125,15 +130,6 @@ export class SampledTrajectory {
     return { times, positions: values as Cartesian3[] };
   }
 
-  #positionsBetween(start: JulianDate, end: JulianDate): Cartesian3[] {
-    const grid = this.#grid;
-    if (grid) {
-      return grid.samplesBetween(start, end).positions;
-    }
-    const fixed = this.#data?.fixed;
-    return fixed ? (fixed.getRawValues(start, end) as Cartesian3[]) : [];
-  }
-
   /**
    * Metres from the Earth's centre to the nearest and the farthest of its samples
    * (`GridPositionProperty.radiusRange`); undefined once `fixed` has taken over, or before a sample.
@@ -202,50 +198,62 @@ export class SampledTrajectory {
    * straight back bent the line up to 95°, so the drift is ramped out over the last quarter.
    * After a clock jump or a gap it is the head alone, which the caller skips until the refill.
    * Rotated from the fixed samples: an `inertial` property for every batched orbit took 354 MB
-   * for all active ones.
+   * for all active ones. With scratch space, the returned loop and its points last
+   * only until the next cut.
    */
-  positionsForNextOrbit(start: JulianDate): Cartesian3[] {
+  positionsForNextOrbit(start: JulianDate, scratch?: { positions: Cartesian3[]; rotations: OrbitRotations; loop: Cartesian3[] }): Cartesian3[] {
     const last = this.#lastSampleTime();
     if (!this.#data || !last) return [];
     const periodSeconds = this.#orbit.orbitalPeriod * 60;
     const end = JulianDate.addSeconds(start, periodSeconds, new JulianDate());
-    const head = this.#inertialAt(start);
+    const grid = this.#grid;
+    const rotations = grid && scratch?.rotations;
+    const head = this.#inertialAt(start, rotations);
     if (!head) return [];
-    const { times, positions: fixedPositions } = this.samplesBetween(start, end);
-    const kept: JulianDate[] = [];
-    const positions: Cartesian3[] = [];
-    for (const [index, time] of times.entries()) {
-      const fixedToIcrf = Transforms.computeFixedToIcrfMatrix(time, SampledTrajectory.#rotationScratch);
-      if (defined(fixedToIcrf)) {
-        kept.push(time);
-        positions.push(Matrix3.multiplyByVector(fixedToIcrf, fixedPositions[index] as Cartesian3, fixedPositions[index] as Cartesian3));
-      }
-    }
     // Measured a period back from the last sample when `end` is past it, where
     // interpolation would hold that sample instead. The drift barely changes in between.
     const measuredAt = JulianDate.lessThan(end, last) ? end : last;
-    const after = this.#inertialAt(measuredAt);
-    const before = this.#inertialAt(JulianDate.addSeconds(measuredAt, -periodSeconds, new JulianDate()));
-    if (after && before) {
-      const drift = Cartesian3.subtract(after, before, new Cartesian3());
-      const rampSeconds = periodSeconds * DRIFT_RAMP_SHARE;
-      const shift = new Cartesian3();
-      for (const [index, position] of positions.entries()) {
-        const weight = (JulianDate.secondsDifference(kept[index]!, start) - periodSeconds + rampSeconds) / rampSeconds;
-        if (weight > 0) {
-          Cartesian3.subtract(position, Cartesian3.multiplyByScalar(drift, weight, shift), position);
-        }
+    const after = this.#inertialAt(measuredAt, rotations);
+    const before = measuredAt === end ? head : this.#inertialAt(JulianDate.addSeconds(measuredAt, -periodSeconds, new JulianDate()), rotations);
+    const drift = after && before && Cartesian3.subtract(after, before, after);
+    const rampSeconds = periodSeconds * DRIFT_RAMP_SHARE;
+    const shift = new Cartesian3();
+    const loop = scratch?.loop ?? [];
+    loop.length = 0;
+    loop.push(head);
+    const append = (position: Cartesian3, seconds: number) => {
+      const weight = (seconds - periodSeconds + rampSeconds) / rampSeconds;
+      if (drift && weight > 0) Cartesian3.subtract(position, Cartesian3.multiplyByScalar(drift, weight, shift), position);
+      appendDistinct(loop, position);
+    };
+    if (scratch && grid) {
+      const samples = grid.positionsBetween(start, end, scratch.positions);
+      const first = grid.timeAt(Math.max(grid.indexAtOrAfter(start), grid.firstIndex));
+      const offset = JulianDate.secondsDifference(first, start);
+      for (let i = 0; i < samples.length; i++) {
+        const seconds = offset + i * grid.stepSeconds;
+        const sample = samples[i]!;
+        if (scratch.rotations.rotate(start, seconds, sample)) append(sample, seconds);
+      }
+    } else {
+      const { times, positions } = this.samplesBetween(start, end);
+      for (let i = 0; i < times.length; i++) {
+        const time = times[i]!;
+        const fixedToIcrf = Transforms.computeFixedToIcrfMatrix(time, SampledTrajectory.#rotationScratch);
+        if (defined(fixedToIcrf)) append(Matrix3.multiplyByVector(fixedToIcrf, positions[i]!, positions[i]!), JulianDate.secondsDifference(time, start));
       }
     }
-    return drawablePositions([head, ...positions, head]);
+    appendDistinct(loop, head);
+    return loop;
   }
 
   /** The fixed-to-ICRF rotation of one sample, reused for the next. */
   static readonly #rotationScratch = new Matrix3();
 
   /** ICRF, interpolated in the fixed frame; undefined outside the samples or before the IAU data loads. */
-  #inertialAt(time: JulianDate): Cartesian3 | undefined {
+  #inertialAt(time: JulianDate, rotations?: OrbitRotations): Cartesian3 | undefined {
     const fixed = this.position(time);
+    if (rotations) return fixed && rotations.rotate(time, 0, fixed) ? fixed : undefined;
     const fixedToIcrf = fixed && Transforms.computeFixedToIcrfMatrix(time, SampledTrajectory.#rotationScratch);
     return fixed && defined(fixedToIcrf) ? Matrix3.multiplyByVector(fixedToIcrf, fixed, fixed) : undefined;
   }
@@ -262,13 +270,14 @@ export class SampledTrajectory {
   /**
    * One orbit ahead of `start`, from the raw samples. The head is interpolated: the
    * first sample can sit a step (about 45 s, 350 km) ahead of the satellite. A lone head
-   * is skipped as in `positionsForNextOrbit`.
+   * is skipped as in `positionsForNextOrbit`. When given scratch space, the returned
+   * points last only until its next use.
    */
-  positionsForTrack(start: JulianDate): Cartesian3[] {
+  positionsForTrack(start: JulianDate, scratch?: Cartesian3[]): Cartesian3[] {
     if (!this.#data) return [];
     const end = JulianDate.addSeconds(start, this.#orbit.orbitalPeriod * 60, new JulianDate());
-    // The grid always exists, so the fixed path never creates a sampled property.
-    return drawablePositions([this.position(start), ...this.#positionsBetween(start, end)]);
+    const samples = this.#grid?.positionsBetween(start, end, scratch) ?? (this.#data.fixed?.getRawValues(start, end) as Cartesian3[] | undefined);
+    return drawablePositions(samples ?? [], this.position(start));
   }
 
   /** Each fixed-frame sample of the window and its seconds after `time`, for the render pacer. */
@@ -508,12 +517,14 @@ export class SampledTrajectory {
     if (!data) {
       return;
     }
-    const before = new TimeInterval({ start: JulianDate.fromIso8601("1957"), stop: keep.start, isStartIncluded: false, isStopIncluded: false });
-    const after = new TimeInterval({ start: keep.stop, stop: JulianDate.fromIso8601("2100"), isStartIncluded: false, isStopIncluded: false });
-    data.fixed?.removeSamples(before);
-    data.fixed?.removeSamples(after);
-    data.inertial?.removeSamples(before);
-    data.inertial?.removeSamples(after);
+    if (data.fixed || data.inertial) {
+      const before = new TimeInterval({ start: EARLIEST, stop: keep.start, isStartIncluded: false, isStopIncluded: false });
+      const after = new TimeInterval({ start: keep.stop, stop: LATEST, isStartIncluded: false, isStopIncluded: false });
+      data.fixed?.removeSamples(before);
+      data.fixed?.removeSamples(after);
+      data.inertial?.removeSamples(before);
+      data.inertial?.removeSamples(after);
+    }
     if (this.#gridFixed.length > 0) {
       this.#gridFixed.dropBefore(this.#gridFixed.indexAtOrAfter(keep.start));
       this.#gridFixed.dropAfter(this.#gridFixed.indexAtOrAfter(keep.stop));

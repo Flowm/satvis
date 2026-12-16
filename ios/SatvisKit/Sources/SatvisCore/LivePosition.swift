@@ -32,9 +32,17 @@ func eciToGeodetic(_ eci: SIMD3<Double>, gmst: Double) -> (latitude: Double, lon
     let longitude = ((atan2(eci.y, eci.x) - gmst + .pi).truncatingRemainder(dividingBy: twoPi) + twoPi).truncatingRemainder(dividingBy: twoPi) - .pi
     var latitude = atan2(eci.z, r)
     var c = 0.0
+    // satellite.js iterates 20 times; once an iteration gives back the latitude it
+    // was given, every later one does too, so stopping there changes no bit. It
+    // settles in a few, and the 20 took half the pass search.
     for _ in 0..<20 {
-        c = 1 / (1 - e2 * (sin(latitude) * sin(latitude))).squareRoot()
-        latitude = atan2(eci.z + a * c * e2 * sin(latitude), r)
+        let sinLatitude = sin(latitude)
+        c = 1 / (1 - e2 * (sinLatitude * sinLatitude)).squareRoot()
+        let next = atan2(eci.z + a * c * e2 * sinLatitude, r)
+        guard next != latitude else {
+            break
+        }
+        latitude = next
     }
     return (latitude, longitude, r / cos(latitude) - a * c)
 }

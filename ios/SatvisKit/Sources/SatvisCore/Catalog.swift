@@ -18,6 +18,10 @@ public struct CatalogEntry: Sendable, Hashable, Identifiable {
 /// Catalog).
 public struct Catalog: Sendable {
     public private(set) var entries: [String: CatalogEntry] = [:]
+    /// The entries by name, then by id: sorted when a satellite comes or goes,
+    /// rather than once a list. Sorting 17,000 by name took 10 ms of an M4 Pro
+    /// each time a satellite was switched on or tracked.
+    private var byName: [CatalogEntry] = []
 
     public init() {}
 
@@ -78,6 +82,8 @@ public struct Catalog: Sendable {
 
     /// The tags each group was last added with, which its entries carry.
     private var groupTags: [String: Set<String>] = [:]
+    /// The ids each group served when last added: the entries whose `groups` hold it.
+    private var members: [String: Set<String>] = [:]
 
     /// Whether the group with this name has been added.
     public func hasGroup(_ name: String) -> Bool {
@@ -93,46 +99,67 @@ public struct Catalog: Sendable {
     @discardableResult
     public mutating func add(_ records: [GPRecord], tags: [String], group: String) -> Bool {
         var changed = false
+        var arrived = false
         // One copy each, which the group's new entries share.
         let tagSet = Set(tags)
         let groups: Set = [group]
         groupTags[group] = tagSet
-        var served = Set<String>()
+        var served = Set<String>(minimumCapacity: records.count)
         for record in records {
             let id = Self.id(of: record)
             served.insert(id)
             guard var entry = entries[id] else {
                 entries[id] = CatalogEntry(id: id, record: record, tags: tagSet, groups: groups)
                 changed = true
+                arrived = true
                 continue
             }
-            let before = entry
-            entry.groups.insert(group)
+            var modified = entry.groups.insert(group).inserted
             // Assigned only when they differ, else a newer element set stored below
             // would carry a copy of its own.
             let tags = entry.groups == groups ? tagSet : self.tags(of: entry.groups)
             if tags != entry.tags {
                 entry.tags = tags
+                modified = true
             }
             if record != entry.record, record.meanElements.epoch.julianDate >= entry.record.meanElements.epoch.julianDate {
                 entry.record = record
+                modified = true
             }
-            if entry != before {
+            if modified {
                 entries[id] = entry
                 changed = true
             }
         }
-        for (id, var entry) in entries where entry.groups.contains(group) && !served.contains(id) {
-            entry.groups.remove(group)
+        // What it served last time and no longer does: walking every entry for each
+        // group took most of re-adding 18 unchanged groups, 124 ms on an M4 Pro.
+        for id in members[group, default: []] where !served.contains(id) {
+            guard var entry = entries[id], entry.groups.remove(group) != nil else {
+                continue
+            }
             if entry.groups.isEmpty {
                 entries[id] = nil
+                arrived = true
             } else {
                 entry.tags = self.tags(of: entry.groups)
                 entries[id] = entry
             }
             changed = true
         }
+        if arrived {
+            let values = Array(entries.values)
+            byName = values.indices.sorted { values[$0].name != values[$1].name ? values[$0].name < values[$1].name : values[$0].id < values[$1].id }
+                .map { values[$0] }
+        } else if changed {
+            byName = byName.map { entries[$0.id]! }
+        }
+        members[group] = served
         return changed
+    }
+
+    /// The entries that pass `isIncluded`, by name.
+    public func entriesByName(where isIncluded: (CatalogEntry) -> Bool) -> [CatalogEntry] {
+        byName.filter(isIncluded)
     }
 
     /// What the groups serving an entry tag it with.
@@ -141,7 +168,7 @@ public struct Catalog: Sendable {
     }
 
     public func entries(tagged tag: String) -> [CatalogEntry] {
-        entries.values.filter { $0.tags.contains(tag) }.sorted { $0.name < $1.name }
+        entriesByName { $0.tags.contains(tag) }
     }
 
     /// By name or catalog number, ignoring case: what the browser's search box finds.
@@ -150,7 +177,7 @@ public struct Catalog: Sendable {
         guard !needle.isEmpty else {
             return []
         }
-        return entries.values.filter { $0.name.uppercased().contains(needle) || $0.satnum == needle }.sorted { $0.name < $1.name }
+        return entriesByName { $0.name.uppercased().contains(needle) || $0.satnum == needle }
     }
 }
 
@@ -174,19 +201,27 @@ public struct Activation: Sendable, Equatable {
         return byTag || enabledSatellites.contains(entry.name) || entry.name == tracked
     }
 
-    /// Tag rows need counts only. Avoid sorting or copying their members.
-    public func counts(tagged tag: String, in catalog: Catalog) -> (active: Int, total: Int) {
-        var active = 0
-        var total = 0
-        for entry in catalog.entries.values where entry.tags.contains(tag) {
-            total += 1
-            if isActive(entry) { active += 1 }
+    /// How many entries carry each tag, and how many of those are active: what the
+    /// tag rows show, without sorting or copying their members. In one walk of the
+    /// catalog: a walk a tag, a row each, took 100 ms for 18 groups on an M4 Pro.
+    public func tagCounts(in catalog: Catalog) -> [String: (active: Int, total: Int)] {
+        var counts: [String: (active: Int, total: Int)] = [:]
+        for entry in catalog.entries.values {
+            let active = isActive(entry) ? 1 : 0
+            for tag in entry.tags {
+                // One lookup a tag, through the subscript's modify.
+                count(&counts[tag, default: (0, 0)], active: active)
+            }
         }
-        return (active, total)
+        return counts
+    }
+
+    private func count(_ counts: inout (active: Int, total: Int), active: Int) {
+        counts = (counts.active + active, counts.total + 1)
     }
 
     public func active(in catalog: Catalog, tracked: String? = nil) -> [CatalogEntry] {
-        catalog.entries.values.filter { isActive($0, tracked: tracked) }.sorted { $0.name < $1.name }
+        catalog.entriesByName { isActive($0, tracked: tracked) }
     }
 
     /// A whole group on or off. Turning it on takes back every opt-out inside it;

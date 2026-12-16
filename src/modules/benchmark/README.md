@@ -246,7 +246,146 @@ Each set is differenced against its largest strict subset measured at the same
 count and clock, on `cpuMs`. In a cumulative sweep that is the cost of the
 component just added. In an isolated sweep it is the component's cost over Point.
 
+### Orbits on the 2D map
+
+Open `?scene=2D&bench=true` at the same zoom and drawing buffer size in each build.
+Use the same catalog and clock time. Inclination matters because the map stretches
+the path near the poles.
+
+```js
+await bench.run({
+  satelliteCounts: [1500],
+  componentSets: [["Point"], ["Point", "Orbit"], ["Point", "Orbit track"]],
+  clockMultipliers: [1],
+  sampleMs: 10000,
+});
+```
+
+Check `drawn`, then compare fps and the frame's CPU time. In 2D, Cesium samples
+the paths in the fixed frame. The map reuses each projected line until its ends
+or the vertex at the clock could move half a device pixel. Nearby updates run
+together because a change in one line's vertex count can rebuild the buffers for
+all of them. Check the slow frames too. Tracking, zooming in and faster playback
+leave less work to skip.
+
+### Orbit tracks in 3D
+
+Open `?scene=3D&bench=true` at the default view. Keep the viewport, render scale
+and catalog fixed.
+
+```js
+await bench.run({
+  satelliteCounts: [5000],
+  componentSets: [["Point"], ["Point", "Orbit track"]],
+  clockMultipliers: [1, 60, 600],
+  sampleMs: 10000,
+});
+```
+
+With 5,000 satellites the orbit tracks are cut every ten simulation seconds.
+At ×1 a single slow frame can disappear in the mean. At ×600 the cut runs
+about once per frame on a 60 Hz display. Compare `x_tick_ms` and `cpuP95Ms`.
+
+### Enabling orbits in 3D
+
+Against a production preview on port 5275, run
+
+```bash
+E2E_PORT=5275 SATVIS_BENCH_ORBITS=1 pnpm test:e2e:gpu e2e/regressions/orbitLine.spec.ts
+```
+
+With 12,000 synthetic points already on screen, switch Orbit on six times
+at different simulation times. Keep the first run separate and compare the
+median of the next five. In milliseconds, `build` ends when all lines are
+ready, `elapsed` when the render call returns and `completed` after a pixel
+read waits for the GPU. The test compares the first 100 packed lines against
+direct Cesium rotations outside the timing. Without the flag it checks 100
+satellites once.
+
+### Removing orbits in 3D
+
+The order of removal matters. Start with Point, Orbit and Orbit track on an
+untracked group. Wait for `cc.sats.buildSettled()` and a rendered frame.
+
+- **Hide both lines, keep every point.** Pause the clock and time from
+  `cc.sats.reconcile` with only Point enabled through the next `viewer.render()`
+  call. Check that `postRender` fired. This includes the CPU work to submit the
+  frame. Removing lines in insertion order used to copy the entire list of
+  free slots once per line when the last one came off.
+- **Keep both lines on the last 1% of the group.** Save the names from the end
+  of `cc.sats.activeSatellites`, clear the enabled tags and enable those names.
+  Measure frames after the change settles. Compare with a fresh scene showing
+  the same names. Keeping the last line used to leave every empty slot ahead
+  of it in the draw. Each batch should now submit
+  `liveLines * POINTS_PER_SLOT - 1` segment instances while nonempty.
+
+### Changing groups in 3D
+
+Run `pnpm build && PORT=5275 pnpm preview` on a free port. In another terminal
+use the same port for the group change regression.
+
+```bash
+E2E_PORT=5275 SATVIS_BENCH_GROUPS=1 pnpm test:e2e:gpu e2e/regressions/groupChange.spec.ts
+```
+
+The first two cases keep the last 120 of 12,000 synthetic satellites. The first keeps
+both orbit layers enabled. The second starts with points and enables both
+layers in the same change, as a bookmark can. Compare median `elapsed` in
+milliseconds across runs. Timing starts after the previous frame's GPU work
+and ends when the next render call returns. Include that call because Cesium
+disposes geometry updaters on the next tick. Without the flag the test uses
+100 satellites and checks which entities and components survive.
+
+The third case enables 12,000 points while the catalog fetches 17 other groups
+from local fixtures. It starts with the point group's records already loaded.
+Compare `elapsed` from activation through the next render after both the catalog
+and the build settle. Check `samples` too. Each satellite should need one opening
+window, even if other groups arrive before the first frame. The regular regression
+uses 100 points and the fixture's three other groups.
+
 ### Propagation
+
+**Idle ticks.** Open `?tags=Active&elements=Point&fps=true` at ×1 and let the
+build settle. Record `clock.tick()` in the browser profiler with the globe still.
+Cesium ticks even when it skips drawing. The report's `x_tick_ms` samples only
+drawn frames, and a sweep turns pacing off. The performance panel's idle load
+includes the CPU time of skipped frames too. The trajectory refreshes
+share one tick listener (`CesiumCallbackHelper`), so between refreshes the clock
+can skip checking every satellite.
+
+**Sustained playback.** Keep the same satellites active for the whole measurement.
+Rebuilding the scene between short steps hides work that accumulates on a trajectory.
+
+```js
+await bench.run({
+  satelliteCounts: [2500],
+  componentSets: [["Point"]],
+  clockMultipliers: [14400],
+  sampleMs: 33000,
+  repeatFirstStep: false,
+});
+```
+
+Compare frame intervals at the beginning and end. For an untracked point on
+the regular grid, `sat.props.trajectory.entityPosition.definitionChanged.numberOfListeners`
+should stay at two, one for the entity and one for its velocity. Replacing the
+orientation on every refill kept all previous velocities subscribed. A run
+could start at 60 fps and end at 9 fps while the tick still looked cheap
+because the listeners ran when the worker replied.
+
+**Fixed work.** To time the same number of frames and worker replies on two
+builds, start `pnpm build && PORT=5275 pnpm preview` on a free port, then run
+the following in another terminal with the same port.
+
+```bash
+E2E_PORT=5275 SATVIS_BENCH_REFILLS=1 pnpm test:e2e:gpu e2e/regressions/trajectoryRefills.spec.ts
+```
+
+The test advances the clock by 30 minutes per frame for 500 synthetic LEO
+satellites. It waits for every refill before drawing again. Compare `elapsed`
+in milliseconds for 720 frames and 360,000 refills. This measures throughput
+independently of display refresh. Without the flag the regression runs four
+frames and checks the same listener invariant.
 
 Each clock rate is differenced against ×1 for the same scene, on `cpuMs` and on
 total CPU, which includes the workers. The table appears only when the clock was swept.

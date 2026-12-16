@@ -76,6 +76,14 @@ struct StencilWindow {
     var count: Int
     /// Every node propagated, so no stencil's nodes need checking.
     var isComplete: Bool
+
+    init(_ trajectory: SampledTrajectory) {
+        anchor = trajectory.anchorMilliseconds
+        step = trajectory.stepMilliseconds
+        firstIndex = trajectory.firstIndex
+        count = trajectory.positions.count
+        isComplete = trajectory.isComplete
+    }
 }
 
 /// Mirrors `PointFrame` in Shaders/Points.msl.
@@ -105,6 +113,8 @@ struct PreparedSatellites: @unchecked Sendable {
     let samples: MTLBuffer?
     let instances: MTLBuffer?
     private(set) var labels: LabelText?
+    /// The scale `labels` was set at.
+    private(set) var labelScale: Double?
     /// The sensor cones, for the satellites that have one.
     let cones: (buffer: MTLBuffer, count: Int)?
     /// The satellites with a 3D model, by index: a handful among thousands.
@@ -119,17 +129,23 @@ struct PreparedSatellites: @unchecked Sendable {
     /// 16,762 satellites.
     let indexByID: [String: Int]
 
-    /// Without a `labelScale`, no labels (`labelled`).
-    init(_ satellites: [PointSatellite], device: MTLDevice, labelScale: Double?) {
+    /// Without a `labelScale`, no labels (`labelled`). What `previous` packed of a
+    /// satellite whose samples it shares, and its labels where every name is the
+    /// same, are taken from it rather than worked out again: a refresh resamples
+    /// a few windows and hands over the whole set, and packing all 16,849 cached
+    /// satellites took 21 ms of a core on an M4 Pro, every refresh.
+    init(_ satellites: [PointSatellite], device: MTLDevice, labelScale: Double?, reusing previous: PreparedSatellites? = nil) {
         self.satellites = satellites
-        indexByID = Dictionary(satellites.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
+        // A refresh hands over the same satellites in the same order: then their
+        // places are the previous set's, without hashing every id again.
+        let samePlaces =
+            previous.map { previous in
+                previous.satellites.count == satellites.count && zip(previous.satellites, satellites).allSatisfy { $0.id == $1.id }
+            } ?? false
+        indexByID =
+            samePlaces
+            ? previous!.indexByID : Dictionary(satellites.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
         modelled = satellites.indices.filter { satellites[$0].model != nil }
-        windows = satellites.map {
-            let trajectory = $0.trajectory
-            return StencilWindow(
-                anchor: trajectory.anchorMilliseconds, step: trajectory.stepMilliseconds, firstIndex: trajectory.firstIndex,
-                count: trajectory.positions.count, isComplete: trajectory.isComplete)
-        }
         let sampleCount = satellites.reduce(0) { $0 + $1.trajectory.positions.count }
         guard sampleCount > 0,
             let samples = device.makeBuffer(length: sampleCount * 3 * MemoryLayout<Float>.stride, options: .storageModeShared),
@@ -140,48 +156,76 @@ struct PreparedSatellites: @unchecked Sendable {
             labels = nil
             cones = nil
             motions = []
+            windows = satellites.map { StencilWindow($0.trajectory) }
             return
         }
         // Written in place: no intermediate array of the whole set.
         let floats = samples.contents().bindMemory(to: Float.self, capacity: sampleCount * 3)
         let instanceList = instances.contents().bindMemory(to: PointInstance.self, capacity: satellites.count)
+        let old = previous.flatMap { previous in
+            previous.samples.flatMap { samples in
+                previous.instances.map {
+                    (
+                        prepared: previous, floats: UnsafePointer(samples.contents().assumingMemoryBound(to: Float.self)),
+                        instances: UnsafePointer($0.contents().assumingMemoryBound(to: PointInstance.self))
+                    )
+                }
+            }
+        }
         var next = 0
         var motions: [OrbitMotion?] = []
         motions.reserveCapacity(satellites.count)
+        var windows: [StencilWindow] = []
+        windows.reserveCapacity(satellites.count)
         for (index, satellite) in satellites.enumerated() {
             let trajectory = satellite.trajectory
             let start = next
-            var radii = (lowest: Double.infinity, highest: 0.0)
-            var farthestStep = 0.0
-            var previous: SIMD3<Double>?
-            for position in trajectory.positions {
-                floats[3 * next] = Float(position.x)
-                floats[3 * next + 1] = Float(position.y)
-                floats[3 * next + 2] = Float(position.z)
-                let radius = (position.x * position.x + position.y * position.y + position.z * position.z).squareRoot()
-                if radius.isFinite {
-                    radii = (min(radii.lowest, radius), max(radii.highest, radius))
-                    if let previous {
-                        farthestStep = max(farthestStep, distance(previous, position))
+            let count = trajectory.positions.count
+            var mayStep: Bool
+            if let old, let was = samePlaces ? index : old.prepared.indexByID[satellite.id], old.prepared.satellites[was].trajectory.hasSamples(of: trajectory) {
+                let instance = old.instances[was]
+                (floats + 3 * start).update(from: old.floats + 3 * Int(instance.sampleStart), count: 3 * count)
+                var motion = old.prepared.motions[was]
+                motion?.hasCone = satellite.footprint != nil
+                motions.append(motion)
+                windows.append(old.prepared.windows[was])
+                mayStep = instance.mayStep != 0
+                next += count
+            } else {
+                var radii = (lowest: Double.infinity, highest: 0.0)
+                var farthestStep = 0.0
+                var previous: SIMD3<Double>?
+                for position in trajectory.positions {
+                    floats[3 * next] = Float(position.x)
+                    floats[3 * next + 1] = Float(position.y)
+                    floats[3 * next + 2] = Float(position.z)
+                    let radius = (position.x * position.x + position.y * position.y + position.z * position.z).squareRoot()
+                    if radius.isFinite {
+                        radii = (min(radii.lowest, radius), max(radii.highest, radius))
+                        if let previous {
+                            farthestStep = max(farthestStep, distance(previous, position))
+                        }
+                        previous = position
+                    } else {
+                        previous = nil
                     }
-                    previous = position
-                } else {
-                    previous = nil
+                    next += 1
                 }
-                next += 1
+                motions.append(
+                    OrbitMotion(
+                        lowest: radii.lowest, highest: radii.highest, farthestStep: farthestStep, step: trajectory.stepMilliseconds / 1000,
+                        hasCone: satellite.footprint != nil))
+                windows.append(StencilWindow(trajectory))
+                mayStep = Self.mayStep(lowest: radii.lowest, highest: radii.highest)
             }
-            motions.append(
-                OrbitMotion(
-                    lowest: radii.lowest, highest: radii.highest, farthestStep: farthestStep, step: trajectory.stepMilliseconds / 1000,
-                    hasCone: satellite.footprint != nil))
             instanceList[index] = PointInstance(
-                color: satellite.color, sampleStart: UInt32(start), sampleCount: UInt32(trajectory.positions.count),
-                stepSeconds: Float(trajectory.stepMilliseconds / 1000),
-                mayStep: Self.mayStep(lowest: radii.lowest, highest: radii.highest) ? 1 : 0)
+                color: satellite.color, sampleStart: UInt32(start), sampleCount: UInt32(count), stepSeconds: Float(trajectory.stepMilliseconds / 1000),
+                mayStep: mayStep ? 1 : 0)
         }
         self.samples = samples
         self.instances = instances
         self.motions = motions
+        self.windows = windows
         let coneList = satellites.enumerated().compactMap { index, satellite in
             satellite.footprint.map { ConeInstance(satellite: UInt32(index), halfAngle: Float($0.coneHalfAngleDegrees * .pi / 180)) }
         }
@@ -189,13 +233,20 @@ struct PreparedSatellites: @unchecked Sendable {
             coneList.isEmpty
             ? nil
             : device.makeBuffer(copying: coneList).map { ($0, coneList.count) }
-        labels = labelScale.flatMap { LabelText(names: satellites.map(\.name), scale: $0, device: device) }
+        labels = labelScale.flatMap { scale in
+            if let previous, let labels = previous.labels, previous.labelScale == scale, previous.satellites.map(\.name) == satellites.map(\.name) {
+                return labels
+            }
+            return LabelText(names: satellites.map(\.name), scale: scale, device: device)
+        }
+        self.labelScale = labels == nil ? nil : labelScale
     }
 
     /// The same, with labels.
     func labelled(scale: Double, device: MTLDevice) -> PreparedSatellites {
         var copy = self
         copy.labels = LabelText(names: satellites.map(\.name), scale: scale, device: device)
+        copy.labelScale = copy.labels == nil ? nil : scale
         return copy
     }
 }

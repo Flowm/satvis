@@ -1,17 +1,20 @@
 // The only module that constructs a Viewer; everything downstream takes it as an argument.
 
-import { Tonemapper } from "@cesium/engine";
+import { DataSourceDisplay, GeometryVisualizer, LabelVisualizer, PathVisualizer, PointVisualizer, PolylineVisualizer, Tonemapper } from "@cesium/engine";
 import { Viewer } from "@cesium/widgets";
 
-import { useConstantStylePoints } from "@/modules/util/ConstantStylePointVisualizer";
+import { ConstantStylePointVisualizer } from "@/modules/util/ConstantStylePointVisualizer";
 import { DeviceDetect } from "@/modules/util/DeviceDetect";
+import { geometryVisualizer } from "@/modules/util/geometryVisualizer";
+import { MapPathVisualizer } from "@/modules/util/MapPathVisualizer";
+import { indexVisualizerItems } from "@/modules/util/visualizerItems";
 
 /**
  * No `animation` or `timeline` widget: `ClockDeck.vue` replaces both.
  * `DeviceDetect.minimalUI` only hides the fullscreen button.
  */
 export function createViewer(container: string | Element): Viewer {
-  useConstantStylePoints();
+  useSatelliteVisualizers();
   const viewer = new Viewer(container, {
     animation: false,
     // The store's layer stack is the only default; sceneSync applies it a tick later.
@@ -97,4 +100,37 @@ function updateEntitiesOnRenderedFrames(viewer: Viewer): void {
       update(time);
     }
   });
+}
+
+/** A second wrap would replace each of ours with another. */
+let installed = false;
+
+/** Install before Viewer creates its DataSourceDisplay. */
+function useSatelliteVisualizers(): void {
+  if (installed) {
+    return;
+  }
+  installed = true;
+  // Typed as taking no arguments in Cesium's declarations.
+  const display = DataSourceDisplay as unknown as { defaultVisualizersCallback: DataSourceDisplay.VisualizersCallback };
+  const defaults = display.defaultVisualizersCallback;
+  display.defaultVisualizersCallback = (scene, cluster, dataSource) =>
+    defaults(scene, cluster, dataSource).map((visualizer) => {
+      if (visualizer instanceof GeometryVisualizer || visualizer instanceof PolylineVisualizer) {
+        return geometryVisualizer(visualizer, dataSource.entities);
+      }
+      if (visualizer instanceof PathVisualizer) {
+        visualizer.destroy();
+        return new MapPathVisualizer(scene, dataSource.entities);
+      }
+      if (visualizer instanceof LabelVisualizer) {
+        indexVisualizerItems(visualizer);
+        return visualizer;
+      }
+      if (visualizer instanceof PointVisualizer) {
+        visualizer.destroy();
+        return new ConstantStylePointVisualizer(cluster, dataSource.entities);
+      }
+      return visualizer;
+    });
 }

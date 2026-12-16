@@ -12,7 +12,7 @@ import { type PassSource, WorkerPassSource } from "@/modules/util/passSource";
 import { PolylineBatch } from "@/modules/util/PolylineBatch";
 import { type SampleChunk, type SampleSource, WorkerSampleSource } from "@/modules/util/sampleSource";
 import { SuppressibleSet } from "@/modules/util/Suppressible";
-import { WINDOW_ORBITS_BACK, WINDOW_ORBITS_FORWARD } from "@/modules/util/trajectoryWindow";
+import { SAMPLES_PER_ORBIT, WINDOW_ORBITS_BACK, WINDOW_ORBITS_FORWARD } from "@/modules/util/trajectoryWindow";
 import type { SerializedGroundStation } from "@/stores/sat";
 
 import { ORBIT_LINE_COLOR, ORBIT_TRACK_LINE_COLOR } from "./componentKinds";
@@ -39,6 +39,11 @@ import { cancelPendingTrack, returnAfterTracking } from "./trackFlight";
  * satellites alone takes 40 ms.
  */
 const BUILD_BUDGET_MS = 16;
+
+interface OpeningWindow {
+  atMs: number;
+  chunk?: SampleChunk;
+}
 
 export interface DesiredScene {
   enabledTags: string[];
@@ -110,8 +115,8 @@ export class SatelliteManager {
    */
   #ready: Array<{ key: string; entry: CatalogEntry; chunk: SampleChunk }> = [];
 
-  /** Opening windows still in flight. */
-  #opening = 0;
+  /** In flight or waiting for the frame budget. A replacement under the same key is a different entry. */
+  #opening = new Map<CatalogEntry, OpeningWindow>();
 
   #buildHandle: number | undefined;
 
@@ -168,10 +173,7 @@ export class SatelliteManager {
 
     // New entries may fall into the activation target, e.g. a URL-enabled name or
     // a pending tracked satellite.
-    this.catalog.onChange(() => {
-      this.#onCatalogChange?.();
-      this.#reconcileActive();
-    });
+    this.catalog.onChange((changed) => this.#catalogAdded(changed));
   }
 
   /** Whether a granule layer of the satellite named is on; see the constructor. */
@@ -247,6 +249,11 @@ export class SatelliteManager {
       void this.#ensureCatalogCoverage();
     }
 
+    this.#reconcileActive(previous);
+  }
+
+  #updateSurvivors(previous: DesiredScene): void {
+    const desired = this.#desired;
     if (!sameValue(previous.groundStations, desired.groundStations)) {
       this.#applyGroundStations(desired.groundStations);
     }
@@ -258,8 +265,6 @@ export class SatelliteManager {
     if (!sameValue(previous.components, desired.components)) {
       this.#components.choose(desired.components);
     }
-
-    this.#reconcileActive();
   }
 
   #applyOverpassMode(mode: string): void {
@@ -330,9 +335,18 @@ export class SatelliteManager {
 
   /** For tests: records under `tags`, as a group's would load. */
   addRecords(records: GpRecord[], tags: string[]): void {
-    this.catalog.addRecords(records, tags);
+    this.#catalogAdded(this.catalog.addRecords(records, tags));
+  }
+
+  /** Group loads only add entries and tags. Most groups fetched by a search add nothing to the scene. */
+  #catalogAdded(changed: readonly CatalogEntry[]): void {
     this.#onCatalogChange?.();
-    this.#reconcileActive();
+    for (const entry of this.#activeTargetEntries(changed).values()) {
+      if (!this.#active.has(entry.key) && !this.#opening.has(entry)) {
+        this.#reconcileActive();
+        return;
+      }
+    }
   }
 
   /** Replaces the custom satellites with `records`; a record kept keeps its satellite. */
@@ -358,9 +372,9 @@ export class SatelliteManager {
     return this.#propagationKeys.get(entry.record) ?? entry.satnum;
   }
 
-  #activeTargetEntries(): Map<string, CatalogEntry> {
+  #activeTargetEntries(entries: Iterable<CatalogEntry> = this.catalog.entries): Map<string, CatalogEntry> {
     return activeTargetEntries({
-      entries: this.catalog.entries,
+      entries,
       enabledTags: this.#desired.enabledTags,
       enabledSatellites: this.#desired.enabledSatellites,
       disabledSatellites: this.#desired.disabledSatellites,
@@ -371,7 +385,7 @@ export class SatelliteManager {
 
   /** Re-cut the orbit tracks as simulation time passes (RecutSchedule). */
   #refreshDerivedGeometry(time: JulianDate): void {
-    if (!this.#recuts.tick(time, this.#active.size)) {
+    if (!this.#recuts.tick(time, this.#active.size) || !this.#effectiveComponents().includes("Orbit track")) {
       return;
     }
     for (const sat of this.#active.values()) {
@@ -379,16 +393,16 @@ export class SatelliteManager {
     }
   }
 
-  #reconcileActive(): void {
+  #reconcileActive(previous?: DesiredScene): void {
     const target = this.#activeTargetEntries();
 
-    let disposed = false;
+    const disposed: SatelliteComponentCollection[] = [];
     for (const [key, sat] of this.#active) {
       // An entry replaced under its key is built again.
       if (target.get(key) === sat.props.entry) {
         continue;
       }
-      if (sat.isTracked) {
+      if (this.viewer.trackedEntity && sat.isTracked) {
         // Replaced under its key: tracked again once rebuilt.
         if (target.has(key)) {
           this.#retracking = sat.props.name;
@@ -397,22 +411,35 @@ export class SatelliteManager {
         // Before dispose, so Cesium keeps no dangling trackedEntity.
         this.viewer.trackedEntity = undefined;
       }
-      sat.dispose();
+      disposed.push(sat);
       this.#active.delete(key);
-      disposed = true;
     }
+
+    if (disposed.length) {
+      // Cesium splices its entity array on each removal. Start at the end and
+      // let the visualizers process the whole group in one collection change.
+      this.viewer.entities.suspendEvents();
+      try {
+        for (let i = disposed.length - 1; i >= 0; i--) disposed[i]!.dispose();
+      } finally {
+        this.viewer.entities.resumeEvents();
+      }
+    }
+
+    // A bookmark can change both groups and layers. Creating the new orbits
+    // before removing the old group would throw most of them away immediately.
+    if (previous) this.#updateSurvivors(previous);
 
     const queue = buildOrder(
       [...target].filter(([key]) => !this.#active.has(key)),
       this.pendingTrackedSatellite || this.#pendingSelection || this.trackedSatellite || undefined,
     );
-    this.#ready = [];
     this.#requestOpeningWindows(queue);
     this.#build();
 
     // On any shrink, not only to zero: Cesium leaves glyph billboards behind in
     // proportion to the labels removed. The helper gates itself on pool size.
-    if (disposed) {
+    if (disposed.length) {
       CesiumCleanupHelper.cleanup(this.viewer);
     }
   }
@@ -433,6 +460,7 @@ export class SatelliteManager {
     while (this.#ready.length > 0) {
       const next = this.#ready.shift();
       if (!next) break;
+      this.#opening.delete(next.entry);
       this.#instantiate(next.key, next.entry, next.chunk);
       // After at least one satellite, so a tiny budget still makes progress.
       if (performance.now() >= deadline) break;
@@ -443,7 +471,7 @@ export class SatelliteManager {
       this.select(this.#pendingSelection);
     }
 
-    if (this.#ready.length > 0 || this.#opening > 0) {
+    if (this.building) {
       // Not clock.onTick: under requestRenderMode a tick needs a render request,
       // and a half-built scene asking for none would stall.
       this.#buildHandle = requestAnimationFrame(() => this.#build());
@@ -458,7 +486,7 @@ export class SatelliteManager {
   }
 
   #resolveSettledIfDone(): void {
-    if (this.#ready.length > 0 || this.#opening > 0) {
+    if (this.building) {
       return;
     }
     const waiters = this.#buildWaiters;
@@ -471,7 +499,9 @@ export class SatelliteManager {
    * replies in order, so the build consumes the front while the tail propagates.
    */
   #requestOpeningWindows(queue: [string, CatalogEntry][]): void {
-    const ready = this.#ready;
+    const previous = this.#opening;
+    this.#opening = new Map();
+    this.#ready = [];
     const nowMs = JulianDate.toDate(this.viewer.clock.currentTime).getTime();
     for (const [key, entry] of queue) {
       // From the element set, not a satrec: `sgp4init` per satellite here would
@@ -480,19 +510,33 @@ export class SatelliteManager {
       if (periodMs <= 0) {
         continue;
       }
-      this.#opening += 1;
+      // Group replies can arrive a frame apart. Keep the work while the clock
+      // has moved less than one sample on this orbit's grid.
+      const existing = previous.get(entry);
+      if (existing && Math.abs(nowMs - existing.atMs) < periodMs / SAMPLES_PER_ORBIT) {
+        this.#opening.set(entry, existing);
+        if (existing.chunk) this.#ready.push({ key, entry, chunk: existing.chunk });
+        continue;
+      }
+
+      const request: OpeningWindow = { atMs: nowMs };
+      this.#opening.set(entry, request);
       void this.#samples
         .samplerFor(this.#propagationKey(entry), entry.record)
         .samples(nowMs - periodMs * WINDOW_ORBITS_BACK, nowMs + periodMs * WINDOW_ORBITS_FORWARD)
-        .then((chunk) => {
-          // A newer build can request the same entry for a different clock time.
-          if (ready === this.#ready && chunk && chunk.positionsFixed.length > 0) {
-            ready.push({ key, entry, chunk });
-          }
+        .catch((error: unknown) => {
+          console.error(error);
+          return undefined;
         })
-        .finally(() => {
-          this.#opening -= 1;
-          this.#resolveSettledIfDone();
+        .then((chunk) => {
+          if (this.#opening.get(entry) !== request) return;
+          if (chunk && chunk.positionsFixed.length > 0) {
+            request.chunk = chunk;
+            this.#ready.push({ key, entry, chunk });
+          } else {
+            this.#opening.delete(entry);
+            this.#resolveSettledIfDone();
+          }
         });
     }
   }
@@ -520,7 +564,7 @@ export class SatelliteManager {
 
   /** Resolves once no satellites are waiting to be built. */
   buildSettled(): Promise<void> {
-    if (this.#ready.length === 0 && this.#opening === 0) {
+    if (!this.building) {
       return Promise.resolve();
     }
     return new Promise((resolve) => {
@@ -529,11 +573,12 @@ export class SatelliteManager {
   }
 
   get building(): boolean {
-    return this.#ready.length > 0 || this.#opening > 0;
+    return this.#opening.size > 0;
   }
 
   /** Derived from Cesium; set it through reconcile. */
   get trackedSatellite(): string {
+    if (!this.viewer.trackedEntity) return "";
     for (const sat of this.#active.values()) {
       if (sat.isTracked) {
         return sat.props.name;

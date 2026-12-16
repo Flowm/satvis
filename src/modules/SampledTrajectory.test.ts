@@ -4,7 +4,10 @@ import dayjs from "dayjs";
 import { propagate } from "satellite.js";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
+import { drawablePositions } from "@/modules/util/drawablePositions";
 import { createSatrec, parseGpPayload, type GpRecord } from "@/modules/util/gp";
+import { OrbitRotations } from "@/modules/util/OrbitRotations";
+import { BatchedLine } from "@/modules/util/PolylineBatch";
 import { InlineSampleSource, type SampleChunk, type TrajectorySampler } from "@/modules/util/sampleSource";
 
 import Orbit from "./Orbit";
@@ -138,6 +141,20 @@ describe("SampledTrajectory", () => {
     expect(JulianDate.secondsDifference(times.at(-1)!, T0)).toBeLessThanOrEqual(600);
   });
 
+  test("a packed track keeps the interpolated head and the same samples after scratch reuse", async () => {
+    const { trajectory, periodSeconds } = issTrajectory();
+    await trajectory.ensure(T0);
+    const scratch: Cartesian3[] = [];
+    for (const seconds of [0, 17, -45]) {
+      const start = JulianDate.addSeconds(T0, seconds, new JulianDate());
+      const end = JulianDate.addSeconds(start, periodSeconds, new JulianDate());
+      const expected = drawablePositions([trajectory.position(start), ...trajectory.samplesBetween(start, end).positions]);
+      const line = new BatchedLine(trajectory.positionsForTrack(start, scratch));
+      trajectory.positionsForTrack(JulianDate.addSeconds(start, 120, new JulianDate()), scratch);
+      expect(line.points).toEqual(new BatchedLine(expected).points);
+    }
+  });
+
   // Callers see this from the position count alone; a degenerate pair stopped Cesium's
   // render loop (see `drawablePositions`).
   test("a clock far outside the window yields no drawable track", async () => {
@@ -214,6 +231,22 @@ describe("SampledTrajectory", () => {
 
       expect(Cartesian3.distance(positions[0]!, satellite)).toBeLessThan(1);
       expect(positions.at(-1)).toBe(positions[0]);
+    }
+  });
+
+  test("batched orbits match direct rotations through the drift ramp and the end of the grid", async () => {
+    useRealEarthRotation();
+    const { trajectory, periodSeconds } = issTrajectory();
+    await trajectory.ensure(T0);
+    const scratch = { positions: [], loop: [], rotations: new OrbitRotations() };
+    for (const offset of [0, 1, 10, 21, 33, 40, periodSeconds / 2]) {
+      const start = JulianDate.addSeconds(T0, offset, new JulianDate());
+      const direct = trajectory.positionsForNextOrbit(start);
+      const batched = trajectory.positionsForNextOrbit(start, scratch);
+      expect(batched).toHaveLength(direct.length);
+      expect(batched.at(-1)).toBe(batched[0]);
+      const worst = Math.max(...direct.map((p, i) => Cartesian3.distance(p, batched[i]!)));
+      expect(worst).toBeLessThan(0.001);
     }
   });
 

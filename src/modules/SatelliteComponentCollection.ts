@@ -1,8 +1,9 @@
 import { Cartesian3, Cartographic, JulianDate, Math as CesiumMath } from "@cesium/core";
-import { CallbackProperty, Camera, Entity, EntityView, type Scene, SceneMode } from "@cesium/engine";
+import { CallbackProperty, Camera, Entity, EntityView, type Scene, SceneMode, VelocityOrientationProperty } from "@cesium/engine";
 import type { Viewer } from "@cesium/widgets";
 
 import type { GroundPoint } from "@/modules/util/cmrGranules";
+import { withoutGeometry } from "@/modules/util/geometryVisualizer";
 import type { PassPredictorSource } from "@/modules/util/passSource";
 import type { SampleChunk, TrajectorySampler } from "@/modules/util/sampleSource";
 
@@ -202,7 +203,7 @@ export class SatelliteComponentCollection implements ComponentHost {
     });
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (entity as any)[entityKey] = entityValue;
-    return entity;
+    return ["point", "label", "model", "path"].includes(entityKey) ? withoutGeometry(entity) : entity;
   }
 
   /** A component already drawn is left as it is: a batch gives a line one slot per add. */
@@ -230,6 +231,11 @@ export class SatelliteComponentCollection implements ComponentHost {
     this.#components[name] = component;
     if (name === "3D model") {
       this.#modelCopies = modelCopies(this);
+      if (this.#modelCopies.length) {
+        this.eventListeners.selectedEntity = this.viewer.selectedEntityChanged.addEventListener(() => {
+          if (this.#isModelCopy(this.viewer.selectedEntity)) this.viewer.selectedEntity = component as Entity;
+        });
+      }
     }
     if (name === "3D model" || name === "Point") {
       deferPointToModel(this.#components.Point, this, "3D model" in this.#components);
@@ -248,18 +254,33 @@ export class SatelliteComponentCollection implements ComponentHost {
     }
   }
 
-  disableComponent(name: SatelliteComponentName): void {
+  /** Removal from the viewer leaves both subscriptions to the satellite's trajectory intact. */
+  #removeEntity(entity: Entity): void {
+    this.viewer.entities.remove(entity);
+    entity.position = undefined;
+    if (entity.orientation instanceof VelocityOrientationProperty) entity.orientation.position = undefined;
+  }
+
+  #removeComponent(name: SatelliteComponentName): void {
     const component = this.#components[name];
     if (component instanceof Entity) {
-      this.viewer.entities.remove(component);
+      this.#removeEntity(component);
     } else if (component) {
       componentKind(name)?.batch?.(this).remove(component);
     }
-    delete this.#components[name];
     if (name === "3D model") {
-      this.#modelCopies.forEach((copy) => this.viewer.entities.remove(copy));
+      this.eventListeners.selectedEntity?.();
+      delete this.eventListeners.selectedEntity;
+      this.#modelCopies.forEach((copy) => this.#removeEntity(copy));
       this.#modelCopies = [];
       this.model.reset();
+    }
+  }
+
+  disableComponent(name: SatelliteComponentName): void {
+    this.#removeComponent(name);
+    delete this.#components[name];
+    if (name === "3D model") {
       deferPointToModel(this.#components.Point, this, false);
     }
 
@@ -355,11 +376,6 @@ export class SatelliteComponentCollection implements ComponentHost {
       }
       this.#refit();
     });
-    this.eventListeners.selectedEntity = this.viewer.selectedEntityChanged.addEventListener(() => {
-      if (this.#isModelCopy(this.viewer.selectedEntity)) {
-        this.viewer.selectedEntity = this.#components["3D model"] as Entity;
-      }
-    });
   }
 
   /** Whether `entity` is one of the model's copies, which a pick may land on in its place. */
@@ -384,9 +400,11 @@ export class SatelliteComponentCollection implements ComponentHost {
     cancelPendingTrack(this.viewer, this);
   }
 
-  /** Idempotent and final: disabling the last component calls `deinit()`, and the trajectory stops. */
+  /** All components go together, so none needs to adapt to the removal of another. */
   dispose(): void {
-    this.componentNames.forEach((name) => this.disableComponent(name));
+    for (const name in this.#components) this.#removeComponent(name);
+    this.deinit();
+    this.#components = {};
     this.props.trajectory.stop();
   }
 
