@@ -201,7 +201,7 @@ struct InfoPanel: View {
                 SatelliteModelView(modelFile: modelFile, name: entry.name, context: session.closeUpContext)
                     .listRowInsets(EdgeInsets())
             } footer: {
-                Text("Drag to turn, pinch to zoom")
+                Text(Platform.hasTouch ? "Drag to turn, pinch to zoom" : "Drag to turn, scroll to zoom")
             }
         }
         if !facts.isEmpty {

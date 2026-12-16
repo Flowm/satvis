@@ -101,7 +101,9 @@ runs up to 2026-11-15 is `manual-verification.md` in git history
   Copy Link (⇧⌘C) and Bookmarks (⌘B) as a panel; no compass or camera in the sky
   view; GPU use falls to nothing when the window is covered; the window, its
   size and tracking restored after quitting; closing it quits; the clock deck
-  open at launch.
+  open at launch; the ISS's model on its Spacecraft tab zoomed by a mouse's
+  wheel and a trackpad's scroll begun on it, while a scroll begun on the card's
+  list runs on past the model, and "scroll to zoom" under it.
 
 ## Cost, on the iPad mini
 

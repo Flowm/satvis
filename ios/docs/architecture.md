@@ -421,11 +421,13 @@ The individual panels live with the views and models for their features in
   right click, a Control-click or a force click opens the globe menu, where the
   iPhone holds a finger still, and a scroll zooms as a browser's wheel zooms the
   web app's globe (`ScrollZoom`); the trackpad's pinch and twist are the
-  iPhone's. The globe takes the keyboard wherever no field has it, and back
-  from a field that closes (the window's first responder, watched): the arrows
-  move it, + and - zoom, the space bar plays or pauses the clock, and Escape
-  shows the UI, else closes the panel, else the selection, as the web app's
-  Escape does.
+  iPhone's. The Spacecraft tab's model zooms by the scroll too
+  (`WheelZoomingView` in `SatelliteModelView.swift`), as the web app's does
+  with a mouse: SwiftUI has no wheel gesture. The globe takes the keyboard
+  wherever no field has it, and back from a field that closes (the window's
+  first responder, watched): the arrows move it, + and - zoom, the space bar
+  plays or pauses the clock, and Escape shows the UI, else closes the panel,
+  else the selection, as the web app's Escape does.
 - The menu bar (`SatvisCommands`) holds the menu column's panels, the
   projection, the sky view, the base map, the way home and Hide UI (⇧⌘H) under
   View; Find, Track and Info under Satellite; the bookmarks; the view's link
