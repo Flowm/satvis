@@ -595,7 +595,7 @@ private struct TimelineStrip: View {
                             .offset(x: block.left * width, y: height - blockHeight)
                             .onTapGesture { picked = picked == block.start ? nil : block.start }
                             .accessibilityLabel(passes.first { $0.start == block.start }?.summary ?? "")
-                            .tooltip(passes.first { $0.start == block.start }.map { "\($0.station) · in \($0.countdown(at: now)) · \($0.summary)" } ?? "")
+                            .tooltip(title(of: block.start))
                             .accessibilityAddTraits(.isButton)
                     }
                     Rectangle()
@@ -620,6 +620,15 @@ private struct TimelineStrip: View {
             .font(.panelCaption2)
             .foregroundStyle(.secondary)
         }
+    }
+
+    /// The web app's hover title: whose pass, when, and what it is like.
+    private func title(of start: Double) -> String {
+        guard let pass = passes.first(where: { $0.start == start }) else {
+            return ""
+        }
+        let countdown = pass.countdown(at: now)
+        return "\(pass.station) · \(pass.start > now ? "in \(countdown)" : countdown) · \(pass.summary)"
     }
 
     /// Worded for what the mode measures.
