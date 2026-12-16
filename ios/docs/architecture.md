@@ -430,10 +430,15 @@ The individual panels live with the views and models for their features in
   else the selection, as the web app's Escape does.
 - The menu bar (`SatvisCommands`) holds the menu column's panels, the
   projection, the sky view, the base map, the way home and Hide UI (⇧⌘H) under
-  View; Find, Track and Info under Satellite; the bookmarks; the view's link
-  (⇧⌘C: ⌘C copies a field's text) and the site's links under Help. What only the
-  window holds, its panels, Bookmarks among them, and Hide UI (`WindowChrome`),
-  reaches it as a focused scene binding.
+  View; Find, Track and Info under Satellite; the clock deck's controls under
+  Time: play or pause (⌥⌘P), a rung of the speed ladder up or down (Faster ⌘],
+  Slower ⌘[, `ViewerClock.step`, as the web app's ladder steps under its arrow
+  keys) and Back to Now (⌘\), the time and the speed together as the deck's
+  reset; the bookmarks; the view's link (⇧⌘C: ⌘C copies a field's text) and the
+  site's links under Help. The space bar alone stays the globe's: as a menu's key
+  it would be taken from every text field. What only the window holds, its
+  panels, Bookmarks among them, and Hide UI (`WindowChrome`), reaches it as a
+  focused scene binding.
 - The clock deck opens at launch, as the web app's does on a desktop; on a touch
   screen, an iPad's too, it starts folded (`Platform.hasTouch`, the web app's
   `DeviceDetect.hasTouch`). What the app tells the user to do is worded for a

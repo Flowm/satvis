@@ -97,10 +97,10 @@ runs up to 2026-11-15 is `manual-verification.md` in git history
 - **The Mac.** `make run-mac`: drag, scroll, pinch and twist; clicks, double and
   triple; right-, Control- and force-click for the globe menu; the arrows, + and
   -, space and Escape without clicking first; the globe under the title bar,
-  which still drags the window; the View, Satellite, Bookmarks and Help menus,
-  Copy Link (⇧⌘C) and Bookmarks (⌘B) as a panel; no compass or camera in the sky
-  view; GPU use falls to nothing when the window is covered; the window, its
-  size and tracking restored after quitting; closing it quits; the clock deck
+  which still drags the window; the View, Satellite, Time, Bookmarks and Help
+  menus, Copy Link (⇧⌘C) and Bookmarks (⌘B) as a panel; no compass or camera in
+  the sky view; GPU use falls to nothing when the window is covered; the window,
+  its size and tracking restored after quitting; closing it quits; the clock deck
   open at launch; the ISS's model on its Spacecraft tab zoomed by a mouse's
   wheel and a trackpad's scroll begun on it, while a scroll begun on the card's
   list runs on past the model, and "scroll to zoom" under it; Locations' Pick
@@ -109,7 +109,11 @@ runs up to 2026-11-15 is `manual-verification.md` in git history
   tooltips on the corner's buttons, the column's entries, Graphics' Hide UI, an
   old element set's warning (`SATVIS_TIME` a year back), a Satellites row's
   orbit class and info button, a satellite's pass strip and imagery marks, the
-  Instruments tab's bands and imagery button, and the Map panel's imagery names.
+  Instruments tab's bands and imagery button, and the Map panel's imagery names;
+  Time's Play and Pause (⌥⌘P), Faster and Slower (⌘] and ⌘[) a rung each with the
+  ladder following, greyed at 86,400× and −86,400×, and Back to Now (⌘\) putting
+  back the time and the speed, each with the deck folded too and none of them
+  taken from the Satellites search field while it is typed in.
 
 ## Cost, on the iPad mini
 
