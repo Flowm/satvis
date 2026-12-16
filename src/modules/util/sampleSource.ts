@@ -93,7 +93,8 @@ export function laneIndexFor(satnum: string, laneCount: number): number {
   return (hash >>> 0) % laneCount;
 }
 
-function poolSize(): number {
+/** Workers for a pool of them: `hardwareConcurrency - 2`, at least one and at most MAX_WORKERS. */
+export function poolSize(): number {
   const cores = typeof navigator === "object" && navigator ? (navigator.hardwareConcurrency ?? 0) : 0;
   if (!Number.isFinite(cores) || cores <= 0) {
     // Unknown core count, which includes every environment without `navigator`.
