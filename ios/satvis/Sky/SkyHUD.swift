@@ -256,7 +256,7 @@ private struct SkyInstruments: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(target.name)
         .accessibilityValue("\(target.visibility.label). \(position.spoken)")
-        .accessibilityHint("Tap to open")
+        .accessibilityHint(Platform.hasTouch ? "Tap to open" : "Click to open")
         .accessibilityAddTraits([.updatesFrequently, .isButton])
     }
 

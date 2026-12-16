@@ -593,7 +593,7 @@ final class Session {
         guard request == locationRequest, !Task.isCancelled else { return nil }
         locationRequest = nil
         guard let location, let id = passes.setGeolocation(latitude: location.latitude, longitude: location.longitude) else {
-            show("The sky view needs your location. Allow it in Settings, or look up from one of your locations.")
+            show("The sky view needs your location. Allow it in \(Platform.settingsApp), or look up from one of your locations.")
             return nil
         }
         return id

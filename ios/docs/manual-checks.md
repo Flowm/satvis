@@ -103,7 +103,8 @@ runs up to 2026-11-15 is `manual-verification.md` in git history
   size and tracking restored after quitting; closing it quits; the clock deck
   open at launch; the ISS's model on its Spacecraft tab zoomed by a mouse's
   wheel and a trackpad's scroll begun on it, while a scroll begun on the card's
-  list runs on past the model, and "scroll to zoom" under it.
+  list runs on past the model, and "scroll to zoom" under it; Locations' Pick
+  on globe banner reading "Choose a spot on the globe for the station".
 
 ## Cost, on the iPad mini
 

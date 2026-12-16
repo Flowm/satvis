@@ -228,7 +228,7 @@ struct ContentView: View {
         .overlay(alignment: .top) {
             if session.isPicking {
                 HStack {
-                    Text("Tap the globe to place a ground station")
+                    Text(Platform.hasTouch ? "Tap the globe to place a ground station" : "Choose a spot on the globe for the station")
                         .font(.panelLabel)
                     Button("Cancel") { session.setPicking(false) }
                 }

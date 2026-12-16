@@ -53,7 +53,7 @@ final class PassAlerts {
     func turnOn(_ subject: PassAlert.Subject, satellites: [CatalogEntry], in catalog: Catalog) async {
         let granted = (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
         guard granted else {
-            show("Notifications are off for Satvis in Settings")
+            show("Notifications are off for Satvis in \(Platform.settingsApp)")
             return
         }
         alerts.removeAll { $0.matches(subject, in: catalog) }

@@ -49,6 +49,15 @@ enum Platform {
         #endif
     }
 
+    /// The app where the user allows notifications and location.
+    static var settingsApp: String {
+        #if os(iOS)
+            "Settings"
+        #else
+            "System Settings"
+        #endif
+    }
+
     /// The system's version, "26.1".
     static var systemVersion: String {
         let version = ProcessInfo.processInfo.operatingSystemVersion
