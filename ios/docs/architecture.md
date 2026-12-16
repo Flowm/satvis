@@ -205,6 +205,20 @@ The individual panels live with the views and models for their features in
   in double precision. The camera's picture can show behind it (ADR 0013,
   `SkyPassthrough`, `CameraLens`); whatever stops the compass stops the camera,
   in `SkyAim.watchAiming`. The simulator has no camera: check it on a device.
+- Walking (ADR 0003) is the web app's `SkyMovement`, as `SkyWalk`, on a Mac's
+  keyboard: W, A, S and D along the aim's azimuth, by their places on the
+  keyboard as the web's `code`, E and Q the eye height (`SkyCamera.eyeHeight`,
+  2 m to 5 km, reset on entry), Shift eight times faster. The rig moves the
+  camera each frame (`CameraRig.stepWalk`), and once the keys have been still for
+  0.35 s the renderer reports where it stands (`GlobeBinding.onSkyWalk`) and the
+  station it stands on moves there, keeping its name and place
+  (`StationList.relocate`): one station move, one prediction and one link a walk.
+  Leaving drops a walk not yet reported. Where the web left room: the ground under
+  a walk is the finest terrain loaded, read every frame as the sky view's always
+  is, so there is no throttled measurement to finish; a station is rounded to
+  four decimals, and the camera stays where it walked rather than step the few
+  metres to the rounded place (`GlobeBinding.moveObserver`); a link's station
+  moves without being saved.
 
 ## The 2D map
 
@@ -427,7 +441,8 @@ The individual panels live with the views and models for their features in
   wherever no field has it, and back from a field that closes (the window's
   first responder, watched): the arrows move it, + and - zoom, the space bar
   plays or pauses the clock, and Escape shows the UI, else closes the panel,
-  else the selection, as the web app's Escape does.
+  else the selection, as the web app's Escape does; in the sky view W, A, S, D,
+  E and Q walk (The sky view).
 - The menu bar (`SatvisCommands`) holds the menu column's panels, the
   projection, the sky view, the base map, the way home and Hide UI (⇧⌘H) under
   View; Find, Track and Info under Satellite; the clock deck's controls under

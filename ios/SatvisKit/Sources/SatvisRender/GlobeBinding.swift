@@ -12,6 +12,7 @@ protocol Globe: AnyObject {
     var tileLoader: (@Sendable (TileRequest) async -> Data?)? { get set }
     var modelLoader: (@Sendable (String) async -> Data?)? { get set }
     var onGPUFault: (@MainActor @Sendable (GPUFault) -> Void)? { get set }
+    var onSkyWalk: (@MainActor @Sendable (GeoCoordinate) -> Void)? { get set }
     var unseen: UnseenMode { get set }
     var cameraFrame: CameraFrame { get set }
     var components: SatelliteComponents { get set }
@@ -104,6 +105,11 @@ public final class GlobeBinding {
     public var onGPUFault: (@MainActor @Sendable (GPUFault) -> Void)? {
         didSet { globe?.onGPUFault = onGPUFault }
     }
+    /// Called with where the sky view's observer stands once a walk with the keys
+    /// has come to rest (`SkyWalk`), for its station to move there.
+    public var onSkyWalk: (@MainActor @Sendable (GeoCoordinate) -> Void)? {
+        didSet { globe?.onSkyWalk = onSkyWalk }
+    }
     /// Where the camera stands when a globe attaches; nil leaves it where the
     /// globe opens.
     private var camera: Camera?
@@ -169,6 +175,7 @@ public final class GlobeBinding {
         globe.setProjection(projection, animated: false)
         globe.setStations(stations)
         globe.onGPUFault = onGPUFault
+        globe.onSkyWalk = onSkyWalk
         globe.chasing = chasing
         switch camera {
         case .sky(let sky): globe.enterSky(sky, animated: false)
@@ -257,13 +264,19 @@ public final class GlobeBinding {
         globe?.enterSky(sky, animated: animated)
     }
 
-    /// Moves with an edited station, keeping the direction and zoom the observer chose.
+    /// Moves with an edited station, keeping the direction, zoom and eye height the
+    /// observer chose. A station moved to where a walk came to rest is that place
+    /// rounded (`GroundStations.normalized`), and the camera stays where it walked
+    /// rather than step a few metres onto it.
     public func moveObserver(latitude: Double, longitude: Double) {
         guard case .sky(let initial) = camera, initial.latitude != latitude || initial.longitude != longitude else { return }
         var sky = globe?.skyCamera ?? initial
-        sky.latitude = latitude
-        sky.longitude = longitude
-        sky.groundHeight = 0
+        let standing = GroundStations.normalized([GroundStation(latitude: sky.latitude, longitude: sky.longitude)]).first
+        if standing?.latitude != latitude || standing?.longitude != longitude {
+            sky.latitude = latitude
+            sky.longitude = longitude
+            sky.groundHeight = 0
+        }
         enterSky(sky, animated: false)
     }
 

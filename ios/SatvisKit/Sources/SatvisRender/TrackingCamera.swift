@@ -120,8 +120,8 @@ struct TrackingCamera: Sendable, Equatable {
 
     /// The steepest the camera looks down on what it follows.
     private static let maximumPitch = 89 * Double.pi / 180
-    /// Metres the eye keeps over the ground: the sky view's eye height.
-    static let groundClearance = SkyCamera.eyeHeight
+    /// Metres the eye keeps over the ground: the sky view's lowest eye height.
+    static let groundClearance = SkyCamera.eyeHeightRange.lowerBound
 
     /// Lifts the eye up out of the ground, as CesiumJS's collision detection
     /// does, by a steeper pitch and a longer range, so a pinch carries on from

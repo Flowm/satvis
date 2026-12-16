@@ -167,7 +167,10 @@ struct GlobeView: View {
                 },
                 rotate: { renderer?.rotate(by: $0) },
                 escape: onEscape,
-                space: onSpace
+                space: onSpace,
+                walkKeyDown: { renderer?.pressWalkKey($0, sprint: $1, shortcut: $2) ?? false },
+                walkKeyUp: { renderer?.releaseWalkKey($0, sprint: $1) },
+                keysLost: { renderer?.releaseWalkKeys() }
             )
         }
     #endif
@@ -196,6 +199,14 @@ struct GlobeView: View {
         let escape: () -> Void
         /// The space bar.
         let space: () -> Void
+        /// A key of the sky view's walk down (`GlobeRenderer.pressWalkKey`), nil
+        /// for a modifier, with Shift and with a shortcut's modifiers; true where
+        /// the walk took it.
+        let walkKeyDown: (SkyWalk.Key?, _ sprint: Bool, _ shortcut: Bool) -> Bool
+        /// A key of the walk up, with Shift.
+        let walkKeyUp: (SkyWalk.Key, _ sprint: Bool) -> Void
+        /// The keyboard went elsewhere, and the walk's keys with it.
+        let keysLost: () -> Void
     }
 #endif
 
@@ -338,6 +349,10 @@ private final class ScaledMTKView: MTKView {
                 center.addObserver(forName: NSWindow.didBecomeKeyNotification, object: window, queue: .main) { [weak self] _ in
                     MainActor.assumeIsolated { self?.takeKeys() }
                 },
+                // A key held as another window comes to the front never comes up here.
+                center.addObserver(forName: NSWindow.didResignKeyNotification, object: window, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.pointer?.keysLost() }
+                },
             ]
             // A panel's field that closes leaves the keyboard with the window.
             responderObservation = window.observe(\.firstResponder) { @Sendable [weak self] _, _ in
@@ -455,11 +470,25 @@ private final class ScaledMTKView: MTKView {
             pointer?.rotate(-Double(event.rotation) * .pi / 180)
         }
 
-        /// The arrows move the globe as a drag by `keyStep` would, + and - zoom, and
+        /// The walk's keys by their places on the keyboard (`kVK_ANSI_W`, `S`, `A`,
+        /// `D`, `E`, `Q`), not the letters they type.
+        private static let walkKeys: [UInt16: SkyWalk.Key] = [13: .forward, 1: .back, 0: .left, 2: .right, 14: .up, 12: .down]
+
+        /// Shift held, for a sprint, and Control, Option or Command, for a shortcut.
+        private static func walkModifiers(_ event: NSEvent) -> (sprint: Bool, shortcut: Bool) {
+            (event.modifierFlags.contains(.shift), !event.modifierFlags.isDisjoint(with: [.control, .option, .command]))
+        }
+
+        /// In the sky view W, A, S, D, E and Q walk (`SkyWalk`); everywhere the
+        /// arrows move the globe as a drag by `keyStep` would, + and - zoom, and
         /// Escape and the space bar are the caller's.
         override func keyDown(with event: NSEvent) {
             guard let pointer else {
                 return super.keyDown(with: event)
+            }
+            let modifiers = Self.walkModifiers(event)
+            if let key = Self.walkKeys[event.keyCode], pointer.walkKeyDown(key, modifiers.sprint, modifiers.shortcut) {
+                return
             }
             let step = Self.keyStep
             let move: SIMD2<Double>? =
@@ -480,6 +509,30 @@ private final class ScaledMTKView: MTKView {
             case "-": pointer.zoom(1 / Self.keyZoom)
             default: super.keyDown(with: event)
             }
+        }
+
+        override func keyUp(with event: NSEvent) {
+            guard let pointer, let key = Self.walkKeys[event.keyCode] else {
+                return super.keyUp(with: event)
+            }
+            pointer.walkKeyUp(key, Self.walkModifiers(event).sprint)
+        }
+
+        /// Shift sprints, and Control, Option or Command stops the walk, as their
+        /// shortcut's keys may come up elsewhere.
+        override func flagsChanged(with event: NSEvent) {
+            let modifiers = Self.walkModifiers(event)
+            _ = pointer?.walkKeyDown(nil, modifiers.sprint, modifiers.shortcut)
+            super.flagsChanged(with: event)
+        }
+
+        /// A key held as a field takes the keyboard comes up in the field.
+        override func resignFirstResponder() -> Bool {
+            let resigned = super.resignFirstResponder()
+            if resigned {
+                pointer?.keysLost()
+            }
+            return resigned
         }
 
         override func viewDidChangeBackingProperties() {

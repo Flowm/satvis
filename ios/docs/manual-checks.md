@@ -96,7 +96,10 @@ runs up to 2026-11-15 is `manual-verification.md` in git history
   the column folds; open, it opens as on an iPad. The UI tests on both.
 - **The Mac.** `make run-mac`: drag, scroll, pinch and twist; clicks, double and
   triple; right-, Control- and force-click for the globe menu; the arrows, + and
-  -, space and Escape without clicking first; the globe under the title bar,
+  -, space and Escape without clicking first; in the sky view, the Sky panel's
+  movement note, W, A, S and D along the aim with Shift faster, E and Q the eye,
+  the station's coordinates and the link (⇧⌘C) changing once the keys stop, not
+  while held; the globe under the title bar,
   which still drags the window; the View, Satellite, Time, Bookmarks and Help
   menus, Copy Link (⇧⌘C) and Bookmarks (⌘B) as a panel; no compass or camera in
   the sky view; GPU use falls to nothing when the window is covered; the window,

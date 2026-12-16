@@ -74,6 +74,13 @@ struct SkyPanel: View {
                 Note("The sky through the camera, aimed by compass.")
             }
         }
+        #if os(macOS)
+            // The keys only the Mac's globe takes (`GlobeView`), as the web app's
+            // note shows only where there is a keyboard.
+            PanelSection("Aiming") {
+                Note("WASD walks the observer, Q and E change height.")
+            }
+        #endif
         PanelSection("Out of sight") {
             Segments(title: "Out of sight", selection: $session.unseen, options: UnseenMode.allCases.map { ($0.rawValue.capitalized, $0) })
                 .disabled(!inSky)

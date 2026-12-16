@@ -427,6 +427,27 @@ public final class GlobeRenderer: NSObject, MTKViewDelegate {
         rig.levelSky()
     }
 
+    /// Called with where the sky view's observer stands once a walk with the keys
+    /// has come to rest (`SkyWalk`).
+    var onSkyWalk: (@MainActor @Sendable (GeoCoordinate) -> Void)?
+
+    /// A key down for the sky view's walk (`SkyWalk.press`): `key` nil for one that
+    /// is not the walk's, `sprint` with Shift, `shortcut` with Control, Option or
+    /// Command. False outside the sky view, which takes no walking keys.
+    public func pressWalkKey(_ key: SkyWalk.Key?, sprint: Bool, shortcut: Bool) -> Bool {
+        rig.pressWalkKey(key, sprint: sprint, shortcut: shortcut)
+    }
+
+    /// A key up for the sky view's walk (`SkyWalk.release`).
+    public func releaseWalkKey(_ key: SkyWalk.Key?, sprint: Bool) {
+        rig.releaseWalkKey(key, sprint: sprint)
+    }
+
+    /// Every key of the walk let go, as when the keyboard goes elsewhere.
+    public func releaseWalkKeys() {
+        rig.releaseWalkKeys()
+    }
+
     /// What fetches a 3D model's bytes by its path under /data/models/; models
     /// are not drawn without one.
     var modelLoader: (@Sendable (String) async -> Data?)? {
@@ -697,6 +718,9 @@ public final class GlobeRenderer: NSObject, MTKViewDelegate {
         let now = clock(shown - ProcessInfo.processInfo.systemUptime)
         let size = SIMD2(Double(hdr.width), Double(hdr.height))
         settlePendingBroadcast(uptime: shown)
+        if let place = rig.stepWalk(uptime: shown) {
+            onSkyWalk?(place)
+        }
         let pose = rig.pose(
             uptime: shown, time: now, model: { self.trackedModel($0) },
             target: { self.position(of: $0, at: $1) }, groundHeight: { self.surface.groundHeight($0) })

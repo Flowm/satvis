@@ -212,6 +212,7 @@ final class Session {
         globe.cameraFrame = cameraFrame
         globe.stations = shownMarkers
         globe.onGPUFault = { [weak self] fault in self?.reportGPUFault(fault) }
+        globe.onSkyWalk = { [weak self] place in self?.walked(to: place) }
     }
 
     /// Takes over a renderer once it exists: it compiles its shaders first.
@@ -551,6 +552,15 @@ final class Session {
     /// Back onto the globe, from the sky view.
     func leaveSky() {
         perform(focus.leaveSky())
+    }
+
+    /// Moves the station the sky view stands on to where a walk with the keys came
+    /// to rest (ADR 0003): once a walk, so the passes are predicted again and a
+    /// link made once, as on the web.
+    private func walked(to place: GeoCoordinate) {
+        if let observer {
+            passes.relocate(observer, latitude: place.latitude, longitude: place.longitude)
+        }
     }
 
     /// The Globe panel's projection: the globe drawn that way, the sky view left

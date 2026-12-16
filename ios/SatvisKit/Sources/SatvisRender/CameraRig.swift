@@ -47,6 +47,8 @@ struct CameraRig {
     private(set) var skyCamera: SkyCamera?
     /// The flight to or from the sky view, while one is under way.
     private var skyFlight: SkyFlight?
+    /// The walk with the keys in the sky view, begun afresh each time it is entered.
+    private var skyWalk = SkyWalk()
     /// The flight back to the home view, while one is under way: where it set
     /// off, and when.
     private var homeFlight: (from: OrbitCamera, to: OrbitCamera, start: Double)?
@@ -201,12 +203,17 @@ struct CameraRig {
         } else if cameraMode != .sky {
             skyFlight = nil
         }
+        if cameraMode != .sky {
+            skyWalk = SkyWalk()
+        }
         skyCamera = camera
         cameraMode = .sky
     }
 
-    /// Back to the globe camera, by the flight in played backwards.
+    /// Back to the globe camera, by the flight in played backwards. A walk not yet
+    /// reported is dropped: its station move would turn the flight around.
     mutating func leaveSky(animated: Bool, uptime now: Double) {
+        skyWalk = SkyWalk()
         fadesProjection = animated
         if var flight = skyFlight, flight.entering {
             flight.reverse(at: now)
@@ -223,7 +230,39 @@ struct CameraRig {
     private mutating func landOnGlobe() {
         skyFlight = nil
         skyCamera = nil
+        skyWalk = SkyWalk()
         cameraMode = .orbit
+    }
+
+    /// A key of the walk (`SkyWalk.press`); false outside the sky view, which
+    /// takes no walking keys.
+    mutating func pressWalkKey(_ key: SkyWalk.Key?, sprint: Bool, shortcut: Bool) -> Bool {
+        guard cameraMode == .sky else {
+            return false
+        }
+        skyWalk.press(key, sprint: sprint, shortcut: shortcut)
+        return true
+    }
+
+    /// A key of the walk let go (`SkyWalk.release`).
+    mutating func releaseWalkKey(_ key: SkyWalk.Key?, sprint: Bool) {
+        skyWalk.release(key, sprint: sprint)
+    }
+
+    /// Every key of the walk let go (`SkyWalk.releaseAll`).
+    mutating func releaseWalkKeys() {
+        skyWalk.releaseAll()
+    }
+
+    /// Walks the sky view by the keys held up to `now`, in seconds of uptime;
+    /// where the observer stands once a walk has come to rest, else nil.
+    mutating func stepWalk(uptime now: Double) -> GeoCoordinate? {
+        guard cameraMode == .sky, var camera = skyCamera else {
+            return nil
+        }
+        let rested = skyWalk.step(at: now, camera: &camera, settled: isSkySettled)
+        skyCamera = camera
+        return rested ? GeoCoordinate(latitude: camera.latitude, longitude: camera.longitude) : nil
     }
 
     /// The device's attitude, in the observer's east, north and up, while the
@@ -249,6 +288,7 @@ struct CameraRig {
         if skyFlight != nil || skyCamera != nil {
             skyFlight = nil
             skyCamera = nil
+            skyWalk = SkyWalk()
         }
         endBroadcast()
         startPoseFlight(animated, uptime: uptime)
@@ -638,6 +678,7 @@ struct CameraRig {
         if var flight = skyFlight {
             var over = SkyCamera(latitude: camera.latitude, longitude: camera.longitude, azimuth: camera.azimuth, pitch: -.pi / 2)
             over.groundHeight = camera.groundHeight
+            over.eyeHeight = camera.eyeHeight
             let overPose = over.pose()
             let offset = flight.offset ?? SkyFlight.offset(from: flight.globe, to: pose, over: overPose)
             flight.offset = offset
