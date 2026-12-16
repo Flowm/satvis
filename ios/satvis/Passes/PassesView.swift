@@ -42,8 +42,12 @@ struct PassesSections: View {
     @State private var picked: Double?
     /// The last settled passes, which `top` stands in while new ones are predicted.
     @State private var held = Held()
+    /// A row's width, measured, which the table's columns have to fit.
+    @State private var rowWidth: CGFloat?
     /// Regular on an iPad and a Mac, where the list is a table, as the web app's.
     @Environment(\.horizontalSizeClass) private var sizeClass
+    /// The table's text size, which its columns' widths follow.
+    @ScaledMetric(relativeTo: .caption) private var scale = 1.0
 
     var body: some View {
         let (all, settled, progress) = subject.passes(in: passes, at: now)
@@ -54,9 +58,11 @@ struct PassesSections: View {
         let topVisible = top?.passes.visible(at: now, past: showsPast) ?? []
         let overpasses = recorded.recorded
         let table = PassTableRow.table(visible, recorded: overpasses, now: now, past: showsPast).filter { !onlyImaged || $0.recorded?.isDay == true }
-        // Columns under headings, as the web app's table, where there is room for them and
-        // no column of names: on an iPad and a Mac, for one satellite.
-        let columns = sizeClass == .regular && subjects.count <= 1 && !isStation ? PassColumns(mode: passes.mode, marks: !overpasses.isEmpty) : nil
+        let layout = PassColumns(mode: passes.mode, marks: !overpasses.isEmpty, subject: subjects.count > 1 ? (isStation ? "Satellite" : "Station") : nil)
+        // Columns under headings, as the web app's table, where they fit: on an iPad and a
+        // Mac, unless the card is narrowed for what the camera follows or the text is at
+        // its largest. A phone's rows are two lines.
+        let columns = sizeClass == .regular && (rowWidth ?? .infinity) >= layout.leastWidth(scale: scale) ? layout : nil
         Section {
             Group {
                 if let top, !top.passes.isEmpty, let next = topVisible.first(where: { $0.end >= now }) {
@@ -97,6 +103,8 @@ struct PassesSections: View {
                     }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .onGeometryChange(for: CGFloat.self, of: \.size.width) { rowWidth = $0 }
         }
         // Imaged passes are past ones.
         .onChange(of: onlyImaged) {
@@ -265,8 +273,8 @@ private struct PassRow: View {
         Button(action: onTap) {
             if let columns {
                 columns.row(
-                    into: Text(pass.countdown(at: now)).foregroundStyle(isNext ? .green : .primary), start: pass.startLabel, end: pass.endLabel,
-                    primary: measures.primary, secondary: measures.secondary, mark: mark)
+                    name: subject, into: Text(pass.countdown(at: now)).foregroundStyle(isNext ? .green : .primary), start: pass.startLabel,
+                    end: pass.endLabel, primary: measures.primary, secondary: measures.secondary, mark: mark)
             } else {
                 twoLines(measures)
             }
@@ -274,6 +282,7 @@ private struct PassRow: View {
         .buttonStyle(.plain)
         .listRowBackground(isPicked ? Color.timelineHigh.opacity(0.2) : Color.panelRaised)
         .accessibilityHint(mark?.replays == true ? "Replays the pass, with its granules" : "Replays the pass")
+        .tooltip(mark?.replays == true ? "Replay this pass, with its granules" : "Replay this pass")
     }
 
     /// A phone's row: who and when, then how long until it and how it measures.
@@ -319,14 +328,15 @@ private struct RecordedRow: View {
         Button(action: onTap) {
             if let columns {
                 columns.row(
-                    into: Text(entry.overpass.end < now ? "ended" : "ongoing"), start: entry.overpass.startLabel, end: entry.overpass.endLabel,
-                    primary: "–", secondary: "–", mark: mark)
+                    name: subject, into: Text(entry.overpass.end < now ? "ended" : "ongoing"), start: entry.overpass.startLabel,
+                    end: entry.overpass.endLabel, primary: "–", secondary: "–", mark: mark)
             } else {
                 twoLines
             }
         }
         .buttonStyle(.plain)
         .accessibilityHint("Replays the pass, with its granules")
+        .tooltip("Replay this pass, with its granules")
     }
 
     /// A phone's row, as a pass's.
@@ -357,18 +367,35 @@ private struct RecordedRow: View {
     }
 }
 
-/// The web app's pass table: In, Start, End and the mode's two measures, and a column
-/// for what a granule layer recorded where any did.
+/// The web app's pass table: the other side of each pass where there is more than one,
+/// In, Start, End and the mode's two measures, and a column for what a granule layer
+/// recorded where any did.
 struct PassColumns {
     let mode: OverpassMode
     /// Whether there is a column for the recorded imagery.
     let marks: Bool
+    /// The first column's heading, Satellite or Station, where there is one.
+    let subject: String?
+
+    /// In, Start, End and the two measures, in points at the default text size.
+    static let widths: [CGFloat] = [64, 100, 60, 40, 60]
+    /// The least the first column is left, in points at the default text size.
+    static let nameWidth: CGFloat = 60
+    static let markWidth: CGFloat = 22
+    static let spacing: CGFloat = 6
+
+    /// The narrowest row the columns fit, at the text size's `scale`.
+    func leastWidth(scale: CGFloat) -> CGFloat {
+        // A gap after each column but the last, the first column's or the spacer among them.
+        let gaps = CGFloat(Self.widths.count + (marks ? 1 : 0)) * Self.spacing
+        return (Self.widths.reduce(0, +) + (subject == nil ? 0 : Self.nameWidth)) * scale + (marks ? Self.markWidth : 0) + gaps
+    }
 
     /// The headings, as the web app's.
     var header: some View {
         row(
-            into: Text("In"), start: "Start", end: "End", primary: mode == .swath ? "Dist" : "El", secondary: mode == .swath ? "Swath" : "Az",
-            mark: nil, heading: true
+            name: subject, into: Text("In"), start: "Start", end: "End", primary: mode == .swath ? "Dist" : "El",
+            secondary: mode == .swath ? "Swath" : "Az", mark: nil, heading: true
         )
         .foregroundStyle(.secondary)
         .textCase(nil)
@@ -376,13 +403,18 @@ struct PassColumns {
     }
 
     /// A row's cells, at the headings' widths.
-    func row(into: Text, start: String, end: String, primary: String, secondary: String, mark: PassImageryMark?, heading: Bool = false) -> some View {
-        PassColumnsRow(into: into, cells: [start, end, primary, secondary], mark: mark, marks: marks, heading: heading)
+    func row(
+        name: String?, into: Text, start: String, end: String, primary: String, secondary: String, mark: PassImageryMark?, heading: Bool = false
+    ) -> some View {
+        PassColumnsRow(
+            name: subject == nil ? nil : name ?? "", into: into, cells: [start, end, primary, secondary], mark: mark, marks: marks, heading: heading)
     }
 }
 
 /// A row of `PassColumns`.
 private struct PassColumnsRow: View {
+    /// The first column's, where the table has one.
+    let name: String?
     let into: Text
     /// Start, end and the two measures.
     let cells: [String]
@@ -392,20 +424,28 @@ private struct PassColumnsRow: View {
     @ScaledMetric(relativeTo: .caption) private var scale = 1.0
 
     var body: some View {
-        HStack(spacing: 6) {
-            into.frame(width: 64 * scale, alignment: .leading)
-            Text(cells[0]).frame(width: 100 * scale, alignment: .leading)
-            Text(cells[1]).frame(width: 60 * scale, alignment: .leading)
-            Spacer(minLength: 0)
-            Text(cells[2]).frame(width: 40 * scale, alignment: .trailing)
-            Text(cells[3]).frame(width: 60 * scale, alignment: .trailing)
+        let widths = PassColumns.widths.map { $0 * scale }
+        HStack(spacing: PassColumns.spacing) {
+            if let name {
+                // What the other columns leave.
+                Text(name).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            into.frame(width: widths[0], alignment: .leading)
+            Text(cells[0]).frame(width: widths[1], alignment: .leading)
+            Text(cells[1]).frame(width: widths[2], alignment: .leading)
+            if name == nil {
+                Spacer(minLength: 0)
+            }
+            Text(cells[2]).frame(width: widths[3], alignment: .trailing)
+            Text(cells[3]).frame(width: widths[4], alignment: .trailing)
             if marks {
                 if heading {
-                    Image(systemName: "photo").frame(width: 22)
+                    Image(systemName: "photo").frame(width: PassColumns.markWidth)
+                        .tooltip("What the satellite recorded of the station")
                 } else if let mark {
                     mark
                 } else {
-                    Color.clear.frame(width: 22, height: 1)
+                    Color.clear.frame(width: PassColumns.markWidth, height: 1)
                 }
             }
         }
@@ -425,7 +465,7 @@ struct PassImageryMark: View {
         Image(systemName: symbol)
             .font(.panelNote)
             .foregroundStyle(color)
-            .frame(width: 22)
+            .frame(width: PassColumns.markWidth)
             .accessibilityLabel(imagery.title)
             .tooltip(replays ? "\(imagery.title). Replay it, with its granules" : imagery.title)
     }
