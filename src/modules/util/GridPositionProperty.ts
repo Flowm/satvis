@@ -136,6 +136,7 @@ export class GridPositionProperty {
 
   /** Discards every sample: another anchor or step changes what the indices mean. */
   reset(anchorEpochMs: number, stepSeconds: number): void {
+    const held = this.#count;
     this.#anchorEpochMs = anchorEpochMs;
     this.#stepSeconds = stepSeconds;
     this.#anchor = JulianDate.fromDate(new Date(anchorEpochMs));
@@ -143,18 +144,31 @@ export class GridPositionProperty {
     this.#count = 0;
     this.#radii = undefined;
     this.#revision += 1;
-    this._definitionChanged.raiseEvent(this);
+    this.#changed(held);
   }
 
   /** Empties the grid and releases its buffer. */
   clear(): void {
+    const held = this.#count;
     this.#firstIndex = 0;
     this.#count = 0;
     this.#stepSeconds = 0;
     this.#positions = new Float64Array(0);
     this.#radii = undefined;
     this.#revision += 1;
-    this._definitionChanged.raiseEvent(this);
+    this.#changed(held);
+  }
+
+  /**
+   * Tells Cesium of new samples only when the property turns constant or stops being:
+   * its visualizers read a moving position every frame anyway, and each event marks the
+   * entity changed in its collection, which every visualizer then handles. Scrubbing
+   * 12,000 satellites, that took a third of the frame.
+   */
+  #changed(heldBefore: number): void {
+    if ((heldBefore === 0) !== (this.#count === 0)) {
+      this._definitionChanged.raiseEvent(this);
+    }
   }
 
   isOnGrid(anchorEpochMs: number, stepSeconds: number): boolean {
@@ -174,7 +188,7 @@ export class GridPositionProperty {
       this.#ensure(incoming);
       this.#positions.set(xyz.subarray(0, incoming * 3), 0);
       this.#count = incoming;
-      this._definitionChanged.raiseEvent(this);
+      this.#changed(0);
       return true;
     }
     const end = this.#firstIndex + this.#count;
@@ -195,14 +209,12 @@ export class GridPositionProperty {
       this.#positions.set(xyz.subarray(0, incoming * 3), 0);
       this.#firstIndex = gridIndex;
       this.#count = total;
-      this._definitionChanged.raiseEvent(this);
       return true;
     }
     const total = gridIndex - this.#firstIndex + incoming;
     this.#ensure(total);
     this.#positions.set(xyz.subarray(0, incoming * 3), (gridIndex - this.#firstIndex) * 3);
     this.#count = total;
-    this._definitionChanged.raiseEvent(this);
     return true;
   }
 

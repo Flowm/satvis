@@ -203,14 +203,23 @@ describe("GridPositionProperty", () => {
     expect(entity.orientation.getValue(at(2 * STEP))).toBeDefined();
   });
 
-  test("raises definitionChanged when what it holds changes", () => {
-    const property = filled();
+  test("raises definitionChanged only when it starts or stops holding samples", () => {
+    const property = new GridPositionProperty();
+    property.reset(ANCHOR_MS, STEP);
     let raised = 0;
     property.definitionChanged.addEventListener(() => {
       raised += 1;
     });
-    property.add(10, ramp(10, 4));
+    property.add(0, ramp(0, 10));
     expect(raised).toBe(1);
+    expect(property.isConstant).toBe(false);
+    // More samples move a position Cesium reads every frame anyway.
+    property.add(10, ramp(10, 4));
+    property.add(-2, ramp(-2, 2));
+    expect(raised).toBe(1);
+    property.clear();
+    expect(raised).toBe(2);
+    expect(property.isConstant).toBe(true);
   });
 
   test("hands back the raw samples for a span", () => {
