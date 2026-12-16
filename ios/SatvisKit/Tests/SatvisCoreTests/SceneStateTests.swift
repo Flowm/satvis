@@ -40,6 +40,8 @@ import Testing
                 pixelRatio: "1.5", time: time,
                 foreign: SceneState.Foreign(LinkQuery(parsing: "embed&surface=OsmBuildings&framems=16"))),
             SceneState(activation: Activation(enabledTags: []), components: [], stations: [munich], sky: true, observer: munich),
+            SceneState(frameRate: .thirty),
+            SceneState(frameRate: .max),
         ]
         for presetDefaults in [[:], ["tags": "GNSS", "elements": "Point,Orbit,Ground track", "overpass": "swath", "layers": "VersaTiles"]] {
             for view in views {
@@ -97,6 +99,19 @@ import Testing
         #expect(written(read("stars=Tycho1K")) == "")
         #expect(written(read("stars=DeepStar1K")) == "stars=DeepStar1K")
         #expect(written(SceneState(starMap: .deepStar2K)) == "stars=DeepStar2K")
+    }
+
+    // `framerate` is the Graphics panel's, as on the web; 120 is no rate a link names.
+    @Test func readsAndWritesTheFrameRate() {
+        let read = { (query: String, defaults: [String: String]) in SceneState.read(LinkQuery(parsing: query), presetDefaults: defaults).scene }
+        #expect(read("", [:]).frameRate == .sixty)
+        #expect(read("framerate=max", [:]).frameRate == .max)
+        #expect(read("framerate=120", [:]).frameRate == .sixty)
+        #expect(written(SceneState(frameRate: .thirty)) == "framerate=30")
+        #expect(written(SceneState(frameRate: .sixty)) == "")
+        #expect(read("", ["framerate": "30"]).frameRate == .thirty)
+        #expect(written(SceneState(frameRate: .sixty), presetDefaults: ["framerate": "30"]) == "framerate=60")
+        #expect(FrameRate.allCases.map(\.framesPerSecond) == [30, 60, 120])
     }
 
     @Test func readsAndWritesTheFPSSwitchAndTheBenchmarkPanel() {
@@ -213,6 +228,7 @@ import Testing
             #expect(scene.overpassMode.rawValue == want["overpass"] as? String, "\(label)")
             #expect(scene.terrain == (want["terrain"] as? String == "ReEarth"), "\(label)")
             #expect(scene.time.map(minuteISO) == want["time"] as? String, "\(label)")
+            #expect(scene.frameRate.rawValue == want["framerate"] as? String, "\(label)")
             // Written and read again, it is the same scene.
             let link = scene.link(preset: nil, presetDefaults: preset, overBudget: [], sharing: false)
             #expect(SceneState.read(link.query, presetDefaults: preset).scene == scene, "\(label)")

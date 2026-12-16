@@ -358,6 +358,7 @@ The individual panels live with the views and models for their features in
   the screen's steps in 99 % of the frames rather than 30 %. The rate stays the
   one chosen, not a steady divisor below it: at 45 fps the eye trails a
   satellite 12.6 ms on average, at 30 16.7.
+  Links keep it as `framerate`, as on the web.
 - The Graphics panel's "Benchmark" is the web app's `bench=true`, kept in links
   the same way (`Benchmark.swift`, `Benchmark/BenchmarkPanel.swift`,
   `BenchmarkReport.swift`, ADR 0016): the route's benchmark scenes, served with

@@ -60,6 +60,8 @@ public struct SceneState: Sendable, Equatable {
     public var cameraFrame: CameraFrame
     /// Drawable pixels per point: `1`, `1.5`, or `native` for the screen's own.
     public var pixelRatio: String
+    /// Frames a second at most.
+    public var frameRate: FrameRate
     /// The instant the clock is pinned at, nil while it is live.
     public var time: Date?
     /// The parameters the app does not show, kept to be written back.
@@ -75,6 +77,7 @@ public struct SceneState: Sendable, Equatable {
         unseen: UnseenMode = .dim,
         cameraFrame: CameraFrame = .fixed,
         pixelRatio: String = "native",
+        frameRate: FrameRate = .sixty,
         time: Date? = nil, foreign: Foreign = Foreign()
     ) {
         self.activation = activation
@@ -95,6 +98,7 @@ public struct SceneState: Sendable, Equatable {
         self.unseen = unseen
         self.cameraFrame = cameraFrame
         self.pixelRatio = pixelRatio
+        self.frameRate = frameRate
         self.time = time
         self.foreign = foreign
     }
@@ -205,6 +209,7 @@ public struct SceneState: Sendable, Equatable {
             unseen: state.unseen,
             cameraFrame: state.camera,
             pixelRatio: state.pixelRatio,
+            frameRate: state.frameRate,
             time: state.time.flatMap(date(minuteISO:)),
             foreign: Foreign(read.foreign))
         return (scene, query.items.contains { $0.key == "elements" } ? components : [])
@@ -254,6 +259,7 @@ public struct SceneState: Sendable, Equatable {
             unseen: unseen,
             camera: cameraFrame,
             pixelRatio: pixelRatio,
+            frameRate: frameRate,
             time: time.map(minuteISO))
         return Link(preset: preset, query: LinkCodec.write(state, foreign: foreign.query, defaults: defaults))
     }

@@ -137,22 +137,12 @@ final class Session {
     /// for the screen's own (`PixelRatioLadder`).
     /// Fewer pixels for frames the GPU finishes in time; kept in links as on the web.
     var pixelRatio = "native"
-    /// Frames a second the globe is drawn at, at most. Not read from links, where
-    /// the web app keeps its own as `framerate`, but kept between launches, as the
-    /// device's own choice.
-    var frameRate = UserDefaults.standard.object(forKey: frameRateKey) as? Int ?? 60 {
-        didSet {
-            UserDefaults.standard.set(frameRate, forKey: Self.frameRateKey)
-        }
-    }
-    private static let frameRateKey = "frameRate"
-    /// What the Graphics panel offers, as the web app does.
-    static let frameRates = [30, 60, maximumFrameRate]
-    /// "Max": no screen is faster, so `preferredFramesPerSecond` gives the screen's own.
-    static let maximumFrameRate = 120
+    /// Frames a second the globe is drawn at, at most: the web app's `framerate`,
+    /// kept in links as on the web, and with them in the view kept between launches.
+    var frameRate = launchMap.frameRate
     /// The frame budget, past which a frame is over budget: the interval the frame
     /// rate asks for, never shorter than the screen's.
-    var frameBudgetMilliseconds: Double { 1000 / Double(min(frameRate, GlobeRenderer.displayMaximumFramesPerSecond)) }
+    var frameBudgetMilliseconds: Double { 1000 / Double(min(frameRate.framesPerSecond, GlobeRenderer.displayMaximumFramesPerSecond)) }
     /// The benchmark panel, the web app's `bench=true`, kept in the link the same
     /// way; open through a run, whose scenes' links do not carry it, until the
     /// view it saved is open again.
@@ -166,7 +156,20 @@ final class Session {
     private static let launchLink = ProcessInfo.processInfo.environment["SATVIS_LINK"].map(Link.init)
     /// The view a last run left, the user's own, as a reload is on the web: not
     /// an opened link.
-    private static var keptView: Link? { UserDefaults.standard.string(forKey: viewKey).map(Link.init) }
+    private static var keptView: Link? { UserDefaults.standard.string(forKey: viewKey).map { withDeviceFrameRate(Link($0)) } }
+    /// Where releases before links carried `framerate` kept the frame rate, in frames a second.
+    private static let deviceFrameRateKey = "frameRate"
+
+    /// A view kept by a release that kept the frame rate on the device, with that rate.
+    private static func withDeviceFrameRate(_ view: Link) -> Link {
+        let kept = UserDefaults.standard.object(forKey: deviceFrameRateKey) as? Int
+        guard view.query["framerate"] == nil, let rate = FrameRate.allCases.first(where: { $0.framesPerSecond == kept }) else {
+            return view
+        }
+        var view = view
+        view.query.setFrameRate(rate)
+        return view
+    }
     /// The map, terrain and stars of the link the app opens on, for the globe to
     /// start on before `run` applies it: that waits for the group index, and the
     /// renderer can arrive first. Read without its preset's defaults, which come
@@ -195,7 +198,7 @@ final class Session {
 
     /// The close-up's model fetcher, frame rate and fault reporting.
     var closeUpContext: CloseUpContext {
-        CloseUpContext(loader: resources.modelLoader, frameRate: frameRate, onGPUFault: { [weak self] fault in self?.reportGPUFault(fault) })
+        CloseUpContext(loader: resources.modelLoader, frameRate: frameRate.framesPerSecond, onGPUFault: { [weak self] fault in self?.reportGPUFault(fault) })
     }
 
     /// The selected satellite, whose passes the clock deck marks.
@@ -324,6 +327,7 @@ final class Session {
         var kept = benchmark.abandon(on: self) ?? link(sharing: false)
         kept.query.items.removeAll { $0.key == "time" }
         UserDefaults.standard.set(kept.url(site: site).absoluteString, forKey: Self.viewKey)
+        UserDefaults.standard.removeObject(forKey: Self.deviceFrameRateKey)
     }
 
     // MARK: Benchmark sweeps
@@ -396,6 +400,7 @@ final class Session {
             unseen: unseen,
             cameraFrame: cameraFrame,
             pixelRatio: pixelRatio,
+            frameRate: frameRate,
             time: withTime ? SceneState.pinnedTime(of: clock.clock, at: ViewerClock.real()) : nil,
             foreign: foreign)
         return scene.link(
@@ -455,6 +460,7 @@ final class Session {
         terrain = scene.terrain
         starMap = scene.starMap
         pixelRatio = scene.pixelRatio
+        frameRate = scene.frameRate
         passes.setMode(scene.overpassMode)
         // A clock pinned for a screenshot stays where it was put.
         if ViewerClock.launchTime == nil {

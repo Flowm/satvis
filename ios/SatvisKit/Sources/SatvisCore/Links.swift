@@ -59,6 +59,14 @@ public struct LinkQuery: Sendable, Hashable {
         }.joined(separator: "&")
     }
 
+    /// Names `rate` in `framerate`, which a link leaves out at the default.
+    public mutating func setFrameRate(_ rate: FrameRate) {
+        items.removeAll { $0.key == "framerate" }
+        if rate != LinkState.global.frameRate {
+            items.append(Item(key: "framerate", values: [rate.rawValue]))
+        }
+    }
+
     /// The first value given for a key, as the codec reads a parameter it owns.
     public subscript(key: String) -> String? {
         items.first { $0.key == key }?.values.first ?? nil
@@ -134,6 +142,8 @@ struct LinkState: Sendable, Hashable {
     var camera: CameraFrame
     /// Drawable pixels per point: `1`, `1.5`, or `native` for the screen's own.
     var pixelRatio: String
+    /// Frames a second at most: `30`, `60` or `max`, the screen's own.
+    var frameRate: FrameRate
     /// The minute the clock is pinned at (`2026-10-04T20:46Z`), nil while live.
     var time: String?
 
@@ -141,7 +151,7 @@ struct LinkState: Sendable, Hashable {
     static let global = LinkState(
         elements: ["Point", "Label"], sats: [], xsats: [], tags: [], gs: [], track: "", overpass: .elevation, layers: ["NaturalEarth"], imagery: [], replay: "", replayLayer: "",
         terrain: "None",
-        stars: .tycho1K, scene: "3D", unseen: .dim, camera: .fixed, pixelRatio: "native", time: nil)
+        stars: .tycho1K, scene: "3D", unseen: .dim, camera: .fixed, pixelRatio: "native", frameRate: .sixty, time: nil)
 }
 
 /// The URL codec (src/modules/util/urlCodec.ts, ADR 0001), over the parameters
@@ -198,6 +208,7 @@ enum LinkCodec {
         Field("unseen", \.unseen, .enumeration),
         Field("camera", \.camera, .enumeration),
         Field("pixelratio", \.pixelRatio, .ratioOrNative(PixelRatioLadder.range)),
+        Field("framerate", \.frameRate, .enumeration),
         Field("time", \.time, .timestamp),
     ]
 

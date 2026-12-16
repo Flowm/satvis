@@ -472,7 +472,7 @@ try {
   // vue-router's own parser and serializer, as the web app's does.
   const codec = await runner.import("/src/modules/util/urlCodec.ts");
   const { parseQuery, stringifyQuery } = await runner.import("vue-router");
-  const { PIXEL_RATIO_RANGE, FPS_PANELS, BENCHMARK_MODES, offeredPixelRatio, pixelRatioValue, pixelRatiosFor } = await runner.import("/src/config/rendering.ts");
+  const { PIXEL_RATIO_RANGE, FRAME_RATES, FPS_PANELS, BENCHMARK_MODES, offeredPixelRatio, pixelRatioValue, pixelRatiosFor } = await runner.import("/src/config/rendering.ts");
   const { UNSEEN_MODES } = await runner.import("/src/modules/util/visibility.ts");
   const { CAMERA_MODES } = await runner.import("/src/config/viewModes.ts");
   const { STAR_MAPS } = await runner.import("/src/config/starMaps.ts");
@@ -487,6 +487,7 @@ try {
     unseen: [...UNSEEN_MODES],
     cameras: [...CAMERA_MODES],
     pixelRatioRange: [...PIXEL_RATIO_RANGE],
+    frameRates: [...FRAME_RATES],
     fpsPanels: [...FPS_PANELS],
     benchmarkModes: [...BENCHMARK_MODES],
   };
@@ -512,6 +513,7 @@ try {
     fpsPanel: codec.enumString(vocabulary.fpsPanels),
     benchmarkMode: codec.enumString(vocabulary.benchmarkModes),
     pixelRatio: codec.ratioOrNative(...vocabulary.pixelRatioRange),
+    frameRate: codec.enumString(vocabulary.frameRates),
   };
   const PARSE_CASES = {
     pixelRatio: ["native", "1", "1.3", "4", "2.0", "01.50", "0.5", "4.01", "", " 2", "+2", "1e0", ".5", "2.", "Infinity", "Native", "١"],
@@ -573,6 +575,7 @@ try {
     overpass: ["elevation", "swath", "Swath", ""],
     fpsPanel: ["true", "graph", "false", "Graph", ""],
     benchmarkMode: ["true", "run", "send", "false", "RUN", ""],
+    frameRate: ["30", "60", "max", "120", "Max", ""],
   };
   const FORMAT_CASES = {
     pixelRatio: ["native", "2", "2.0", "1.75", "9", "bogus"],
@@ -599,6 +602,7 @@ try {
     overpass: ["elevation", "swath", "bogus"],
     fpsPanel: ["graph", "true"],
     benchmarkMode: ["run", "send", "true"],
+    frameRate: ["max", "30", "120"],
   };
   // `value` is absent where the kind refuses the input.
   const answer = (entry, attempt) => (attempt.ok ? Object.assign(entry, { value: attempt.value }) : entry);
@@ -626,6 +630,7 @@ try {
     { name: "unseen", kind: codec.enumString(vocabulary.unseen) },
     { name: "camera", kind: codec.enumString(vocabulary.cameras) },
     { name: "pixelratio", kind: kinds.pixelRatio },
+    { name: "framerate", kind: kinds.frameRate },
     { name: "time", kind: kinds.timestamp },
   ];
   const owned = new Set(schema.map((spec) => spec.name));
@@ -647,6 +652,7 @@ try {
     unseen: "dim",
     camera: "Fixed",
     pixelratio: "native",
+    framerate: "60",
     time: null,
   };
   const PRESETS = {
@@ -682,6 +688,9 @@ try {
     ["default", "pixelratio=1.5&tags=Starlink"],
     ["default", "pixelratio=native"],
     ["default", "pixelratio=2&msaa=4"],
+    ["default", "framerate=max&pixelratio=1"],
+    ["default", "framerate=30&fps=true"],
+    ["default", "framerate=120"],
     ["default", "sats=Caf%C3%A9+1,%E2%9C%93&track=a%26b%3Dc%23d"],
     ["demo", ""],
     ["demo", "tags=GNSS"],

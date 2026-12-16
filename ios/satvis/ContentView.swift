@@ -75,7 +75,7 @@ struct ContentView: View {
             takePinch: session.aim.takePinch,
             isTransparent: session.aim.passthrough.isShowing,
             pixelRatio: session.pixelRatio,
-            frameRate: session.frameRate,
+            frameRate: session.frameRate.framesPerSecond,
             onEscape: escape,
             onSpace: session.clock.togglePlaying
         )

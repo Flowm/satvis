@@ -10011,6 +10011,11 @@
         1,
         4
       ],
+      "frameRates": [
+        "30",
+        "60",
+        "max"
+      ],
       "fpsPanels": [
         "false",
         "true",
@@ -10057,6 +10062,7 @@
       "unseen": "dim",
       "camera": "Fixed",
       "pixelratio": "native",
+      "framerate": "60",
       "time": null
     },
     "fieldKinds": [
@@ -10891,6 +10897,45 @@
             "input": "bogus"
           }
         ]
+      },
+      {
+        "kind": "frameRate",
+        "parses": [
+          {
+            "raw": "30",
+            "value": "30"
+          },
+          {
+            "raw": "60",
+            "value": "60"
+          },
+          {
+            "raw": "max",
+            "value": "max"
+          },
+          {
+            "raw": "120"
+          },
+          {
+            "raw": "Max"
+          },
+          {
+            "raw": ""
+          }
+        ],
+        "formats": [
+          {
+            "input": "max",
+            "value": "max"
+          },
+          {
+            "input": "30",
+            "value": "30"
+          },
+          {
+            "input": "120"
+          }
+        ]
       }
     ],
     "cases": [
@@ -10922,6 +10967,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -10955,6 +11001,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -10991,6 +11038,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -11029,6 +11077,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -11060,6 +11109,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -11095,6 +11145,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -11135,6 +11186,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": "2026-10-04T19:22Z"
         },
         "invalid": [],
@@ -11174,6 +11226,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -11212,6 +11265,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [
@@ -11250,6 +11304,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -11280,6 +11335,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -11318,6 +11374,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [
@@ -11353,6 +11410,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -11387,6 +11445,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -11420,6 +11479,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -11459,6 +11519,7 @@
           "unseen": "hide",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -11492,6 +11553,7 @@
           "unseen": "show",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -11530,6 +11592,7 @@
           "unseen": "dim",
           "camera": "Inertial",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -11563,6 +11626,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [
@@ -11599,6 +11663,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -11632,6 +11697,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -11665,6 +11731,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -11698,6 +11765,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -11731,6 +11799,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [
@@ -11768,6 +11837,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -11801,6 +11871,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "1.5",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -11834,6 +11905,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -11867,10 +11939,115 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "2",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
         "written": "msaa=4&pixelratio=2"
+      },
+      {
+        "preset": "default",
+        "query": "framerate=max&pixelratio=1",
+        "state": {
+          "elements": [
+            "Point",
+            "Label"
+          ],
+          "sats": [],
+          "xsats": [],
+          "tags": [
+            "Weather"
+          ],
+          "gs": [],
+          "track": "",
+          "overpass": "elevation",
+          "layers": [
+            "NaturalEarth"
+          ],
+          "imagery": [],
+          "replay": "",
+          "replaylayer": "",
+          "terrain": "None",
+          "stars": "Tycho1K",
+          "scene": "3D",
+          "unseen": "dim",
+          "camera": "Fixed",
+          "pixelratio": "1",
+          "framerate": "max",
+          "time": null
+        },
+        "invalid": [],
+        "written": "pixelratio=1&framerate=max"
+      },
+      {
+        "preset": "default",
+        "query": "framerate=30&fps=true",
+        "state": {
+          "elements": [
+            "Point",
+            "Label"
+          ],
+          "sats": [],
+          "xsats": [],
+          "tags": [
+            "Weather"
+          ],
+          "gs": [],
+          "track": "",
+          "overpass": "elevation",
+          "layers": [
+            "NaturalEarth"
+          ],
+          "imagery": [],
+          "replay": "",
+          "replaylayer": "",
+          "terrain": "None",
+          "stars": "Tycho1K",
+          "scene": "3D",
+          "unseen": "dim",
+          "camera": "Fixed",
+          "pixelratio": "native",
+          "framerate": "30",
+          "time": null
+        },
+        "invalid": [],
+        "written": "fps=true&framerate=30"
+      },
+      {
+        "preset": "default",
+        "query": "framerate=120",
+        "state": {
+          "elements": [
+            "Point",
+            "Label"
+          ],
+          "sats": [],
+          "xsats": [],
+          "tags": [
+            "Weather"
+          ],
+          "gs": [],
+          "track": "",
+          "overpass": "elevation",
+          "layers": [
+            "NaturalEarth"
+          ],
+          "imagery": [],
+          "replay": "",
+          "replaylayer": "",
+          "terrain": "None",
+          "stars": "Tycho1K",
+          "scene": "3D",
+          "unseen": "dim",
+          "camera": "Fixed",
+          "pixelratio": "native",
+          "framerate": "60",
+          "time": null
+        },
+        "invalid": [
+          "framerate"
+        ],
+        "written": ""
       },
       {
         "preset": "default",
@@ -11903,6 +12080,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -11937,6 +12115,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -11971,6 +12150,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -12005,6 +12185,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -12038,6 +12219,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": null
         },
         "invalid": [],
@@ -12076,6 +12258,7 @@
           "unseen": "dim",
           "camera": "Fixed",
           "pixelratio": "native",
+          "framerate": "60",
           "time": "2026-11-20T09:49Z"
         },
         "invalid": [],

@@ -23,6 +23,7 @@ import Testing
         let vocabulary = vocabularies.compactMapValues { $0 as? [String] }
         #expect(vocabulary["components"] == LinkCodec.components)
         #expect(vocabulary["layers"] == LinkCodec.layers)
+        #expect(vocabulary["frameRates"] == FrameRate.allCases.map(\.rawValue))
         #expect(vocabulary["terrain"] == LinkCodec.terrains)
         #expect(vocabulary["stars"] == StarMapName.allCases.map(\.rawValue))
         #expect(vocabulary["overpass"] == OverpassMode.allCases.map(\.rawValue))
@@ -65,6 +66,7 @@ import Testing
                 case "overpass": #expect(FieldKind<OverpassMode>.enumeration.parse(raw)?.rawValue == want as? String, "\(label)")
                 case "fpsPanel": #expect(FieldKind<SceneState.FPSPanel>.enumeration.parse(raw)?.rawValue == want as? String, "\(label)")
                 case "benchmarkMode": #expect(FieldKind<SceneState.BenchmarkMode>.enumeration.parse(raw)?.rawValue == want as? String, "\(label)")
+                case "frameRate": #expect(FieldKind<FrameRate>.enumeration.parse(raw)?.rawValue == want as? String, "\(label)")
                 case "stringList": #expect(FieldKind<[String]>.list.parse(raw) == want as? [String], "\(label)")
                 case "tildeEscapedStringList": #expect(FieldKind<[String]>.tildeEscapedList.parse(raw) == want as? [String], "\(label)")
                 case "components": #expect(FieldKind<[String]>.closedList(LinkCodec.components).parse(raw) == want as? [String], "\(label)")
@@ -93,6 +95,7 @@ import Testing
                 case "fpsPanel": #expect(SceneState.FPSPanel(rawValue: input as! String).flatMap(FieldKind<SceneState.FPSPanel>.enumeration.format) == want, "\(label)")
                 case "benchmarkMode":
                     #expect(SceneState.BenchmarkMode(rawValue: input as! String).flatMap(FieldKind<SceneState.BenchmarkMode>.enumeration.format) == want, "\(label)")
+                case "frameRate": #expect(FrameRate(rawValue: input as! String).flatMap(FieldKind<FrameRate>.enumeration.format) == want, "\(label)")
                 case "stringList": #expect(FieldKind<[String]>.list.format(input as! [String]) == want, "\(label)")
                 case "tildeEscapedStringList": #expect(FieldKind<[String]>.tildeEscapedList.format(input as! [String]) == want, "\(label)")
                 case "components": #expect(FieldKind<[String]>.closedList(LinkCodec.components).format(input as! [String]) == want, "\(label)")
@@ -133,6 +136,7 @@ import Testing
             #expect(read.state.unseen.rawValue == want["unseen"] as? String, "\(label)")
             #expect(read.state.camera.rawValue == want["camera"] as? String, "\(label)")
             #expect(read.state.pixelRatio == want["pixelratio"] as? String, "\(label)")
+            #expect(read.state.frameRate.rawValue == want["framerate"] as? String, "\(label)")
             #expect(read.state.time == want["time"] as? String, "\(label)")
             #expect(read.invalid == test["invalid"] as? [String], "\(label)")
             let written = LinkCodec.write(read.state, foreign: read.foreign, defaults: defaults).string
@@ -170,5 +174,13 @@ extension LinkParityTests {
         #expect(ot.url(site: site).absoluteString == "https://satvis.space/ot?sats=NOAA+19&gs=48.1351,11.5820")
         let local = try #require(URL(string: "http://localhost:8080/"))
         #expect(Link(query: LinkQuery(parsing: "tags=")).url(site: local).absoluteString == "http://localhost:8080/?tags=")
+    }
+
+    @Test func namesAFrameRateOnlyOffTheDefault() {
+        var query = LinkQuery(parsing: "tags=OT&framerate=30")
+        query.setFrameRate(.max)
+        #expect(query.string == "tags=OT&framerate=max")
+        query.setFrameRate(.sixty)
+        #expect(query.string == "tags=OT")
     }
 }

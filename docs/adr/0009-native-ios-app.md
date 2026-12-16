@@ -141,6 +141,11 @@ from the web's:
 - The app keeps its view as a link and reopens on it, but live: a clock found
   paused hours later reads as broken.
 
+The frame rate is the link's `framerate`, as the pixel ratio is its `pixelratio`:
+kept on the device at first, as the web app had no frame rate then, it moved into
+links once the web's Graphics panel had one, so a shared view keeps it and the
+device keeps it with its kept view.
+
 **The sky view is the web's (ADR 0003, 0004), with two native differences.**
 Compass aiming reads CoreMotion's attitude, referenced to true north where the
 location is known and to magnetic north where it is not: either way a measured
