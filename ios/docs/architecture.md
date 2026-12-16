@@ -493,9 +493,9 @@ The individual panels live with the views and models for their features in
   holds a finger still, as the web app opens it on Cesium's right click rather
   than on the press, which would open it at the start of every right drag; and a
   scroll zooms as a browser's wheel zooms the web app's globe (`ScrollZoom`). The
-  trackpad's pinch and twist are the iPhone's. The Spacecraft tab's model zooms by the scroll too
-  (`WheelZoomingView` in `SatelliteModelView.swift`), as the web app's does
-  with a mouse: SwiftUI has no wheel gesture. The globe takes the keyboard
+  trackpad's pinch and twist are the iPhone's. The Spacecraft tab's model
+  zooms by the scroll too (`WheelZoomingView` in `SatelliteModelView.swift`), as
+  the web app's does with a mouse: SwiftUI has no wheel gesture. The globe takes the keyboard
   wherever no field has it, and back from a field that closes (the window's
   first responder, watched): the arrows move it, + and - zoom, the space bar
   plays or pauses the clock, and Escape shows the UI, else closes the panel,

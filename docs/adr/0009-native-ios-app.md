@@ -204,6 +204,9 @@ it off.
   depends on `tile.openstreetmap.org`, and Esri's terms for published apps were
   not worth checking for a second satellite basemap.
 - MSAA and the scene effects in the Graphics panel, WebVR and the embed mode
+- The Graphics panel's "Render only on change": the app always renders only
+  on a change, except while the FPS overlay or the benchmark measures
+  (`GraphicsPanel.swift`)
 - The Tycho star map
 
 These come later: a Live Activity for a pass. The 2D view mode, once among them,

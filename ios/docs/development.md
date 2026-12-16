@@ -13,7 +13,9 @@ Run `pnpm ci` at the repository root to install the web dependencies.
 `make check` in `ios/` runs Swift lint, package tests, offline Store script
 tests and the web parity check. It compiles the iOS app and UI tests for a
 generic simulator and builds the Mac app. It needs no simulator or Store
-credentials. GitHub Actions uses this command. Xcode Cloud runs the UI tests.
+credentials. GitHub Actions uses this command. No CI runs the UI tests:
+Xcode Cloud only archives both platforms for TestFlight, so run `make test`
+before a release.
 
 `make test-kit` runs the package tests on macOS. `make test-ios` runs the
 simulator suites in `satvisUITests/`. `make test` runs both in that order.
