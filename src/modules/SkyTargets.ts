@@ -7,6 +7,7 @@
 import { Cartesian2, Cartesian3, Math as CesiumMath, JulianDate, Matrix3, Ray } from "@cesium/core";
 import { type Scene, SceneTransforms } from "@cesium/engine";
 
+import { GridPositionProperty } from "@/modules/util/GridPositionProperty";
 import { inEarthShadow, sunDirection, type Visibility, visibility } from "@/modules/util/visibility";
 
 import type { SatelliteComponentCollection } from "./SatelliteComponentCollection";
@@ -75,13 +76,87 @@ const MIN_TARGET_ELEVATION = -5;
 /** The sine of MIN_TARGET_ELEVATION, against which `aboveTargetCutoff` compares. */
 const SIN_MIN_TARGET_ELEVATION = Math.sin(CesiumMath.toRadians(MIN_TARGET_ELEVATION));
 
-/** Whether `target` stands at MIN_TARGET_ELEVATION or higher, without the look angles' trigonometry. */
-function aboveTargetCutoff(frame: ObserverFrame, target: Cartesian3): boolean {
+/**
+ * Metres `target` stands above the cone at MIN_TARGET_ELEVATION, negative below it, without
+ * the look angles' trigonometry. It changes no faster than the target's speed times
+ * 1 - SIN_MIN_TARGET_ELEVATION.
+ */
+function heightOverTargetCutoff(frame: ObserverFrame, target: Cartesian3): number {
   const delta = Cartesian3.subtract(target, frame.position, deltaScratch);
   // The third row of the column-major fixedToEnu: up, in the fixed frame.
   const { fixedToEnu } = frame;
   const up = fixedToEnu[2]! * delta.x + fixedToEnu[5]! * delta.y + fixedToEnu[8]! * delta.z;
-  return up >= SIN_MIN_TARGET_ELEVATION * Cartesian3.magnitude(delta);
+  return up - SIN_MIN_TARGET_ELEVATION * Cartesian3.magnitude(delta);
+}
+
+/**
+ * For how long a sunk satellite cannot reach MIN_TARGET_ELEVATION: seconds either side of
+ * `at`, while its samples stay at `revision`. A clock jump past the window is read from the
+ * end sample held until the refill, so a refill must undo it.
+ */
+interface Sunk {
+  at: JulianDate;
+  seconds: number;
+  samples: GridPositionProperty;
+  revision: number;
+}
+
+/**
+ * The satellites so far under MIN_TARGET_ELEVATION that they cannot reach it for a while,
+ * which the sky view neither looks for nor moves: the ground hides them. Nine in ten of all
+ * active are, and their positions alone took half of a frame's CPU.
+ */
+export class SunkSatellites {
+  /** The observer the heights were measured from. */
+  #frame: ObserverFrame | undefined;
+
+  readonly #sunk = new Map<SatelliteComponentCollection, Sunk>();
+
+  /** Forgets every satellite when the observer is no longer at `frame`. */
+  observeFrom(frame: ObserverFrame): void {
+    if (frame !== this.#frame) {
+      this.#frame = frame;
+      this.#sunk.clear();
+    }
+  }
+
+  /** Whether `sat` was found too far under the cutoff to reach it by `time`, in either direction of time. */
+  holds(sat: SatelliteComponentCollection, time: JulianDate): boolean {
+    const sunk = this.#sunk.get(sat);
+    return sunk !== undefined && sunk.samples.revision === sunk.revision && Math.abs(JulianDate.secondsDifference(time, sunk.at)) < sunk.seconds;
+  }
+
+  /**
+   * Records `sat` `depth` metres under the cutoff at `time`; false if it was already. Only
+   * a position from the grid is held: no other says when it changes.
+   */
+  sink(sat: SatelliteComponentCollection, depth: number, time: JulianDate): boolean {
+    const samples = sat.props.trajectory.entityPosition;
+    if (!(samples instanceof GridPositionProperty)) {
+      return true;
+    }
+    const seconds = depth / (sat.props.orbit.maxFixedSpeedKmS * 1000 * (1 - SIN_MIN_TARGET_ELEVATION));
+    const sunk = this.#sunk.get(sat);
+    if (sunk) {
+      JulianDate.clone(time, sunk.at);
+      sunk.seconds = seconds;
+      sunk.samples = samples;
+      sunk.revision = samples.revision;
+      return false;
+    }
+    this.#sunk.set(sat, { at: JulianDate.clone(time), seconds, samples, revision: samples.revision });
+    return true;
+  }
+
+  /** Forgets `sat`, which may now be a target; true if it had sunk. */
+  rise(sat: SatelliteComponentCollection): boolean {
+    return this.#sunk.delete(sat);
+  }
+
+  clear(): void {
+    this.#frame = undefined;
+    this.#sunk.clear();
+  }
 }
 
 /** Where a direction from the observer lands on screen, in CSS pixels. */
@@ -93,20 +168,38 @@ export function directionToWindow(scene: Scene, frame: ObserverFrame, azimuth: n
  * Positions come from the entity's sampled property, so a target is where Cesium draws it.
  * Only a target above the horizon is projected: none below can be locked (`nearestTarget`).
  * A satellite under MIN_TARGET_ELEVATION is none: nine in ten of all active, whose look
- * angles and visibility took 8.7 ms of a 21 ms frame in Chromium.
+ * angles and visibility took 8.7 ms of a 21 ms frame in Chromium. With `sunk`, one that
+ * cannot have reached it since it was last found under it is not even positioned, and
+ * `onSink` hears of each newly found under it.
  */
-export function skyTargets(scene: Scene, frame: ObserverFrame, satellites: readonly SatelliteComponentCollection[], time: JulianDate): SkyTarget[] {
+export function skyTargets(
+  scene: Scene,
+  frame: ObserverFrame,
+  satellites: readonly SatelliteComponentCollection[],
+  time: JulianDate,
+  sunk?: SunkSatellites,
+  onSink?: (sat: SatelliteComponentCollection) => void,
+): SkyTarget[] {
   const sun = sunDirection(JulianDate.toDate(time).getTime(), new Cartesian3());
   const elevationOfSun = sunElevation(frame, sun);
   const targets: SkyTarget[] = [];
+  sunk?.observeFrom(frame);
   for (const sat of satellites) {
+    if (sunk?.holds(sat, time)) {
+      continue;
+    }
     const position = sat.props.trajectory.position(time);
     if (!position) {
       continue;
     }
-    if (!aboveTargetCutoff(frame, position)) {
+    const height = heightOverTargetCutoff(frame, position);
+    if (height < 0) {
+      if (sunk?.sink(sat, -height, time)) {
+        onSink?.(sat);
+      }
       continue;
     }
+    sunk?.rise(sat);
     const angles = lookAngles(frame, position);
     targets.push({
       ...angles,

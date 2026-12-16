@@ -65,6 +65,9 @@ export class GridPositionProperty {
   /** `radiusRange`, kept until the samples change. */
   #radii: readonly [nearest: number, farthest: number] | undefined;
 
+  /** Counts changes to the samples. */
+  #revision = 0;
+
   constructor(referenceFrame: ReferenceFrame = ReferenceFrame.FIXED) {
     this.#frame = referenceFrame;
   }
@@ -79,6 +82,11 @@ export class GridPositionProperty {
 
   get definitionChanged(): Event {
     return this._definitionChanged;
+  }
+
+  /** Changes whenever the samples do, so a reader can keep what it derived from them until then. */
+  get revision(): number {
+    return this.#revision;
   }
 
   get length(): number {
@@ -125,6 +133,7 @@ export class GridPositionProperty {
     this.#firstIndex = 0;
     this.#count = 0;
     this.#radii = undefined;
+    this.#revision += 1;
     this._definitionChanged.raiseEvent(this);
   }
 
@@ -135,6 +144,7 @@ export class GridPositionProperty {
     this.#stepSeconds = 0;
     this.#positions = new Float64Array(0);
     this.#radii = undefined;
+    this.#revision += 1;
     this._definitionChanged.raiseEvent(this);
   }
 
@@ -149,6 +159,7 @@ export class GridPositionProperty {
       return true;
     }
     this.#radii = undefined;
+    this.#revision += 1;
     if (this.#count === 0) {
       this.#firstIndex = gridIndex;
       this.#ensure(incoming);
@@ -192,6 +203,7 @@ export class GridPositionProperty {
       return;
     }
     this.#radii = undefined;
+    this.#revision += 1;
     if (drop >= this.#count) {
       this.#firstIndex = gridIndex;
       this.#count = 0;
@@ -205,6 +217,7 @@ export class GridPositionProperty {
   dropAfter(gridIndex: number): void {
     const keep = gridIndex - this.#firstIndex + 1;
     this.#radii = undefined;
+    this.#revision += 1;
     if (keep < 0) {
       this.#count = 0;
       return;

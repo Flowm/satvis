@@ -17,7 +17,7 @@ import type { SatelliteManager } from "./SatelliteManager";
 import type { Observer } from "./skyGeometry";
 import { type GestureIntent, lookAfterDrag, SkyGestures } from "./skyGestures";
 import { SkyMovement } from "./SkyMovement";
-import { groundHides, nearestTarget, type SkyTarget, skyTargets } from "./SkyTargets";
+import { groundHides, nearestTarget, SunkSatellites, type SkyTarget, skyTargets } from "./SkyTargets";
 import type { SkyView } from "./SkyView";
 
 /** In CSS pixels. */
@@ -63,6 +63,9 @@ export class SkyInteraction {
 
   /** Every satellite given a sky appearance, so `stop` can restore them all. */
   readonly #styled = new Set<SatelliteComponentCollection>();
+
+  /** Hidden: the ground hides them, and a hidden point is not moved each frame. */
+  readonly #sunk = new SunkSatellites();
 
   readonly movement: SkyMovement;
 
@@ -163,6 +166,7 @@ export class SkyInteraction {
     this.#gestures.reset();
     this.#targets = [];
     this.#locked = undefined;
+    this.#sunk.clear();
     for (const sat of this.#styled) {
       sat.skyAppearance = "normal";
     }
@@ -181,7 +185,7 @@ export class SkyInteraction {
     if (!skyView.active || !frame) {
       return;
     }
-    this.#targets = skyTargets(scene, frame, sats.activeSatellites, time);
+    this.#targets = skyTargets(scene, frame, sats.activeSatellites, time, this.#sunk, this.#hideSunk);
     for (const target of this.#targets) {
       target.sat.skyAppearance = this.#appearance(target);
       this.#styled.add(target.sat);
@@ -190,6 +194,11 @@ export class SkyInteraction {
     const lockable = this.#unseen === "hide" ? this.#targets.filter((target) => target.visibility === "visible") : this.#targets;
     this.#locked = nearestTarget(lockable, this.#center(), CAPTURE_RADIUS, (target) => groundHides(scene, frame, target.position));
   }
+
+  #hideSunk = (sat: SatelliteComponentCollection): void => {
+    sat.skyAppearance = "hidden";
+    this.#styled.add(sat);
+  };
 
   /** Daylight dims every satellite alike, so it dims less than a dark sky (`PALETTES`). */
   #appearance(target: SkyTarget): SkyAppearance {

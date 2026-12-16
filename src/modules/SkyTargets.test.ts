@@ -1,10 +1,12 @@
-import { Cartesian2, Cartesian3, Math as CesiumMath } from "@cesium/core";
+import { Cartesian2, Cartesian3, Math as CesiumMath, JulianDate } from "@cesium/core";
 import { describe, expect, test } from "vitest";
 
+import { GridPositionProperty } from "@/modules/util/GridPositionProperty";
 import { sunDirection } from "@/modules/util/visibility";
 
+import type { SatelliteComponentCollection } from "./SatelliteComponentCollection";
 import { observerFrame } from "./skyGeometry";
-import { directionToWorld, lookAngles, nearestTarget, type SkyTarget, sunElevation } from "./SkyTargets";
+import { directionToWorld, lookAngles, nearestTarget, type SkyTarget, SunkSatellites, sunElevation } from "./SkyTargets";
 
 const MUNICH = { lat: 48.14, lon: 11.58 };
 const frameAt = (lat: number, lon: number, height = 2) => observerFrame(Cartesian3.fromDegrees(lon, lat, height));
@@ -160,5 +162,48 @@ describe("observerFrame", () => {
     expect(Cartesian3.dot(rows[1] as Cartesian3, rows[2] as Cartesian3)).toBeCloseTo(0, 12);
     // Up at the observer points away from the geocentre.
     expect(CesiumMath.toDegrees(Cartesian3.angleBetween(rows[2] as Cartesian3, frameAt(MUNICH.lat, MUNICH.lon).position))).toBeLessThan(0.3);
+  });
+});
+
+describe("SunkSatellites", () => {
+  const frame = frameAt(MUNICH.lat, MUNICH.lon);
+  const samples = new GridPositionProperty();
+  /** 8 km/s at most, in the fixed frame. */
+  const sat = { props: { orbit: { maxFixedSpeedKmS: 8 }, trajectory: { entityPosition: samples } } } as unknown as SatelliteComponentCollection;
+  const start = JulianDate.fromIso8601("2026-10-05T12:00:00Z");
+  const at = (seconds: number) => JulianDate.addSeconds(start, seconds, new JulianDate());
+
+  test("holds a satellite for as long as it could take to climb to the cutoff, either way in time", () => {
+    const sunk = new SunkSatellites();
+    sunk.observeFrom(frame);
+    // 8,000 km under the cone climbs to it in no less than 8,000 / (8 * 1.087) s.
+    expect(sunk.sink(sat, 8_000_000, start)).toBe(true);
+    expect(sunk.holds(sat, at(900))).toBe(true);
+    expect(sunk.holds(sat, at(-900))).toBe(true);
+    expect(sunk.holds(sat, at(925))).toBe(false);
+    // Found under it again: no news.
+    expect(sunk.sink(sat, 8_000_000, at(925))).toBe(false);
+    expect(sunk.holds(sat, at(1800))).toBe(true);
+  });
+
+  test("forgets a satellite that rose, and every satellite when the observer moves", () => {
+    const sunk = new SunkSatellites();
+    sunk.observeFrom(frame);
+    sunk.sink(sat, 8_000_000, start);
+    expect(sunk.rise(sat)).toBe(true);
+    expect(sunk.holds(sat, start)).toBe(false);
+    sunk.sink(sat, 8_000_000, start);
+    sunk.observeFrom(frame);
+    expect(sunk.holds(sat, start)).toBe(true);
+    sunk.observeFrom(frameAt(MUNICH.lat + 1, MUNICH.lon));
+    expect(sunk.holds(sat, start)).toBe(false);
+  });
+
+  test("forgets a satellite whose samples changed: after a clock jump, it was measured at the end sample held", () => {
+    const sunk = new SunkSatellites();
+    sunk.observeFrom(frame);
+    sunk.sink(sat, 8_000_000, start);
+    samples.reset(Date.UTC(2026, 9, 5), 60);
+    expect(sunk.holds(sat, start)).toBe(false);
   });
 });
