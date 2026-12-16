@@ -5,6 +5,7 @@ import type { SwathExtents } from "@/config/satelliteMetadata";
 
 import type { GpRecord } from "./gp";
 import { runPassCommand, type PassCommand, type PassRequest, type PassResponse, type PassStation, type WorkerPass } from "./passWorker";
+import { poolSize } from "./sampleSource";
 import { addWorkerTime } from "./workerTime";
 
 export type { PassStation, WorkerPass };
@@ -46,8 +47,15 @@ interface Pending {
   command: PassCommand;
 }
 
+/**
+ * A pool, as the sampler's: predicting is pure, so any worker takes any batch. One worker
+ * took 10 s for a station's passes over 3,000 satellites, nearly 3.4 ms each.
+ */
 export class WorkerPassSource implements PassSource {
-  #worker: Worker | undefined;
+  #workers: Worker[] = [];
+
+  /** The worker the next batch goes to. */
+  #nextWorker = 0;
 
   #broken = false;
 
@@ -58,23 +66,6 @@ export class WorkerPassSource implements PassSource {
   #flushScheduled = false;
 
   #inFlight = new Map<number, Pending[]>();
-
-  constructor() {
-    if (typeof Worker !== "function") {
-      this.#giveUp("this environment has no Worker");
-      return;
-    }
-    try {
-      this.#worker = new Worker(new URL("./passWorker.ts", import.meta.url), { type: "module" });
-      this.#worker.addEventListener("message", (event: MessageEvent<PassResponse>) => {
-        addWorkerTime(event.data.workMs);
-        this.#accept(event.data);
-      });
-      this.#worker.addEventListener("error", (event) => this.#giveUp(event.message || "worker error"));
-    } catch (error) {
-      this.#giveUp(error instanceof Error ? error.message : String(error));
-    }
-  }
 
   predictorFor(name: string, record: GpRecord): PassPredictorSource {
     return {
@@ -104,10 +95,34 @@ export class WorkerPassSource implements PassSource {
     });
   }
 
+  /** Started by the first prediction, which needs a ground station: until then the pool would sit idle, each worker holding satellite.js. */
+  #start(): void {
+    if (typeof Worker !== "function") {
+      this.#giveUp("this environment has no Worker");
+      return;
+    }
+    try {
+      for (let index = 0; index < poolSize(); index += 1) {
+        const worker = new Worker(new URL("./passWorker.ts", import.meta.url), { type: "module" });
+        worker.addEventListener("message", (event: MessageEvent<PassResponse>) => {
+          addWorkerTime(event.data.workMs);
+          this.#accept(event.data);
+        });
+        worker.addEventListener("error", (event) => this.#giveUp(event.message || "worker error"));
+        this.#workers.push(worker);
+      }
+    } catch (error) {
+      this.#giveUp(error instanceof Error ? error.message : String(error));
+    }
+  }
+
   #flush(): void {
+    if (this.#workers.length === 0 && !this.#broken) {
+      this.#start();
+    }
     const queued = this.#queued;
     this.#queued = [];
-    if (queued.length === 0 || !this.#worker) {
+    if (queued.length === 0 || this.#workers.length === 0) {
       return;
     }
     for (let offset = 0; offset < queued.length; offset += MAX_COMMANDS_PER_MESSAGE) {
@@ -115,9 +130,11 @@ export class WorkerPassSource implements PassSource {
       const batchId = this.#nextBatchId++;
       const commands = pending.map((item) => item.command);
       this.#inFlight.set(batchId, pending);
+      const worker = this.#workers[this.#nextWorker]!;
+      this.#nextWorker = (this.#nextWorker + 1) % this.#workers.length;
       // A transfer list, not a target origin — see sampleSource.
       // eslint-disable-next-line unicorn/require-post-message-target-origin
-      this.#worker.postMessage({ batchId, commands } satisfies PassRequest);
+      worker.postMessage({ batchId, commands } satisfies PassRequest);
     }
   }
 
@@ -139,8 +156,8 @@ export class WorkerPassSource implements PassSource {
     }
     this.#broken = true;
     console.error(`Pass prediction worker unavailable (${reason}); pass tables will stay empty`);
-    this.#worker?.terminate();
-    this.#worker = undefined;
+    this.#workers.forEach((worker) => worker.terminate());
+    this.#workers = [];
     for (const pending of this.#inFlight.values()) {
       for (const item of pending) {
         item.resolve(undefined);

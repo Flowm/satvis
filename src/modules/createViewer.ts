@@ -3,11 +3,11 @@
 import { DataSourceDisplay, GeometryVisualizer, LabelVisualizer, PathVisualizer, PointVisualizer, PolylineVisualizer, Tonemapper } from "@cesium/engine";
 import { Viewer } from "@cesium/widgets";
 
+import { ConstantStyleLabelVisualizer } from "@/modules/util/ConstantStyleLabelVisualizer";
 import { ConstantStylePointVisualizer } from "@/modules/util/ConstantStylePointVisualizer";
 import { DeviceDetect } from "@/modules/util/DeviceDetect";
 import { geometryVisualizer } from "@/modules/util/geometryVisualizer";
 import { MapPathVisualizer } from "@/modules/util/MapPathVisualizer";
-import { indexVisualizerItems } from "@/modules/util/visualizerItems";
 
 /**
  * No `animation` or `timeline` widget: `ClockDeck.vue` replaces both.
@@ -124,8 +124,8 @@ function useSatelliteVisualizers(): void {
         return new MapPathVisualizer(scene, dataSource.entities);
       }
       if (visualizer instanceof LabelVisualizer) {
-        indexVisualizerItems(visualizer);
-        return visualizer;
+        visualizer.destroy();
+        return new ConstantStyleLabelVisualizer(cluster, dataSource.entities);
       }
       if (visualizer instanceof PointVisualizer) {
         visualizer.destroy();

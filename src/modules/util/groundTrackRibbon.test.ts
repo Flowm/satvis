@@ -2,6 +2,7 @@ import { Cartesian3, Cartographic, Ellipsoid, Math as CesiumMath } from "@cesium
 import { describe, expect, test } from "vitest";
 
 import { groundTrackRibbon, RIBBON_EDGE_METERS, RIBBON_HEIGHT_METERS, TRACK_SECONDS_ATTRIBUTE } from "./groundTrackRibbon";
+import { referenceRibbonVertices } from "./groundTrackRibbon.reference";
 
 /** A satellite flying north along the prime meridian at 400 km, a sample every 60 s. */
 function northbound(samples: number): { seconds: number[]; positions: Cartesian3[] } {
@@ -58,5 +59,36 @@ describe("groundTrackRibbon", () => {
     const second = Cartesian3.unpack(values as unknown as number[], 3);
     // The limit holds on the ground; 3 km up the same angle spans 0.05% more.
     expect(Cartesian3.distance(first, second)).toBeLessThanOrEqual(RIBBON_EDGE_METERS * 1.001);
+  });
+
+  test("cuts the vertices Cesium's helpers cut, within a micrometre, inside its bounding sphere", () => {
+    let seed = 7;
+    const random = () => (seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648) / 2_147_483_648;
+    for (let trial = 0; trial < 300; trial += 1) {
+      const inclination = random() * Math.PI;
+      const node = random() * 2 * Math.PI;
+      const radius = Ellipsoid.WGS84.maximumRadius + 300_000 + random() * 30_000_000;
+      const count = 2 + Math.floor(random() * 60);
+      const seconds = Array.from({ length: count }, (_, index) => index * 60);
+      const positions = seconds.map((_, index) => {
+        const x = Math.cos(index * 0.05);
+        const y = Math.sin(index * 0.05) * Math.cos(inclination);
+        const z = Math.sin(index * 0.05) * Math.sin(inclination);
+        return new Cartesian3(radius * (x * Math.cos(node) - y * Math.sin(node)), radius * (x * Math.sin(node) + y * Math.cos(node)), radius * z);
+      });
+      const swath = { starboardMeters: random() * 800_000, portMeters: random() * 800_000 };
+      const expected = referenceRibbonVertices(seconds, positions, swath);
+      const geometry = groundTrackRibbon(seconds, positions, swath)!;
+      const values = geometry.attributes.position!.values as Float64Array;
+      expect(values.length).toBe(expected.positions.length);
+      for (const [index, value] of values.entries()) {
+        expect(Math.abs(value - expected.positions[index]!)).toBeLessThan(1e-6);
+      }
+      expect(Array.from(vertices(geometry).seconds)).toEqual(Array.from(new Float32Array(expected.seconds)));
+      const sphere = geometry.boundingSphere!;
+      for (let at = 0; at < values.length; at += 3) {
+        expect(Cartesian3.distance(Cartesian3.unpack(values as unknown as number[], at), sphere.center)).toBeLessThanOrEqual(sphere.radius + 1e-6);
+      }
+    }
   });
 });

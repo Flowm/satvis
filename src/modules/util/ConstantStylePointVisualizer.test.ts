@@ -97,4 +97,21 @@ describe("ConstantStylePointVisualizer", () => {
     expect(ours.drawn().toggled).toBeUndefined();
     expect(ours.drawn().plain?.pixelSize).toBe(6);
   });
+
+  test("leaves a point that has not moved clean, as its setter would", () => {
+    const { visualizer, drawn } = world(ConstantStylePointVisualizer);
+    visualizer.update(at(1));
+    visualizer.update(at(2));
+    const collection = (visualizer as unknown as { _cluster: { _pointCollection: { _pointPrimitivesToUpdateIndex: number; _pointPrimitives: { _dirty: boolean }[] } } })._cluster
+      ._pointCollection;
+    // Nothing draws here, so the dirty points stay queued; clear them as an update would.
+    collection._pointPrimitivesToUpdateIndex = 0;
+    collection._pointPrimitives.forEach((point) => (point._dirty = false));
+
+    visualizer.update(at(2));
+    expect(collection._pointPrimitivesToUpdateIndex).toBe(0);
+    visualizer.update(at(3));
+    expect(collection._pointPrimitivesToUpdateIndex).toBeGreaterThan(0);
+    expect(drawn().plain?.position.y).toBe(3000);
+  });
 });

@@ -6,8 +6,8 @@
 // Measured in headless Chromium at 11,140 Starlink points: dataSourceDisplay.update spent
 // 92% in PointVisualizer and the property reads under it, 8% interpolating positions.
 
-import { Cartesian3, type JulianDate } from "@cesium/core";
-import { type Entity, type EntityCluster, type EntityCollection, HeightReference, type PointGraphics, type PointPrimitive, PointVisualizer, type Property } from "@cesium/engine";
+import { Cartesian3, JulianDate } from "@cesium/core";
+import { type Entity, type EntityCluster, type EntityCollection, HeightReference, type PointGraphics, PointPrimitive, PointVisualizer, type Property } from "@cesium/engine";
 
 import { indexVisualizerItems } from "./visualizerItems";
 
@@ -39,6 +39,43 @@ const STYLE_KEYS = [
   "_splitDirection",
 ] as const;
 
+/** The private fields of a point primitive that moving it writes. */
+interface PlacedPoint {
+  _position: Cartesian3;
+  _actualPosition: Cartesian3;
+  _dirty: boolean;
+  _pointPrimitiveCollection: { _updatePointPrimitive(point: PlacedPoint, property: number): void } | undefined;
+}
+
+/** Which of a point's properties changed, as its collection counts them; absent from Cesium's declarations. */
+const POSITION_INDEX = (PointPrimitive as unknown as { POSITION_INDEX: number }).POSITION_INDEX;
+
+/**
+ * Moves a point as its position setter does. The setter's `Cartesian3.equals` and `clone`
+ * serve every caller in Cesium, so their property reads are megamorphic, and reading
+ * the old position misses the cache: compare only when the time has not moved. In a
+ * frame at 12,000 moving points the update took 5.4 ms with the setter and 3.3 with this.
+ */
+function movePoint(point: PlacedPoint, position: Cartesian3, compare: boolean): void {
+  if (compare && Cartesian3.equals(point._position, position)) {
+    return;
+  }
+  const { x, y, z } = position;
+  const stored = point._position;
+  stored.x = x;
+  stored.y = y;
+  stored.z = z;
+  const actual = point._actualPosition;
+  actual.x = x;
+  actual.y = y;
+  actual.z = z;
+  const collection = point._pointPrimitiveCollection;
+  if (collection !== undefined) {
+    collection._updatePointPrimitive(point, POSITION_INDEX);
+    point._dirty = true;
+  }
+}
+
 /** Shared by every point: the primitive's position setter copies it. */
 const positionScratch = new Cartesian3();
 
@@ -58,6 +95,9 @@ export class ConstantStylePointVisualizer extends PointVisualizer {
 
   /** Points Cesium's update takes this tick, reused across ticks. */
   readonly #slow: Item[] = [];
+
+  /** The time of the last update: a point moves only with the time, or with a change to its entity. */
+  readonly #lastTime = new JulianDate();
 
   /** Draws the points of `collection`'s entities into `cluster`, as PointVisualizer does. */
   constructor(cluster: EntityCluster, collection: EntityCollection) {
@@ -88,6 +128,9 @@ export class ConstantStylePointVisualizer extends PointVisualizer {
     slow.length = 0;
     // Clustering hides and shows the points itself.
     const fast = !cluster.enabled;
+    // A position property refilled in place may move a point at a time already drawn.
+    const compare = JulianDate.equals(time, this.#lastTime);
+    JulianDate.clone(time, this.#lastTime);
     for (const item of all.values) {
       const pointPrimitive = item.pointPrimitive;
       if (!fast || !item.constantStyle || pointPrimitive === undefined) {
@@ -105,7 +148,7 @@ export class ConstantStylePointVisualizer extends PointVisualizer {
       if (!entity.position!.isConstant) {
         cluster._clusterDirty = true;
       }
-      pointPrimitive.position = position;
+      movePoint(pointPrimitive as unknown as PlacedPoint, position, compare);
     }
     if (slow.length > 0) {
       internals._items = { values: slow };

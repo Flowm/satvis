@@ -40,6 +40,12 @@ const GROWTH = 1.5;
 /** Changed slots this close are uploaded as one run, the unchanged ones between them included. */
 const RUN_GAP = 8;
 
+/** Points already packed as float32 x, y, z, and their farthest from the centre of the Earth in metres. */
+export interface PackedPoints {
+  points: Float32Array;
+  radius: number;
+}
+
 /** One line in a batch: its points in the batch's frame, packed as float32 x, y, z. */
 export class BatchedLine {
   /** The first POINTS_PER_SLOT - 1, so the slot's last point stays a break. */
@@ -48,8 +54,14 @@ export class BatchedLine {
   /** Distance of the farthest point from the centre of the Earth, metres. */
   readonly radius: number;
 
-  /** Packs `positions`, cut short past a slot. */
-  constructor(positions: readonly Cartesian3[]) {
+  /** Packs `positions`, cut short past a slot, or takes points packed so already. */
+  constructor(positions: readonly Cartesian3[] | PackedPoints) {
+    if (!Array.isArray(positions)) {
+      const packed = positions as PackedPoints;
+      this.points = packed.points.length > MAX_LINE_FLOATS ? packed.points.subarray(0, MAX_LINE_FLOATS) : packed.points;
+      this.radius = packed.radius;
+      return;
+    }
     const count = Math.min(positions.length, POINTS_PER_SLOT - 1);
     this.points = new Float32Array(count * 3);
     let radiusSquared = 0;
@@ -63,6 +75,9 @@ export class BatchedLine {
     this.radius = Math.sqrt(radiusSquared);
   }
 }
+
+/** The most floats a line keeps. */
+export const MAX_LINE_FLOATS = (POINTS_PER_SLOT - 1) * 3;
 
 /** Which slot each line has, and which slots changed. Cesium-free, so it is tested without WebGL. */
 export class LineSlots {

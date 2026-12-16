@@ -3,7 +3,7 @@ import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
 
 import type { SwathExtents } from "@/config/satelliteMetadata";
-import { formatFixed } from "@/modules/util/formats";
+import { formatFixed, formatLocale } from "@/modules/util/formats";
 import type { PassPredictorSource, WorkerPass } from "@/modules/util/passSource";
 
 import type { GroundStationPosition } from "./Orbit";
@@ -69,6 +69,9 @@ export class PassPredictor {
 
   passIntervals = new TimeIntervalCollection();
 
+  /** `passIntervals` as start and stop pairs of `secondsKey`, by start. */
+  #spans = new Float64Array(0);
+
   constructor(swath: SwathExtents, source: PassPredictorSource) {
     this.#swath = swath;
     this.#source = source;
@@ -131,6 +134,7 @@ export class PassPredictor {
     this.#passes = [];
     this.#generation += 1;
     this.passIntervals = new TimeIntervalCollection();
+    this.#spans = new Float64Array(0);
   }
 
   /**
@@ -174,8 +178,32 @@ export class PassPredictor {
       });
   }
 
+  /**
+   * Whether `time` falls in a pass, as `passIntervals.contains` has it. Every satellite's
+   * ground station link asks every frame, and walking the collection's intervals and
+   * their dates missed the cache: 2.2 ms a frame at 3,000 satellites.
+   */
+  inPass(time: JulianDate): boolean {
+    const spans = this.#spans;
+    const key = secondsKey(time);
+    let low = 0;
+    let high = spans.length / 2 - 1;
+    while (low <= high) {
+      const middle = (low + high) >> 1;
+      if (key < spans[middle * 2]!) {
+        high = middle - 1;
+      } else if (key > spans[middle * 2 + 1]!) {
+        low = middle + 1;
+      } else {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Without a TimeInterval: every satellite's ground station link asks it every frame. */
   #covers(time: JulianDate): boolean {
-    return this.#window !== undefined && TimeInterval.contains(new TimeInterval({ start: this.#window.start, stop: this.#window.stop }), time);
+    return this.#window !== undefined && JulianDate.lessThanOrEquals(this.#window.start, time) && JulianDate.lessThanOrEquals(time, this.#window.stop);
   }
 
   #apply(window: PassWindow, passes: Pass[]): void {
@@ -190,21 +218,63 @@ export class PassPredictor {
           }),
       ),
     );
+    const intervals = this.passIntervals;
+    this.#spans = new Float64Array(intervals.length * 2);
+    for (let index = 0; index < intervals.length; index += 1) {
+      const interval = intervals.get(index)!;
+      this.#spans[index * 2] = secondsKey(interval.start);
+      this.#spans[index * 2 + 1] = secondsKey(interval.stop);
+    }
     this.#listeners.forEach((listener) => listener());
   }
+}
+
+/** Orders as the dates do: TAI seconds, told apart to 30 microseconds. */
+function secondsKey(time: JulianDate): number {
+  return time.dayNumber * 86_400 + time.secondsOfDay;
 }
 
 export function stationPassesSettled(predictors: readonly PassPredictor[], time: JulianDate): boolean {
   return predictors.every((predictor) => predictor.settled(time));
 }
 
-/** Passes over the named station starting within `deltaHours`, sorted by start time. */
+/** The last `stationPasses` merge: the predictors' lists it read, and every pass over the station from them, by start. */
+let merged: { stationName: string; lists: readonly Pass[][]; passes: Pass[] } | undefined;
+
+/**
+ * Passes over the named station starting within `deltaHours`, sorted by start time. Runs
+ * every second while a station is selected, over every satellite's passes; the merge is
+ * kept until a predictor's list changes, which at 12,000 satellites took 75 ms of every
+ * second to redo.
+ */
 export function stationPasses(predictors: PassPredictor[], time: JulianDate, stationName: string, deltaHours = 48): Pass[] {
-  const timeDate = JulianDate.toDate(time);
-  return predictors
-    .flatMap((predictor) => predictor.passes(time))
-    .filter((pass) => dayjs(pass.start).diff(timeDate, "hours") < deltaHours && pass.groundStationName === stationName)
-    .toSorted((a, b) => a.start - b.start);
+  const before = JulianDate.toDate(time).getTime() + deltaHours * 3_600_000;
+  // Asked of every predictor each time: a read outside its window starts the next prediction.
+  const lists = predictors.map((predictor) => predictor.passes(time));
+  if (!merged || merged.stationName !== stationName || merged.lists.length !== lists.length || lists.some((list, index) => list !== merged!.lists[index])) {
+    const found: Pass[] = [];
+    for (const list of lists) {
+      for (const pass of list) {
+        if (pass.groundStationName === stationName) {
+          found.push(pass);
+        }
+      }
+    }
+    merged = { stationName, lists, passes: found.toSorted((a, b) => a.start - b.start) };
+  }
+  // By start, so the passes before the cut-off are a prefix.
+  const { passes } = merged;
+  let low = 0;
+  let high = passes.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (passes[middle]!.start < before) {
+      low = middle + 1;
+    } else {
+      high = middle;
+    }
+  }
+  return passes.slice(0, low);
 }
 
 /** Ongoing and upcoming passes, or all of them with `showPast`. */
@@ -212,8 +282,23 @@ export function filterPasses(passes: Pass[], time: JulianDate, showPast: boolean
   if (showPast) {
     return passes;
   }
-  const start = dayjs(JulianDate.toDate(time));
-  return passes.filter((pass) => dayjs(pass.end).isAfter(start));
+  const start = JulianDate.toDate(time).getTime();
+  return passes.filter((pass) => pass.end > start);
+}
+
+/** Two digits. */
+const twoDigits = (value: number): string => (value < 10 ? `0${value}` : String(value));
+
+/** "HH:mm:ss" in UTC, as dayjs formats it, at a ninth of the cost: a pass table formats two a row a second. */
+export function utcClock(epochMs: number): string {
+  const at = new Date(epochMs);
+  return `${twoDigits(at.getUTCHours())}:${twoDigits(at.getUTCMinutes())}:${twoDigits(at.getUTCSeconds())}`;
+}
+
+/** "MM-DD HH:mm:ss" in UTC; see `utcClock`. */
+export function utcDayClock(epochMs: number): string {
+  const at = new Date(epochMs);
+  return `${twoDigits(at.getUTCMonth() + 1)}-${twoDigits(at.getUTCDate())} ${utcClock(epochMs)}`;
 }
 
 /** "3 h 27 m", "42 s", "ongoing" or "ended": two units at most, so a distant countdown does not tick every second. */
@@ -264,31 +349,83 @@ export function passSummary(pass: Pass): string {
   return `${window} · ${formatFixed(pass.minDistance, 0)} km off track, swath ${formatFixed(pass.swathWidth, 0)} km`;
 }
 
-export function toPassRows(passes: Pass[], time: JulianDate, nameField: "name" | "groundStationName", mode: string): PassRow[] {
+/**
+ * Changes exactly when `formatCountdown`'s text does, without making the text: a station's
+ * table at 12,000 satellites has 120,000 rows, and most countdowns change once a minute or
+ * an hour.
+ */
+function countdownKey(nowMs: number, pass: Pass): number {
+  if (pass.end < nowMs) {
+    return -2;
+  }
+  if (pass.start <= nowMs) {
+    return -1;
+  }
+  const seconds = Math.floor((pass.start - nowMs) / 1000);
+  if (seconds < 3600) {
+    return seconds;
+  }
+  if (seconds < 86_400) {
+    return 3600 + Math.floor(seconds / 60);
+  }
+  return 1_000_000 + Math.floor(seconds / 3600);
+}
+
+/** The last table `toPassRows` made, and what for: the next, a second on, is mostly the same passes. */
+let lastRows: { passes: readonly Pass[]; rows: PassRow[]; countdownKeys: Float64Array; nameField: string; mode: string; locale: string } | undefined;
+
+function passRow(pass: Pass, countdown: string, nameField: "name" | "groundStationName", mode: string): PassRow {
+  let primary: string;
+  let secondary: string;
+  if (mode === "swath" && "minDistance" in pass) {
+    primary = `${formatFixed(pass.minDistance, 1)}km`;
+    secondary = `${formatFixed(pass.swathWidth, 0)}km`;
+  } else if ("maxElevation" in pass) {
+    primary = `${formatFixed(pass.maxElevation, 0)}°`;
+    secondary = `${formatFixed(pass.azimuthApex, 2)}°`;
+  } else {
+    primary = "";
+    secondary = "";
+  }
+  const name = pass[nameField] ?? "";
+  return {
+    key: `${name}-${pass.start}-${pass.end}`,
+    name,
+    countdown,
+    startLabel: utcDayClock(pass.start),
+    endLabel: utcClock(pass.end),
+    primary,
+    secondary,
+    startMs: pass.start,
+  };
+}
+
+/** Rows of the last call's passes are carried over, remade only where the countdown changed. Both lists by start, as the tables are. */
+export function toPassRows(passes: readonly Pass[], time: JulianDate, nameField: "name" | "groundStationName", mode: string): PassRow[] {
   const nowMs = JulianDate.toDate(time).getTime();
-  return passes.map((pass) => {
-    let primary: string;
-    let secondary: string;
-    if (mode === "swath" && "minDistance" in pass) {
-      primary = `${formatFixed(pass.minDistance, 1)}km`;
-      secondary = `${formatFixed(pass.swathWidth, 0)}km`;
-    } else if ("maxElevation" in pass) {
-      primary = `${formatFixed(pass.maxElevation, 0)}°`;
-      secondary = `${formatFixed(pass.azimuthApex, 2)}°`;
-    } else {
-      primary = "";
-      secondary = "";
+  const locale = formatLocale();
+  const last = lastRows?.nameField === nameField && lastRows.mode === mode && lastRows.locale === locale ? lastRows : undefined;
+  const rows: PassRow[] = [];
+  const countdownKeys = new Float64Array(passes.length);
+  let carried = 0;
+  for (let index = 0; index < passes.length; index += 1) {
+    const pass = passes[index]!;
+    const key = countdownKey(nowMs, pass);
+    countdownKeys[index] = key;
+    if (last) {
+      const before = last.passes;
+      while (carried < before.length && before[carried] !== pass && before[carried]!.start <= pass.start) {
+        carried += 1;
+      }
+      if (before[carried] === pass) {
+        const row = last.rows[carried]!;
+        rows.push(last.countdownKeys[carried] === key ? row : { ...row, countdown: formatCountdown(nowMs, pass) });
+        carried += 1;
+        continue;
+      }
     }
-    const name = pass[nameField] ?? "";
-    return {
-      key: `${name}-${pass.start}-${pass.end}`,
-      name,
-      countdown: formatCountdown(nowMs, pass),
-      startLabel: dayjs.utc(pass.start).format("MM-DD HH:mm:ss"),
-      endLabel: dayjs.utc(pass.end).format("HH:mm:ss"),
-      primary,
-      secondary,
-      startMs: pass.start,
-    };
-  });
+    rows.push(passRow(pass, formatCountdown(nowMs, pass), nameField, mode));
+  }
+  lastRows = { passes, rows, countdownKeys, nameField, mode, locale };
+  return rows;
 }

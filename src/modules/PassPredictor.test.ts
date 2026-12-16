@@ -2,10 +2,24 @@ import { JulianDate } from "@cesium/core";
 import dayjs from "dayjs";
 import { describe, expect, test } from "vitest";
 
+import { setFormatLocale } from "@/modules/util/formats";
 import { parseGpPayload, type GpRecord } from "@/modules/util/gp";
 import { InlinePassSource, type PassPredictorSource, type PassQuery } from "@/modules/util/passSource";
 
-import { PassPredictor, filterPasses, formatCountdown, passMinutes, passQuality, passSummary, stationPasses, toPassRows, type GroundStation, type Pass } from "./PassPredictor";
+import {
+  PassPredictor,
+  filterPasses,
+  formatCountdown,
+  passMinutes,
+  passQuality,
+  passSummary,
+  stationPasses,
+  toPassRows,
+  utcClock,
+  utcDayClock,
+  type GroundStation,
+  type Pass,
+} from "./PassPredictor";
 
 const T0 = Date.UTC(2026, 6, 1, 12, 0, 0); // 2026-07-01T12:00:00Z
 const NOW = JulianDate.fromDate(new Date(T0));
@@ -90,6 +104,18 @@ describe("PassPredictor", () => {
     expect(passes.every((pass) => pass.groundStationName === "Munich")).toBe(true);
     expect(passes.every((pass) => pass.name === "ISS")).toBe(true);
     expect(predictor.passIntervals.length).toBe(passes.length);
+  });
+
+  test("tells a time in a pass as the intervals do", async () => {
+    const { predictor } = issPredictor();
+    predictor.groundStations = [MUNICH];
+    const passes = await passesAt(predictor, EPOCH_TIME);
+    const probes = passes.flatMap((pass) => [pass.start - 1000, pass.start, (pass.start + pass.end) / 2, pass.end, pass.end + 1000]);
+    for (const ms of probes) {
+      const time = JulianDate.fromDate(new Date(ms));
+      expect(predictor.inPass(time), new Date(ms).toISOString()).toBe(predictor.passIntervals.contains(time));
+    }
+    expect(probes.filter((ms) => predictor.inPass(JulianDate.fromDate(new Date(ms))))).toHaveLength(passes.length * 3);
   });
 
   test("a read before the answer lands is empty rather than blocking", async () => {
@@ -216,6 +242,29 @@ describe("stationPasses", () => {
     const startLimit = JulianDate.toDate(EPOCH_TIME).getTime() + 2 * HOUR;
     expect(horizon.every((pass) => pass.start < startLimit)).toBe(true);
   });
+
+  test("answers from the last merge until a predictor's passes change", async () => {
+    const { predictor: first } = issPredictor();
+    const { predictor: second } = issPredictor();
+    first.groundStations = [MUNICH, VIENNA];
+    second.groundStations = [MUNICH];
+    await passesAt(first, EPOCH_TIME);
+    await passesAt(second, EPOCH_TIME);
+    const naive = (hours: number) => {
+      const before = JulianDate.toDate(EPOCH_TIME).getTime() + hours * HOUR;
+      return [first, second]
+        .flatMap((predictor) => predictor.passes(EPOCH_TIME))
+        .filter((pass) => pass.groundStationName === "Munich" && pass.start < before)
+        .toSorted((a, b) => a.start - b.start);
+    };
+    for (const hours of [0, 1, 12, 48, 200]) {
+      expect(stationPasses([first, second], EPOCH_TIME, "Munich", hours)).toEqual(naive(hours));
+    }
+    // A new answer replaces the list, which the next call merges.
+    second.groundStations = [];
+    expect(stationPasses([first, second], EPOCH_TIME, "Munich")).toEqual(naive(48));
+    expect(stationPasses([first, second], EPOCH_TIME, "Vienna").every((pass) => pass.groundStationName === "Vienna")).toBe(true);
+  });
 });
 
 describe("filterPasses", () => {
@@ -243,6 +292,15 @@ describe("filterPasses", () => {
   test("keeps every pass when past passes are shown", () => {
     const passes = [elevationPass(-2 * HOUR, -1 * HOUR), elevationPass(-5 * MIN, 5 * MIN), elevationPass(1 * HOUR, 2 * HOUR)];
     expect(filterPasses(passes, NOW, true)).toHaveLength(3);
+  });
+});
+
+describe("utcClock and utcDayClock", () => {
+  test("write what dayjs writes, in UTC", () => {
+    for (const ms of [Date.UTC(2026, 0, 1), Date.UTC(2026, 11, 31, 23, 59, 59, 999), Date.UTC(2026, 6, 4, 9, 5, 7, 500), 1_789_012_345_678]) {
+      expect(utcClock(ms)).toBe(dayjs.utc(ms).format("HH:mm:ss"));
+      expect(utcDayClock(ms)).toBe(dayjs.utc(ms).format("MM-DD HH:mm:ss"));
+    }
   });
 });
 
@@ -320,5 +378,45 @@ describe("toPassRows", () => {
     const [row] = toPassRows([elevationPass(1 * HOUR, 2 * HOUR)], NOW, "name", "swath");
     expect(row!.primary).toBe("57°");
     expect(row!.secondary).toBe("123.46°");
+  });
+
+  test("keeps a pass's row while only time passes, and remakes it for what else changes", () => {
+    // "2 h 0 m" for the first minute.
+    const pass = swathPass(2 * HOUR + 30_000, 2 * HOUR + 10 * MIN);
+    const [first] = toPassRows([pass], NOW, "name", "swath");
+    const [sameMinute] = toPassRows([pass], JulianDate.addSeconds(NOW, 1, new JulianDate()), "name", "swath");
+    expect(sameMinute).toBe(first);
+    const [nextMinute] = toPassRows([pass], JulianDate.addSeconds(NOW, 60, new JulianDate()), "name", "swath");
+    expect(nextMinute!.countdown).not.toBe(first!.countdown);
+    expect(nextMinute!.primary).toBe(first!.primary);
+    expect(toPassRows([pass], NOW, "groundStationName", "swath")[0]!.name).toBe("Munich");
+    expect(toPassRows([pass], NOW, "name", "elevation")[0]!.primary).not.toBe(first!.primary);
+    setFormatLocale("en-DE");
+    try {
+      expect(toPassRows([pass], NOW, "name", "swath")[0]!.secondary).toBe("1.235km");
+    } finally {
+      setFormatLocale("en-US");
+    }
+  });
+
+  test("carries rows over to the next list of mostly the same passes, with every countdown current", () => {
+    const pool = Array.from({ length: 300 }, (_, index) => {
+      const start = (index * 7_919_000) % (50 * HOUR);
+      return elevationPass(start, start + ((index * 104_729) % (20 * MIN)) + 1000, index % 3 === 0 ? "Munich" : "Kiruna");
+    }).toSorted((a, b) => a.start - b.start);
+    let random = 12_345;
+    const next = () => (random = (random * 1_103_515_245 + 12_345) % 2_147_483_648) / 2_147_483_648;
+    let offsetMs = 0;
+    for (let step = 0; step < 400; step += 1) {
+      offsetMs += next() < 0.95 ? 1000 : Math.floor(next() * 3 * HOUR);
+      if (next() < 0.03) offsetMs -= Math.floor(next() * HOUR);
+      const time = JulianDate.addSeconds(NOW, offsetMs / 1000, new JulianDate());
+      const nowMs = JulianDate.toDate(time).getTime();
+      const passes = pool.filter((pass) => pass.end > nowMs - HOUR && next() < 0.95);
+      const rows = toPassRows(passes, time, "groundStationName", "elevation");
+      expect(rows.map((row) => [row.key, row.countdown, row.name])).toEqual(
+        passes.map((pass) => [`${pass.groundStationName}-${pass.start}-${pass.end}`, formatCountdown(nowMs, pass), pass.groundStationName]),
+      );
+    }
   });
 });

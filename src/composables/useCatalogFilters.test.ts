@@ -6,7 +6,7 @@ import { SatelliteCatalog } from "@/modules/SatelliteCatalog";
 import { resetGpSource } from "@/modules/util/gpSource";
 import { useSatStore } from "@/stores/sat";
 
-import { SHOW_CAP, useCatalogFilters } from "./useCatalogFilters";
+import { rankRows, SHOW_CAP, sortByRank, useCatalogFilters } from "./useCatalogFilters";
 
 function omm(name: string, satnum: number, metadata: Record<string, unknown> = {}, inclination = 51): Record<string, unknown> {
   return { OBJECT_NAME: name, EPOCH: "2026-07-04T00:00:00.000000", MEAN_MOTION: 15, ECCENTRICITY: 0, INCLINATION: inclination, NORAD_CAT_ID: satnum, metadata };
@@ -130,5 +130,24 @@ describe("useCatalogFilters", () => {
     expect([...sheet.pickedFacets.orbit]).toEqual(["LEO/I", "LEO/S"]);
     sheet.toggleAll("orbit", ["LEO/I", "LEO/S"]);
     expect(sheet.pickedFacets.orbit.size).toBe(0);
+  });
+});
+
+describe("rankRows and sortByRank", () => {
+  const rows = ["SAT-10", "SAT-9", undefined, "SAT-9", "SAT-100"].map((name, i) => ({ i, name }));
+  const ranked = rankRows(rows, (row) => row.name);
+  const order = (descending: boolean) => sortByRank(rows, ranked, descending).map((row) => row.i);
+
+  test("orders names with their numbers, ties together, the unnamed last", () => {
+    expect(order(false)).toEqual([1, 3, 0, 4, 2]);
+    expect(ranked.get(rows[1]!)).toBe(ranked.get(rows[3]!));
+  });
+
+  test("reverses all but the unnamed, which stay last, and ties keep their order", () => {
+    expect(order(true)).toEqual([4, 0, 1, 3, 2]);
+  });
+
+  test("sorts a subset as the whole", () => {
+    expect(sortByRank([rows[4]!, rows[2]!, rows[1]!], ranked, false).map((row) => row.i)).toEqual([1, 4, 2]);
   });
 });
