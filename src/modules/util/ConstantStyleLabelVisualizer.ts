@@ -3,8 +3,8 @@
 // its position written; Cesium's own update handles everything else: a label new,
 // changed, hidden, clamped to the ground or styled by time.
 
-import { Cartesian3, type JulianDate } from "@cesium/core";
-import { type Entity, type EntityCluster, type EntityCollection, HeightReference, type Label, type LabelGraphics, LabelVisualizer, type Property } from "@cesium/engine";
+import { Cartesian3, JulianDate } from "@cesium/core";
+import { Billboard, type Entity, type EntityCluster, type EntityCollection, HeightReference, type Label, type LabelGraphics, LabelVisualizer, type Property } from "@cesium/engine";
 
 import { indexVisualizerItems } from "./visualizerItems";
 
@@ -46,6 +46,68 @@ const STYLE_KEYS = [
   "_disableDepthTestDistance",
 ] as const;
 
+/** The private fields of a glyph's billboard that moving it writes. */
+interface PlacedBillboard {
+  _position: Cartesian3;
+  _actualPosition: Cartesian3;
+  _dirty: boolean;
+  _billboardCollection: { _updateBillboard(billboard: PlacedBillboard, property: number): void } | undefined;
+}
+
+/** The private fields of a label that moving it writes. */
+interface PlacedLabel {
+  _position: Cartesian3;
+  _glyphs: { billboard: PlacedBillboard | undefined }[];
+  _backgroundBillboard: PlacedBillboard | undefined;
+}
+
+/** Which of a billboard's properties changed, as its collection counts them; absent from Cesium's declarations. */
+const POSITION_INDEX = (Billboard as unknown as { POSITION_INDEX: number }).POSITION_INDEX;
+
+/** Moves a billboard as its position setter does, without the clamping a label with no height reference skips. */
+function moveBillboard(billboard: PlacedBillboard, x: number, y: number, z: number): void {
+  const stored = billboard._position;
+  stored.x = x;
+  stored.y = y;
+  stored.z = z;
+  const actual = billboard._actualPosition;
+  actual.x = x;
+  actual.y = y;
+  actual.z = z;
+  const collection = billboard._billboardCollection;
+  if (collection !== undefined) {
+    collection._updateBillboard(billboard, POSITION_INDEX);
+    billboard._dirty = true;
+  }
+}
+
+/**
+ * Moves a label and its glyphs as its position setter does. The setter runs every glyph
+ * through Billboard's setter, whose clamping check and megamorphic `equals` and `clone`
+ * cost 120,000 calls a frame at 12,000 labels. As `movePoint`: compare only when the
+ * time has not moved.
+ */
+function moveLabel(label: PlacedLabel, position: Cartesian3, compare: boolean): void {
+  if (compare && Cartesian3.equals(label._position, position)) {
+    return;
+  }
+  const { x, y, z } = position;
+  const stored = label._position;
+  stored.x = x;
+  stored.y = y;
+  stored.z = z;
+  const glyphs = label._glyphs;
+  for (let index = 0; index < glyphs.length; index += 1) {
+    const billboard = glyphs[index]!.billboard;
+    if (billboard !== undefined) {
+      moveBillboard(billboard, x, y, z);
+    }
+  }
+  if (label._backgroundBillboard !== undefined) {
+    moveBillboard(label._backgroundBillboard, x, y, z);
+  }
+}
+
 /** Shared by every label: the label's position setter copies it. */
 const positionScratch = new Cartesian3();
 
@@ -62,6 +124,9 @@ function constantStyle(graphics: LabelGraphics, time: JulianDate): boolean {
 export class ConstantStyleLabelVisualizer extends LabelVisualizer {
   /** The entities whose labels this draws. */
   readonly #collection: EntityCollection;
+
+  /** The time of the last update, to tell a repeated frame from a moved clock. */
+  readonly #lastTime = new JulianDate();
 
   /** Labels Cesium's update takes this tick, reused across ticks. */
   readonly #slow: Item[] = [];
@@ -95,6 +160,8 @@ export class ConstantStyleLabelVisualizer extends LabelVisualizer {
     slow.length = 0;
     // Clustering hides and shows the labels itself.
     const fast = !cluster.enabled;
+    const compare = JulianDate.equals(time, this.#lastTime);
+    JulianDate.clone(time, this.#lastTime);
     for (const item of all.values) {
       const label = item.label;
       if (!fast || !item.constantStyle || label === undefined) {
@@ -112,7 +179,7 @@ export class ConstantStyleLabelVisualizer extends LabelVisualizer {
       if (!entity.position!.isConstant) {
         cluster._clusterDirty = true;
       }
-      label.position = position;
+      moveLabel(label as unknown as PlacedLabel, position, compare);
     }
     if (slow.length > 0) {
       internals._items = { values: slow };

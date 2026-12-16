@@ -1,5 +1,5 @@
 import { Cartesian2, Cartesian3, Color, JulianDate } from "@cesium/core";
-import { CallbackProperty, ConstantProperty, Entity, EntityCluster, EntityCollection, LabelGraphics, LabelVisualizer } from "@cesium/engine";
+import { BillboardCollection, CallbackProperty, ConstantProperty, Entity, EntityCluster, EntityCollection, LabelGraphics, LabelVisualizer } from "@cesium/engine";
 import { beforeAll, describe, expect, test, vi } from "vitest";
 
 import { ConstantStyleLabelVisualizer } from "./ConstantStyleLabelVisualizer";
@@ -62,7 +62,7 @@ function world(Visualizer: typeof LabelVisualizer) {
         ];
       }),
     );
-  return { visualizer, entities, plain, drifting, toggled, drawn };
+  return { visualizer, cluster, entities, plain, drifting, toggled, drawn };
 }
 
 describe("ConstantStyleLabelVisualizer", () => {
@@ -109,5 +109,21 @@ describe("ConstantStyleLabelVisualizer", () => {
     expect(ours.drawn().toggled).toBeUndefined();
     expect(ours.drawn().plain?.text).toBe("Renamed");
     expect(ours.drawn().drifting?.pixelOffset.x).toBe(8);
+  });
+
+  test("moves a label's glyphs with it, and marks them for the next draw", () => {
+    const { cluster, visualizer, plain } = world(ConstantStyleLabelVisualizer);
+    visualizer.update(START);
+    visualizer.update(at(1));
+    // Glyphs are made when the collection draws; this one stands in for them.
+    const glyphs = new BillboardCollection();
+    const glyph = glyphs.add({ position: new Cartesian3() });
+    const label = (cluster as unknown as { _labelCollection: { _labels: { id: unknown; _glyphs: unknown[] }[] } })._labelCollection._labels.find(
+      (candidate) => candidate.id === plain,
+    )!;
+    label._glyphs = [{ billboard: glyph }];
+    visualizer.update(at(2));
+    expect(glyph.position).toEqual(new Cartesian3(7e6, 2000, 0));
+    expect((glyphs as unknown as { _billboardsToUpdate: unknown[] })._billboardsToUpdate).toContain(glyph);
   });
 });
