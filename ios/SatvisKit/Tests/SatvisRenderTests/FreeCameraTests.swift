@@ -70,6 +70,13 @@ import simd
         #expect(TiltGesture.radians(dragDown: 10, viewHeight: 0, pinch: false) == 0)
     }
 
+    // A right drag down zooms in, as far back up out again, by CesiumJS's zoom factor.
+    @Test func zoomsByARightDrag() {
+        #expect(abs(DragZoom.scale(dragDown: 844.0 / 5, viewHeight: 844) - M_E) < 1e-12)
+        #expect(abs(DragZoom.scale(dragDown: 120, viewHeight: 844) * DragZoom.scale(dragDown: -120, viewHeight: 844) - 1) < 1e-12)
+        #expect(DragZoom.scale(dragDown: .infinity, viewHeight: 844) == 1)
+    }
+
     // Each step of a pinch is a share of the distance to the ground, so the steps
     // shrink as it comes near, and stop a metre over it.
     @Test func pinchesDownToAMetreOverTheGround() {

@@ -106,7 +106,12 @@ runs up to 2026-11-15 is `manual-verification.md` in git history
 - **iPhone Duo.** `make fold` and `make unfold` under the running app: closed,
   the column folds; open, it opens as on an iPad. The UI tests on both.
 - **The Mac.** `make run-mac`: drag, scroll, pinch and twist; clicks, double and
-  triple; right-, Control- and force-click for the globe menu; the arrows, + and
+  triple; a right click and a Control-click, each lifted without moving, and a
+  force click for the globe menu, which opens as the button lifts; a right drag
+  down zooms in and up out, with no menu after it; a middle drag and a
+  Control-drag up tilt towards the horizon and down back, the Control-drag with
+  no menu after it; a middle click does nothing; on the map and while following
+  a satellite the tilt drags do nothing; the arrows, + and
   -, space and Escape without clicking first; the clock deck open, a click on
   the timeline, then ← and → 10 minutes, with Shift an hour, space, Escape and
   the arrows turning the globe again, a click on the ladder and the arrows a rung,

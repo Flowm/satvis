@@ -71,10 +71,11 @@ SwiftUI draws all the controls over the `MTKView`.
 
 **The free camera is CesiumJS's, with the web app's defaults.** It tilts about the
 ground under the view's centre, from straight down to the horizon: two fingers
-dragged up or down on a touch screen. It comes down to a metre over the ground,
-CesiumJS's `minimumZoomDistance`, and is lifted out of it as CesiumJS's collision
-detection lifts its camera, with the terrain on or off. A pinch closes in by a
-share of the distance to that ground, so it slows as the ground comes near.
+dragged up or down on a touch screen, a middle drag or a Control-drag on a Mac,
+where a right drag zooms. It comes down to a metre over the ground, CesiumJS's
+`minimumZoomDistance`, and is lifted out of it as CesiumJS's collision detection
+lifts its camera, with the terrain on or off. A pinch closes in by a share of the
+distance to that ground, so it slows as the ground comes near.
 Untilted, it looks at the Earth's centre, as the first camera did; that one
 stopped 100 km up, so terrain and close imagery showed only from the sky view or
 a followed station. CesiumJS's inertia, its zoom towards the cursor and its pan

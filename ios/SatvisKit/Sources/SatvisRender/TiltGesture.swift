@@ -17,3 +17,19 @@ public enum TiltGesture {
         return -points / height * radiansPerHeight * (pinch ? pinchShare : 1)
     }
 }
+
+/// A right drag's zoom on a Mac, as CesiumJS's: down the view brings the globe
+/// nearer, five times the distance to the ground for a drag the view's whole
+/// height (its `zoomFactor`), taken evenly in the logarithm, so that as far back
+/// up returns it where it was.
+public enum DragZoom {
+    static let zoomFactor = 5.0
+
+    /// The pinch's scale for a drag `points` down a view `height` points high.
+    public static func scale(dragDown points: Double, viewHeight height: Double) -> Double {
+        guard points.isFinite, height > 0 else {
+            return 1
+        }
+        return exp(zoomFactor * points / height)
+    }
+}

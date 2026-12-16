@@ -184,6 +184,9 @@ struct GlobeView: View {
                         renderer?.drag(by: delta, viewSize: size)
                     }
                 },
+                tilt: { step, size in
+                    renderer?.tilt(by: TiltGesture.radians(dragDown: step, viewHeight: size.height, pinch: false))
+                },
                 zoom: { scale in
                     if !takePinch(scale) {
                         renderer?.zoom(by: scale)
@@ -210,12 +213,15 @@ struct GlobeView: View {
         let everyClick: () -> Void
         /// The second click of two, the iPhone's double tap.
         let doubleClick: (CGPoint, CGSize) -> Void
-        /// A right click, a click with Control held or a force click: the iPhone's
-        /// finger held still.
+        /// A right click or a click with Control held, lifted without a drag, or a
+        /// force click: the iPhone's finger held still.
         let secondaryClick: (CGPoint, CGSize) -> Void
         /// A step of a drag, then its translation so far, and the view's size.
         let drag: (_ step: SIMD2<Double>, _ translation: CGSize, _ size: CGSize) -> Void
-        /// Nearer for a scale above 1.
+        /// A step down the view of a drag with the middle button or with Control
+        /// held, which tilts the globe as the web app's does, and the view's size.
+        let tilt: (_ step: Double, _ size: CGSize) -> Void
+        /// Nearer for a scale above 1: a scroll, a pinch or a right drag.
         let zoom: (Double) -> Void
         /// Clockwise, in radians.
         let rotate: (Double) -> Void
@@ -288,6 +294,13 @@ private struct MetalView {
     }
 #endif
 
+#if os(macOS)
+    /// What a drag on the globe does with the button pressed.
+    private enum DragAction {
+        case turn, tilt, zoom
+    }
+#endif
+
 /// Drawn at the pixel ratio asked for: fewer pixels a point than the screen's,
 /// which the system scales up to it, for frames the GPU can finish in time.
 /// UIKit sets a view's scale to the screen's when it joins a window, so the
@@ -311,6 +324,14 @@ private final class ScaledMTKView: MTKView {
         private var downAt: CGPoint?
         private var lastAt = CGPoint.zero
         private var dragged = false
+        /// What the button now down does once it drags past the slop, as CesiumJS's
+        /// mouse does: the left turns the globe, the middle or Control tilts it, and
+        /// the right zooms.
+        private var dragAction = DragAction.turn
+        /// Whether the button now down lifts without a drag as the globe menu: the
+        /// right button, or the left with Control held, macOS's right click. Not as
+        /// it goes down, as the web app opens it: the press may start a drag.
+        private var liftsAsMenu = false
         /// The click now down was pressed through to a force click, and lifts as
         /// no click.
         private var forced = false
@@ -404,16 +425,37 @@ private final class ScaledMTKView: MTKView {
             if let window, event.locationInWindow.y > window.contentLayoutRect.maxY {
                 return event.clickCount == 2 ? Self.titleBarDoubleClick(window) : window.performDrag(with: event)
             }
-            if event.modifierFlags.contains(.control) {
-                return rightMouseDown(with: event)
+            let control = event.modifierFlags.contains(.control)
+            press(event, dragging: control ? .tilt : .turn, liftsAsMenu: control)
+            if !control, event.clickCount > 1 {
+                pendingClick?.cancel()
             }
+        }
+
+        /// A drag on the right zooms, Control held tilts; a click opens the globe menu.
+        override func rightMouseDown(with event: NSEvent) {
+            press(event, dragging: event.modifierFlags.contains(.control) ? .tilt : .zoom, liftsAsMenu: true)
+        }
+
+        /// The middle button tilts; its click does nothing, as on the web.
+        override func otherMouseDown(with event: NSEvent) {
+            guard event.buttonNumber == 2 else {
+                return super.otherMouseDown(with: event)
+            }
+            press(event, dragging: .tilt, liftsAsMenu: false)
+        }
+
+        /// A button gone down on the globe, which `action` once it drags.
+        private func press(_ event: NSEvent, dragging action: DragAction, liftsAsMenu: Bool) {
             window?.makeFirstResponder(self)
             let at = point(of: event)
             downAt = at
             lastAt = at
             dragged = false
             forced = false
-            if event.clickCount > 1 {
+            dragAction = action
+            self.liftsAsMenu = liftsAsMenu
+            if action != .turn {
                 pendingClick?.cancel()
             }
         }
@@ -428,7 +470,12 @@ private final class ScaledMTKView: MTKView {
             }
         }
 
-        override func mouseDragged(with event: NSEvent) {
+        override func mouseDragged(with event: NSEvent) { drag(event) }
+        override func rightMouseDragged(with event: NSEvent) { drag(event) }
+        override func otherMouseDragged(with event: NSEvent) { drag(event) }
+
+        /// Past the click's slop, a step of what the button down does.
+        private func drag(_ event: NSEvent) {
             guard let downAt, let pointer else {
                 return
             }
@@ -438,17 +485,36 @@ private final class ScaledMTKView: MTKView {
                 return
             }
             dragged = true
-            pointer.drag(SIMD2(at.x - lastAt.x, at.y - lastAt.y), translation, bounds.size)
+            let size = bounds.size
+            switch dragAction {
+            case .turn: pointer.drag(SIMD2(at.x - lastAt.x, at.y - lastAt.y), translation, size)
+            case .tilt: pointer.tilt(at.y - lastAt.y, size)
+            case .zoom: pointer.zoom(DragZoom.scale(dragDown: at.y - lastAt.y, viewHeight: size.height))
+            }
             lastAt = at
         }
 
-        override func mouseUp(with event: NSEvent) {
+        override func mouseUp(with event: NSEvent) { lift(event) }
+        override func rightMouseUp(with event: NSEvent) { lift(event) }
+
+        override func otherMouseUp(with event: NSEvent) {
+            guard event.buttonNumber == 2 else {
+                return super.otherMouseUp(with: event)
+            }
+            downAt = nil
+        }
+
+        /// A button lifted: a click, or the globe menu, where it did not drag.
+        private func lift(_ event: NSEvent) {
             defer { downAt = nil }
-            guard downAt != nil, !dragged, !forced, let pointer else {
+            guard let downAt, !dragged, !forced, let pointer else {
                 return
             }
-            let at = point(of: event)
             let size = bounds.size
+            if liftsAsMenu {
+                return pointer.secondaryClick(downAt, size)
+            }
+            let at = point(of: event)
             pointer.everyClick()
             // A third click starts over, as a third tap does on an iPhone.
             if event.clickCount.isMultiple(of: 2) {
@@ -462,12 +528,6 @@ private final class ScaledMTKView: MTKView {
                     }
                 }
             }
-        }
-
-        override func rightMouseDown(with event: NSEvent) {
-            window?.makeFirstResponder(self)
-            pendingClick?.cancel()
-            pointer?.secondaryClick(point(of: event), bounds.size)
         }
 
         /// A trackpad pressed through to its second stage, where the iPhone's finger

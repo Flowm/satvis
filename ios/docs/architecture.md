@@ -450,12 +450,15 @@ The individual panels live with the views and models for their features in
   the screen the window is on (`GlobeRenderer.window`), as a Mac's displays each
   have their own.
 - On the Mac the globe takes AppKit's events itself (`GlobePointer` in
-  `GlobeView.swift`) rather than SwiftUI's touch gestures: a drag turns it past a
-  3-point slop, a click selects once the double-click interval has passed, a
-  right click, a Control-click or a force click opens the globe menu, where the
-  iPhone holds a finger still, and a scroll zooms as a browser's wheel zooms the
-  web app's globe (`ScrollZoom`); the trackpad's pinch and twist are the
-  iPhone's. The Spacecraft tab's model zooms by the scroll too
+  `GlobeView.swift`) rather than SwiftUI's touch gestures, as CesiumJS takes a
+  mouse: past a 3-point slop a drag turns it, a right drag zooms (`DragZoom`), and
+  a middle drag or one with Control held tilts it (`TiltGesture`); a click selects
+  once the double-click interval has passed; a right click or a Control-click
+  lifted without a drag, or a force click, opens the globe menu, where the iPhone
+  holds a finger still, as the web app opens it on Cesium's right click rather
+  than on the press, which would open it at the start of every right drag; and a
+  scroll zooms as a browser's wheel zooms the web app's globe (`ScrollZoom`). The
+  trackpad's pinch and twist are the iPhone's. The Spacecraft tab's model zooms by the scroll too
   (`WheelZoomingView` in `SatelliteModelView.swift`), as the web app's does
   with a mouse: SwiftUI has no wheel gesture. The globe takes the keyboard
   wherever no field has it, and back from a field that closes (the window's
