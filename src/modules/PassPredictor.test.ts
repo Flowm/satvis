@@ -105,6 +105,18 @@ describe("PassPredictor", () => {
     expect(predictor.passIntervals.length).toBe(passes.length);
   });
 
+  test("tells a time in a pass as the intervals do", async () => {
+    const { predictor } = issPredictor();
+    predictor.groundStations = [MUNICH];
+    const passes = await passesAt(predictor, EPOCH_TIME);
+    const probes = passes.flatMap((pass) => [pass.start - 1000, pass.start, (pass.start + pass.end) / 2, pass.end, pass.end + 1000]);
+    for (const ms of probes) {
+      const time = JulianDate.fromDate(new Date(ms));
+      expect(predictor.inPass(time), new Date(ms).toISOString()).toBe(predictor.passIntervals.contains(time));
+    }
+    expect(probes.filter((ms) => predictor.inPass(JulianDate.fromDate(new Date(ms))))).toHaveLength(passes.length * 3);
+  });
+
   test("a read before the answer lands is empty rather than blocking", async () => {
     const { predictor } = issPredictor();
     predictor.groundStations = [MUNICH];

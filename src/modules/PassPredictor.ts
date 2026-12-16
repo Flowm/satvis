@@ -69,6 +69,9 @@ export class PassPredictor {
 
   passIntervals = new TimeIntervalCollection();
 
+  /** `passIntervals` as start and stop pairs of `secondsKey`, by start. */
+  #spans = new Float64Array(0);
+
   constructor(swath: SwathExtents, source: PassPredictorSource) {
     this.#swath = swath;
     this.#source = source;
@@ -131,6 +134,7 @@ export class PassPredictor {
     this.#passes = [];
     this.#generation += 1;
     this.passIntervals = new TimeIntervalCollection();
+    this.#spans = new Float64Array(0);
   }
 
   /**
@@ -174,8 +178,32 @@ export class PassPredictor {
       });
   }
 
+  /**
+   * Whether `time` falls in a pass, as `passIntervals.contains` has it. Every satellite's
+   * ground station link asks every frame, and walking the collection's intervals and
+   * their dates missed the cache: 2.2 ms a frame at 3,000 satellites.
+   */
+  inPass(time: JulianDate): boolean {
+    const spans = this.#spans;
+    const key = secondsKey(time);
+    let low = 0;
+    let high = spans.length / 2 - 1;
+    while (low <= high) {
+      const middle = (low + high) >> 1;
+      if (key < spans[middle * 2]!) {
+        high = middle - 1;
+      } else if (key > spans[middle * 2 + 1]!) {
+        low = middle + 1;
+      } else {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Without a TimeInterval: every satellite's ground station link asks it every frame. */
   #covers(time: JulianDate): boolean {
-    return this.#window !== undefined && TimeInterval.contains(new TimeInterval({ start: this.#window.start, stop: this.#window.stop }), time);
+    return this.#window !== undefined && JulianDate.lessThanOrEquals(this.#window.start, time) && JulianDate.lessThanOrEquals(time, this.#window.stop);
   }
 
   #apply(window: PassWindow, passes: Pass[]): void {
@@ -190,8 +218,20 @@ export class PassPredictor {
           }),
       ),
     );
+    const intervals = this.passIntervals;
+    this.#spans = new Float64Array(intervals.length * 2);
+    for (let index = 0; index < intervals.length; index += 1) {
+      const interval = intervals.get(index)!;
+      this.#spans[index * 2] = secondsKey(interval.start);
+      this.#spans[index * 2 + 1] = secondsKey(interval.stop);
+    }
     this.#listeners.forEach((listener) => listener());
   }
+}
+
+/** Orders as the dates do: TAI seconds, told apart to 30 microseconds. */
+function secondsKey(time: JulianDate): number {
+  return time.dayNumber * 86_400 + time.secondsOfDay;
 }
 
 export function stationPassesSettled(predictors: readonly PassPredictor[], time: JulianDate): boolean {

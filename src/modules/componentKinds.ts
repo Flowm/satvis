@@ -714,11 +714,15 @@ export const COMPONENT_KINDS: Record<ComponentName, ComponentKind> = {
           glowPower: 0.5,
           color: Color.FORESTGREEN,
         }),
-        positions: new CallbackProperty((time?: JulianDate) => [trajectory.position(time as JulianDate), host.groundStationAt(time as JulianDate)], false),
+        // Cesium reads the positions before `show`, every frame: outside a pass, none.
+        positions: new CallbackProperty(
+          (time?: JulianDate) => (passPredictor.inPass(time as JulianDate) ? [trajectory.position(time as JulianDate), host.groundStationAt(time as JulianDate)] : undefined),
+          false,
+        ),
         // Reading the passes keeps their window around the clock for an unselected satellite.
         show: new CallbackProperty((time?: JulianDate) => {
           passPredictor.passes(time as JulianDate);
-          return passPredictor.passIntervals.contains(time as JulianDate);
+          return passPredictor.inPass(time as JulianDate);
         }, false),
         width: 5,
       });
