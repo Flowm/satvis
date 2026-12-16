@@ -69,6 +69,26 @@ SwiftUI draws all the controls over the `MTKView`.
   terrain tile that fails is stood in for by its nearest loaded ancestor, and
   tried again a minute later.
 
+**The free camera is CesiumJS's, with the web app's defaults.** It tilts about the
+ground under the view's centre, from straight down to the horizon: two fingers
+dragged up or down on a touch screen. It comes down to a metre over the ground,
+CesiumJS's `minimumZoomDistance`, and is lifted out of it as CesiumJS's collision
+detection lifts its camera, with the terrain on or off. A pinch closes in by a
+share of the distance to that ground, so it slows as the ground comes near.
+Untilted, it looks at the Earth's centre, as the first camera did; that one
+stopped 100 km up, so terrain and close imagery showed only from the sky view or
+a followed station. CesiumJS's inertia, its zoom towards the cursor and its pan
+that holds the point grabbed under the pointer were not ported: the native camera
+zooms and tilts about the view's centre and pans the ground there.
+
+A tilted view asks Re:Earth for fewer terrain tiles than the web app's in the
+same view, so the requests are neither capped nor thinned further. Counted over
+the Bernese Oberland on an iPhone's screen until each settled, native against
+web: 65 against 105 from 5 km at 20° below the horizon, 62 against 106 at 5°,
+52 against 72 from 30 km at 10°, and 50 against 44 straight down. CesiumJS's
+fog, which the web app leaves on, coarsens the far tiles by their distance; taken
+into the native selection it saved only 5 to 13 % more, and was dropped.
+
 **A ground-track swath is drawn into an overlay texture.** The globe shader samples
 a cube map around the Earth's centre, six faces of 2048 texels, about 5 km per
 texel, so the swath follows terrain at no extra cost, and the cost does not grow

@@ -6,7 +6,8 @@ import os
 
 private let log = Logger(subsystem: "org.frcy.app.satvis", category: "globe")
 
-/// The Metal globe, steered by drag, pinch and twist; what a tap, a double tap or
+/// The Metal globe, steered by drag, pinch, twist and two fingers' drag up or down,
+/// which tilts the free camera as the web app's does; what a tap, a double tap or
 /// a finger held still means is the caller's. The gestures are SwiftUI's, so that
 /// the controls laid over the globe, the clock deck's timeline among them, take
 /// the touches that land on them first. On a Mac the view takes the mouse, the
@@ -51,6 +52,11 @@ struct GlobeView: View {
     /// Where the touch now down began; nil between touches. Not keyed by the
     /// events' ids, which SwiftUI gives every touch alike.
     @GestureState private var touchedAt: CGPoint?
+    /// The fingers down now.
+    @GestureState private var fingersDown = 0
+    /// Where the middle of two fingers down was last, which a tilt follows up and
+    /// down; nil while fewer or more are down.
+    @GestureState private var pairMiddle: CGPoint?
     /// Whether the touch now down, or else the last one, opened something on hold.
     /// Kept past the lift for the tap reported once no double tap can follow.
     @State private var wasHeld = false
@@ -87,7 +93,9 @@ struct GlobeView: View {
                             .onChanged { value in
                                 let delta = SIMD2(Double(value.translation.width - lastTranslation.width), Double(value.translation.height - lastTranslation.height))
                                 lastTranslation = value.translation
-                                if !wasHeld, mayDrag(value.translation, mostFingers) {
+                                // Two fingers tilt the free camera rather than move it, as on the web.
+                                let tilting = fingersDown >= 2 && renderer?.takesTilt == true
+                                if !wasHeld, !tilting, mayDrag(value.translation, mostFingers) {
                                     renderer?.drag(by: delta, viewSize: size)
                                 }
                             }
@@ -100,6 +108,22 @@ struct GlobeView: View {
                             }
                             .updating($touchedAt) { events, at, _ in
                                 at = at ?? events.first { $0.phase == .active }?.location
+                            }
+                            .updating($fingersDown) { events, count, _ in
+                                count = events.filter { $0.phase == .active }.count
+                            }
+                            .updating($pairMiddle) { events, middle, _ in
+                                let down = events.filter { $0.phase == .active }.map(\.location)
+                                guard down.count == 2 else {
+                                    middle = nil
+                                    return
+                                }
+                                let now = CGPoint(x: (down[0].x + down[1].x) / 2, y: (down[0].y + down[1].y) / 2)
+                                if let last = middle {
+                                    let radians = TiltGesture.radians(dragDown: now.y - last.y, viewHeight: size.height, pinch: true)
+                                    renderer?.tilt(by: radians)
+                                }
+                                middle = now
                             }
                     )
                     .simultaneousGesture(

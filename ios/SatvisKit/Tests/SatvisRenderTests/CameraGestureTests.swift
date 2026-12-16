@@ -16,6 +16,7 @@ import simd
         for value in Self.nonFinite {
             camera.rotate(by: value)
             camera.zoom(by: value)
+            camera.tilt(by: value)
             camera.pan(by: SIMD2(value, 1), longerSide: 874)
         }
         camera.zoom(by: 0)

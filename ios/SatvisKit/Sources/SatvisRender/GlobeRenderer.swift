@@ -563,8 +563,8 @@ public final class GlobeRenderer: NSObject, MTKViewDelegate {
         }
     }
 
-    /// Ends the broadcast, flying to the free camera over where it looks, which can
-    /// only look straight down; nothing where none runs. Drops one still waiting.
+    /// Ends the broadcast, the free camera taking over its view; nothing where none
+    /// runs. Drops one still waiting.
     func stopBroadcast() {
         pendingBroadcast = nil
         guard rig.isBroadcasting else {
@@ -609,19 +609,34 @@ public final class GlobeRenderer: NSObject, MTKViewDelegate {
     /// the globe, circles what is followed, or turns the sky view.
     public func drag(by points: SIMD2<Double>, viewSize size: CGSize) {
         stopBroadcast()
-        rig.drag(by: points, viewSize: size)
+        rig.drag(by: points, viewSize: size, groundHeight: surface.groundHeight)
     }
 
     /// A pinch: nearer for a scale above 1.
     public func zoom(by scale: Double) {
         stopBroadcast()
-        rig.zoom(by: scale)
+        rig.zoom(by: scale, groundHeight: surface.groundHeight)
     }
 
     /// A twist, in radians.
     public func rotate(by radians: Double) {
         stopBroadcast()
-        rig.rotate(by: radians)
+        rig.rotate(by: radians, groundHeight: surface.groundHeight)
+    }
+
+    /// Whether a tilt steers the camera now (`CameraRig.canTilt`): the free camera
+    /// over the globe, which two fingers tilt rather than move.
+    public var takesTilt: Bool { rig.canTilt }
+
+    /// A tilt about the ground under the view's centre, in radians towards the
+    /// horizon (`TiltGesture`), from straight down to the horizon: the free camera's
+    /// alone, as on the web.
+    public func tilt(by radians: Double) {
+        guard takesTilt else {
+            return
+        }
+        stopBroadcast()
+        rig.tilt(by: radians, groundHeight: surface.groundHeight)
     }
 
     private func position(of id: String, at time: Double) -> SIMD3<Double>? {
@@ -723,7 +738,7 @@ public final class GlobeRenderer: NSObject, MTKViewDelegate {
         }
         let pose = rig.pose(
             uptime: shown, time: now, model: { self.trackedModel($0) },
-            target: { self.position(of: $0, at: $1) }, groundHeight: { self.surface.groundHeight($0) })
+            target: { self.position(of: $0, at: $1) }, groundHeight: surface.groundHeight)
         let paced = isPaced
         guard let pose, mustDraw(pose: pose, time: now, size: size, paced: paced) else {
             if measuring {

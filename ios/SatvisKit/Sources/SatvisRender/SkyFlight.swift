@@ -97,7 +97,8 @@ struct SkyFlight {
         return CameraPose(
             position: eye, right: basis.columns.0, up: basis.columns.1, back: basis.columns.2,
             verticalFieldOfView: mix(from.verticalFieldOfView ?? to.verticalFieldOfView ?? 1, to.verticalFieldOfView ?? 1, t: arrival),
-            near: arrival < 1 ? 1 : to.near)
+            // A free camera a metre off the ground draws its first frames with its own.
+            near: arrival < 1 ? min(1, from.near) : to.near)
     }
 
     /// Along the great circle rather than through the planet. The camera is

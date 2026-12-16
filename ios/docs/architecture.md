@@ -36,9 +36,11 @@ The individual panels live with the views and models for their features in
   memory warning drops what the last frame does not use
   (`GlobeRenderer.trimMemory`), about 175 MB after the sky view. The cameras that
   reach the ground keep the eye over it: the sky view's stands on the finest terrain
-  loaded, and the one following something is lifted out of it
-  (`TrackingCamera.keepAboveGround`), as a followed station stands on the
-  ellipsoid, inside any mountain.
+  loaded, and the free one and the one following something are lifted out of it,
+  as CesiumJS's collision detection lifts its camera (`OrbitCamera.keepAboveGround`,
+  `TrackingCamera.keepAboveGround`): a followed station stands on the ellipsoid,
+  inside any mountain, and terrain loads under a free camera a metre over the
+  ellipsoid.
 - The credits are About's Acknowledgements (`AcknowledgementsView`), the map's
   from `Credit.map`. Only OpenStreetMap wants its name in sight of the map, and
   of the maps only the terrain uses its data: `OpenStreetMapCredit` shows it on
@@ -171,6 +173,23 @@ The individual panels live with the views and models for their features in
   meet, RotateGesture reports NaN, and a NaN heading drew a black globe until
   relaunch (TestFlight build 15). A camera that is not finite anyway is put back
   home and logged as a fault.
+- The free camera is CesiumJS's (`OrbitCamera`, ADR 0009): it looks at the ground
+  under the view's centre, the pivot, from its range, turned by its heading and
+  tilted from straight down to the horizon. A drag moves the pivot, the ground
+  ahead foreshortened by the tilt; a pinch the range, a share of the distance to
+  the ground each step, down to a metre; a twist turns about the pivot; and two
+  fingers dragged up or down tilt it, at a quarter of their midpoint's travel, as
+  CesiumJS's pinch does (`TiltGesture`), and move nothing else meanwhile. Each
+  gesture first moves the pivot along the line of sight onto the terrain loaded
+  (`pivotOnGround`), as CesiumJS picks the ground to turn about, so a pinch slows
+  as the ground comes near. Untilted, it looks at the Earth's centre as it always
+  did, so the home view's pixels are as they were. Only the free camera tilts: the
+  map, what is followed and the sky view do not, as on the web. The view kept for
+  the next launch and the bookmarks are links, which hold no free camera; a
+  replay's view to go back to (`CameraView`) keeps the tilt, and so does the
+  free camera a broadcast leaves (`OrbitCamera.facing`). Picking hides what the
+  ellipsoid hides, as the labels' shader does: a sphere of the polar radius lay
+  kilometres under an eye near the ground.
 - One finger held still for half a second opens the globe menu where it
   touched (`GlobeMenu`), as a right click does on the web: a station placed or
   looked up from there, or the station under it looked up from or removed. It is
@@ -225,10 +244,11 @@ The individual panels live with the views and models for their features in
 - 2D is the web app's flat map (ADR 0009), the Globe panel's 3D | 2D and a
   link's `scene=2D`: CesiumJS's SCENE2D in its geographic projection, drawn from
   `MapCamera` (centre, span across the view's longer side, heading). The rig
-  keeps it beside the globe camera; a switch keeps the place, from the globe's
-  centre at its scale, or the web app's opening view (five radii across, 287°)
-  from where the whole disc shows, and back. The map repeats east and west and
-  zooms out to its whole width across the view, no further, so a point is drawn
+  keeps it beside the globe camera; a switch keeps the place, the middle of the
+  globe's view at its scale there, its tilt dropped, or the web app's opening view
+  (five radii across, 287°) from where the whole disc shows, and back, straight
+  down. The map repeats east and west, zooms in as close as the free camera comes,
+  and out to its whole width across the view, no further, so a point is drawn
   once, at the copy nearest the centre (`MapCamera.maximumSpan`). Each pass has
   a 2D vertex function in `Shaders/Map.msl`, so 3D's are untouched, and
   `ScenePass` draws the map with them: positions are metres of the map from the

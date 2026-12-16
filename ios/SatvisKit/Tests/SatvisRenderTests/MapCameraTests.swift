@@ -85,14 +85,14 @@ import simd
     // from where the globe's whole disc is in sight; and back.
     @Test func keepsThePlaceAcrossASwitch() {
         #expect(MapCamera.matching(OrbitCamera.home(aspectRatio: Self.portrait), aspectRatio: Self.portrait) == MapCamera.home(aspectRatio: Self.portrait))
-        let globe = OrbitCamera(latitude: 46 * Self.degree, longitude: 8 * Self.degree, altitude: 1_000_000, heading: 0.3)
+        let globe = OrbitCamera(latitude: 46 * Self.degree, longitude: 8 * Self.degree, range: 1_000_000, heading: 0.3)
         let map = MapCamera.matching(globe, aspectRatio: Self.portrait)
         #expect(map.latitude == globe.latitude && map.longitude == globe.longitude && map.heading == globe.heading)
         #expect(abs(map.span - 2 * 1_000_000 * tan(OrbitCamera.fieldOfView / 2)) < 1e-6)
         let back = map.globe(aspectRatio: Self.portrait)
-        #expect(abs(back.altitude - globe.altitude) < 1e-6 && back.latitude == globe.latitude && back.heading == globe.heading)
+        #expect(abs(back.range - globe.range) < 1e-6 && back.latitude == globe.latitude && back.heading == globe.heading)
         // The whole map comes back no further out than the home view.
-        #expect(MapCamera.home(aspectRatio: Self.portrait).globe(aspectRatio: Self.portrait).altitude == OrbitCamera.home(aspectRatio: Self.portrait).altitude)
+        #expect(abs(MapCamera.home(aspectRatio: Self.portrait).globe(aspectRatio: Self.portrait).radius - OrbitCamera.home(aspectRatio: Self.portrait).radius) < 1e-6)
     }
 
     @Test func projectsTheMapTurnedByTheHeading() {
@@ -169,7 +169,7 @@ import simd
         rig.showProjection()
         let globe = try #require(Self.frame(&rig, at: 0))
         #expect(globe.mapCamera == nil)
-        #expect(abs(try #require(rig.orbitCamera).altitude - MapCamera.home(aspectRatio: Self.portrait).span / 10 / (2 * tan(OrbitCamera.fieldOfView / 2))) < 1)
+        #expect(abs(try #require(rig.orbitCamera).range - MapCamera.home(aspectRatio: Self.portrait).span / 10 / (2 * tan(OrbitCamera.fieldOfView / 2))) < 1)
     }
 
     @Test func steersTheMapAndFliesItHome() throws {

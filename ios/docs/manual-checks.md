@@ -57,6 +57,13 @@ runs up to 2026-11-15 is `manual-verification.md` in git history
   rock from 2 m above it, never black or seen from below. In
   `log show --predicate 'process == "satvis"'`, no 429 from Re:Earth. On
   Natural Earth the Lauterbrunnen cliffs still stand.
+- **Tilt.** The same link, untracked: pinch in on the Zugspitze, then two fingers
+  dragged up tilt the view about the middle of the screen to the horizon, the
+  Alps standing against the sky: no cracks, no black band, never under the
+  ground; dragged down, straight down again. Pinched in to the limit, the ground
+  a metre away; tilted there, the eye stays over it. With the terrain off, the
+  same over the ellipsoid. The globe button flies home straight down; Track and
+  back returns to the tilted view. No 429 from Re:Earth.
 - **Instrument imagery.** `imagery=` links for METEOSAT-12, TERRA and GOES 19.
   METEOSAT-12's GeoColour over Black Marble pinched in three times and out: no
   base map showing through on the way out, no tiles asked for levels passed.

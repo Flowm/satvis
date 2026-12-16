@@ -2,6 +2,13 @@ import Foundation
 import SatvisCore
 import simd
 
+extension GeoCoordinate {
+    /// Where a `geodeticPosition` is, its radians in degrees.
+    init(_ place: (latitude: Double, longitude: Double, height: Double)) {
+        self.init(latitude: place.latitude * 180 / .pi, longitude: place.longitude * 180 / .pi)
+    }
+}
+
 /// Where the camera is and which way it faces, in the Earth-fixed frame: what one
 /// frame is drawn from, whichever camera produced it.
 struct CameraPose: Equatable {
@@ -132,7 +139,7 @@ struct TrackingCamera: Sendable, Equatable {
     mutating func keepAboveGround(target: SIMD3<Double>, velocity: SIMD3<Double> = .zero, groundHeight: (GeoCoordinate) -> Double?) {
         let eye = pose(target: target, velocity: velocity).position
         let place = geodeticPosition(eye)
-        let floor = (groundHeight(GeoCoordinate(latitude: place.latitude * 180 / .pi, longitude: place.longitude * 180 / .pi)) ?? 0) + Self.groundClearance
+        let floor = (groundHeight(GeoCoordinate(place)) ?? 0) + Self.groundClearance
         guard place.height < floor else {
             return
         }

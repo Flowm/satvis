@@ -30,7 +30,7 @@ import simd
 
     // The Earth turns east under the camera, so the camera drifts west over it.
     @Test func driftsWestOverTheGround() {
-        var camera = OrbitCamera(latitude: 0.4, longitude: 0.1, altitude: 20_000_000)
+        var camera = OrbitCamera(latitude: 0.4, longitude: 0.1, range: 20_000_000)
         camera.holdInertial(from: 1.0, to: 1.0 + 15 * .pi / 180)
         #expect(abs(camera.longitude - (0.1 - 15 * .pi / 180)) < 1e-12)
         #expect(camera.latitude == 0.4)
