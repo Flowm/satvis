@@ -23,7 +23,7 @@ const MOVEMENT_KEYS: Record<string, { forward?: number; right?: number; up?: num
 /** In metres per second. */
 export const WALK_SPEED = 20;
 
-/** At 8x, about a minute per kilometre: the range over which the sky visibly changes. */
+/** At 8x, a kilometre in about 6 s: the range over which the sky visibly changes. */
 export const SPRINT_FACTOR = 8;
 
 /** A frame this long is a tab coming back, not a step. */
