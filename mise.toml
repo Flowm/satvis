@@ -1,7 +1,7 @@
 [tools]
 node = "24"
-pnpm = "12.28.0"
-prek = "0.6.1"
+pnpm = "12.31.0"
+prek = "0.6.2"
 
 [tasks.setup]
 description = "Install the git hooks"
