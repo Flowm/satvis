@@ -8,7 +8,7 @@
   },
   "rules": {
     "consistent-function-scoping": "off",
-    "import/no-unassigned-import": ["warn", { "allow": ["**/*.css", "**/CesiumSampledPositionRawValueAccess"] }],
+    "import/no-unassigned-import": ["warn", { "allow": ["**/*.css", "**/CesiumSampledPositionRawValueAccess", "@/composables/usePostHog"] }],
     "no-console": "off",
     "no-underscore-dangle": "off"
   },

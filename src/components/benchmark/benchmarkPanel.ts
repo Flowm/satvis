@@ -66,8 +66,7 @@ function createPanel(bench: BenchmarkHandle, enabledComponents: () => readonly s
   const selected = ref<string[]>([]);
   const report = shallowRef<Record<string, unknown>>();
   const sent = ref(false);
-  // Initialised only on satvis.space with a project key (usePostHog.ts).
-  const analyticsOn = (usePostHog().posthog as { __loaded?: boolean }).__loaded === true;
+  const analyticsOn = usePostHog().enabled;
   const form = reactive<SweepForm>({
     countsText: NAMED_SWEEPS.run.satelliteCounts.join(", "),
     mode: "current",
