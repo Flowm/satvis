@@ -117,9 +117,8 @@ export function installBenchmark(cc: CesiumController): BenchmarkHandle {
   let sent = false;
 
   function send(): boolean {
-    const { posthog } = usePostHog();
-    // Initialised only on satvis.space with a project key (usePostHog.ts).
-    if (!report || report.benchmark_cancelled === true || !(posthog as { __loaded?: boolean }).__loaded) {
+    const posthog = usePostHog();
+    if (!report || report.benchmark_cancelled === true || !posthog.enabled) {
       return false;
     }
     posthog.capture("benchmark", report);

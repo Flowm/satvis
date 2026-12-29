@@ -567,7 +567,7 @@ export class CesiumController {
     if (surfaceModel !== this.#selectedSurfaceModel) {
       this.#selectedSurfaceModel = surfaceModel;
       if (surfaceModel !== "None") {
-        usePostHog().posthog.capture("surface_model_selected", { surface_model: surfaceModel, view_mode: viewMode });
+        usePostHog().capture("surface_model_selected", { surface_model: surfaceModel, view_mode: viewMode });
       }
     }
 
@@ -1023,7 +1023,7 @@ export class CesiumController {
     this.viewer.scene.rethrowRenderErrors = true;
     this.viewer.scene.renderError.addEventListener((scene: Scene, error: Error) => {
       console.error(scene, error);
-      usePostHog().posthog.captureException(error);
+      usePostHog().captureException(error);
     });
 
     // Cesium shows its panel for a render-loop error and goes no further, so wrap the panel.
@@ -1032,7 +1032,7 @@ export class CesiumController {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     widget.showErrorPanel = function widgetError(this: unknown, title: string, message: string, error: any) {
       proxied.apply(this, [title, message, error]);
-      usePostHog().posthog.captureException(reportableError(error, title, message));
+      usePostHog().captureException(reportableError(error, title, message));
     };
   }
 }

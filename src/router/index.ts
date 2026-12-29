@@ -1,7 +1,8 @@
 import { createRouter, createWebHistory, type Router } from "vue-router";
 
 import Satvis from "@/components/Satvis.vue";
-import { usePostHog } from "@/composables/usePostHog";
+// Its `pagehide` listener must run ahead of the one createWebHistory adds.
+import "@/composables/usePostHog";
 
 const base = document.location.pathname.match(".*/")?.[0] ?? "/";
 
@@ -15,5 +16,3 @@ export const router: Router = createRouter({
     { path: "/:pathMatch(.*)*", component: Satvis },
   ],
 });
-
-usePostHog();
