@@ -91,6 +91,15 @@ struct GlobeStage: View {
     /// Select on the globe: what the reticle or the sky view's crosshair is on opens its
     /// card, a spot being picked becomes a station, and a click on nothing brings the menu.
     private func pick() {
+        // A card would close the benchmark's panel, and end its run.
+        if session.benchmark.isRunning {
+            chrome.showMenu()
+            return
+        }
+        // Off the globe, as on the way back from the sky: the pick goes on.
+        if session.isPicking, session.renderer?.groundPoint(at: middle, viewSize: size) == nil {
+            return
+        }
         if session.observer != nil {
             if let lock = session.renderer?.skyLock(viewSize: size) {
                 session.select(.satellite(lock.id))

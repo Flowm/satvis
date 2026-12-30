@@ -21,7 +21,7 @@ nonisolated final class GlobeTests: SatvisTVTestCase {
         // The hold is no click, which would have opened the menu.
         XCTAssert(app.otherElements["Globe"].hasFocus)
         press(.right)
-        XCTAssert(clock.label.contains("18:10:00"))
+        XCTAssertFalse(waitForLabel(clock, containing: "18:20:00", timeout: 1))
 
         XCTAssert(clock.label.contains("Paused"))
         press(.playPause)

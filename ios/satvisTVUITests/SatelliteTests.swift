@@ -47,6 +47,49 @@ nonisolated final class SatelliteTests: SatvisTVTestCase {
         XCTAssertFalse(app.buttons["Stop following"].exists)
     }
 
+    // A card stays open as Clear all hides its satellite, which a pass replayed from it shows
+    // again.
+    @MainActor
+    func testReplaysAPassOfAHiddenSatellite() {
+        let app = launch(link: "/?tags=Weather&gs=48.1372,11.5756,Munich", time: "2026-10-07T18:00:00Z")
+        openFromBar(app, "Satellites")
+        move(.down, to: app.buttons["Search"])
+        press(.select)
+        XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        app.typeText("metop-c")
+        let found = app.buttons["METOP-C"]
+        XCTAssert(found.waitForExistence(timeout: 10))
+        move(.down, to: found)
+        press(.select)
+        XCTAssert(waitForFocus(app.buttons["Follow"], timeout: 10))
+        // Down the card to the bar.
+        press(.down, times: 12)
+        move(.left, to: app.buttons["Satellites"])
+        press(.select)
+        let clear = app.buttons["Clear all"]
+        move(.down, to: clear)
+        press(.select)
+        XCTAssert(waitForValue(clear, "0 shown"))
+        press(.menu)
+        XCTAssert(waitForFocus(app.buttons["Satellites"]))
+        move(.right, to: app.buttons["Faster"])
+        let passes = app.buttons["Passes"]
+        press(.up, times: 12)
+        for _ in 0..<12 where !passes.hasFocus {
+            press(app.buttons["Spacecraft"].hasFocus || app.buttons["Orbit"].hasFocus ? .right : .down)
+        }
+        XCTAssert(waitForFocus(passes))
+        press(.select)
+        let pass = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Munich'")).firstMatch
+        XCTAssert(pass.waitForExistence(timeout: 20))
+        move(.down, to: pass)
+        press(.select)
+        XCTAssert(waitForFocus(app.otherElements["Globe"]))
+        press(.menu)
+        openFromBar(app, "Satellites")
+        XCTAssert(waitForValue(clear, "1 shown"))
+    }
+
     // The search goes over every group, shown or not.
     @MainActor
     func testFindsASatellite() {

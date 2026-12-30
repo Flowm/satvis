@@ -26,9 +26,7 @@ struct PassList: View {
             }
             ForEach(passes, id: \.self) { pass in
                 Button {
-                    session.replay.replay(pass, recorded: nil, among: [])
-                    session.select(nil)
-                    chrome.explore()
+                    replay(pass)
                 } label: {
                     HStack(spacing: 16) {
                         VStack(alignment: .leading, spacing: 2) {
@@ -54,6 +52,20 @@ struct PassList: View {
                 try? await Task.sleep(for: .seconds(1))
             }
         }
+    }
+
+    private func replay(_ pass: Pass) {
+        // Its card may have stayed open as Clear all hid it.
+        if let entry = session.catalog.catalog.entries[pass.satellite] {
+            session.catalog.activate(entry)
+        }
+        // A replay seen from the sky turns the clock alone, so it is seen from the pass's station.
+        if let observer = session.observer, observer != pass.stationID {
+            session.enterSky(at: pass.stationID)
+        }
+        session.replay.replay(pass, recorded: nil, among: [])
+        session.select(nil)
+        chrome.explore()
     }
 
     private var isStation: Bool {

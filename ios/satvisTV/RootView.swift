@@ -41,7 +41,6 @@ struct RootView: View {
         }
         .showsLinksAsCodes()
         .task {
-            // No device here is known to hold the 2K star map's 129 MiB beside the tiles.
             await session.run()
         }
         .task {

@@ -47,9 +47,7 @@ struct ScenesPanel: View {
     /// At the resolution chosen, which on a TV is the device's rather than the scene's.
     private func open(_ bookmark: Bookmark) {
         var scene = bookmark.scene
-        if scene.query["pixelratio"] == nil, session.pixelRatio != "native" {
-            scene.query["pixelratio"] = session.pixelRatio
-        }
+        scene.query["pixelratio"] = session.pixelRatio
         session.open(scene)
     }
 

@@ -21,7 +21,7 @@ struct SatellitesPanel: View {
                     .focused($focused, equals: "back")
                 if let entries {
                     ForEach(entries) { entry in
-                        SatelliteRow(entry: entry, isActive: catalog.activation.isActive(entry)) { show(entry) }
+                        SatelliteRow(entry: entry, isActive: catalog.isShown(entry)) { show(entry) }
                     }
                 } else {
                     ProgressView().frame(maxWidth: .infinity).padding(40)
@@ -79,6 +79,11 @@ struct SatellitesPanel: View {
     }
 }
 
+extension CatalogModel {
+    /// Whether a satellite is drawn: a followed one is, active or not.
+    fileprivate func isShown(_ entry: CatalogEntry) -> Bool { activation.isActive(entry) || tracked == entry.id }
+}
+
 /// A satellite in a list, its orbit's colour a dot before it, filled while it is shown.
 struct SatelliteRow: View {
     let entry: CatalogEntry
@@ -119,7 +124,7 @@ struct SearchView: View {
             ScrollView {
                 LazyVStack(spacing: 6) {
                     ForEach(matches) { entry in
-                        SatelliteRow(entry: entry, isActive: session.catalog.activation.isActive(entry)) { onShow(entry) }
+                        SatelliteRow(entry: entry, isActive: session.catalog.isShown(entry)) { onShow(entry) }
                     }
                 }
                 .padding(20)
