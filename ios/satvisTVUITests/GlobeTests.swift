@@ -33,8 +33,7 @@ nonisolated final class GlobeTests: SatvisTVTestCase {
         XCTAssert(waitForLabel(clock, containing: "Paused"))
     }
 
-    // A place picked under the reticle becomes a station with its card open, which Save
-    // keeps in the list.
+    // A place picked under the reticle becomes a station with its card open, and is kept.
     @MainActor
     func testPlacesALocationOnTheGlobe() {
         let app = launch()
@@ -50,6 +49,30 @@ nonisolated final class GlobeTests: SatvisTVTestCase {
             _ = lookUp.waitForExistence(timeout: 3)
         }
         XCTAssert(waitForFocus(lookUp))
+        press(.menu)
+        XCTAssert(waitForFocus(app.otherElements["Globe"]))
+        press(.menu)
+        XCTAssert(waitForFocus(app.buttons["Explore"]))
+        openFromBar(app, "Locations")
+        XCTAssert(app.staticTexts["Saved"].waitForExistence(timeout: 5))
+    }
+
+    // Picking leaves the sky view, whose Select places nothing, and Back gives it up: the
+    // next click on the globe selects.
+    @MainActor
+    func testBackEndsPickingALocation() {
+        let app = launch(link: "/?scene=Sky&gs=48.1372,11.5756,Munich")
+        openFromBar(app, "Locations")
+        move(.down, to: app.buttons["Pick on the globe"])
+        press(.select)
+        let hints = app.descendants(matching: .any)["Hints"].firstMatch
+        XCTAssert(waitForLabel(hints, containing: "Click to place the location"))
+        XCTAssert(app.descendants(matching: .any)["Reticle"].waitForExistence(timeout: 5))
+        press(.menu)
+        XCTAssert(waitForFocus(app.buttons["Locations"]) || waitForFocus(app.buttons["Explore"]))
+        move(.left, to: app.buttons["Explore"])
+        press(.select)
+        XCTAssert(waitForLabel(hints, containing: "Click to select"))
     }
 
     // Look up stands at a linked location, on the terrain, which credits OpenStreetMap,

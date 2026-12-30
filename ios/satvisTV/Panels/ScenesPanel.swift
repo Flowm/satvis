@@ -27,7 +27,7 @@ struct ScenesPanel: View {
                 HStack(spacing: 32) {
                     ForEach(session.featured) { bookmark in
                         SceneCard(bookmark: bookmark, summary: session.summary(bookmark.scene), picture: picture(bookmark), width: Self.cardWidth) {
-                            session.open(bookmark)
+                            open(bookmark)
                             session.select(nil)
                             chrome.explore()
                         }
@@ -42,6 +42,15 @@ struct ScenesPanel: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .panel(cornerRadius: 28)
         .environment(\.panelDensity, .dense)
+    }
+
+    /// At the resolution chosen, which on a TV is the device's rather than the scene's.
+    private func open(_ bookmark: Bookmark) {
+        var scene = bookmark.scene
+        if scene.query["pixelratio"] == nil, session.pixelRatio != "native" {
+            scene.query["pixelratio"] = session.pixelRatio
+        }
+        session.open(scene)
     }
 
     private func picture(_ bookmark: Bookmark) -> Image? {

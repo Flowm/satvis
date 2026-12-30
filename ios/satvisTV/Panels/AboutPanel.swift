@@ -38,12 +38,41 @@ struct AboutPanel: View {
         .fullScreenCover(isPresented: $showsAcknowledgements) {
             NavigationStack { AcknowledgementsView(map: session.mapCredits) }
                 .background(Color.black.ignoresSafeArea())
+                .showsLinksAsCodes()
         }
     }
 }
 
-/// A link as a code for a phone's camera, as a TV has no browser.
-struct LinkCodeView: View {
+extension View {
+    /// Shows a link opened in it as a code to scan, as a TV has no browser. A full-screen
+    /// cover needs its own: the code of the view under it waits until the cover has closed.
+    func showsLinksAsCodes() -> some View {
+        modifier(LinksAsCodes())
+    }
+}
+
+private struct LinksAsCodes: ViewModifier {
+    @State private var link: ShownLink?
+
+    private struct ShownLink: Identifiable {
+        let url: URL
+        var id: URL { url }
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .fullScreenCover(item: $link) { LinkCodeView(url: $0.url) }
+            .environment(
+                \.openURL,
+                OpenURLAction { url in
+                    link = ShownLink(url: url)
+                    return .handled
+                })
+    }
+}
+
+/// A link as a code for a phone's camera.
+private struct LinkCodeView: View {
     let url: URL
 
     var body: some View {

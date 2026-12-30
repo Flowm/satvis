@@ -32,8 +32,6 @@ final class TVChrome {
     }
     /// Counts what brings the hint of the remote's buttons up again.
     private(set) var hints = 0
-    /// A link to show as a code to scan: a TV has no browser to open it in.
-    var link: ShownLink?
     /// Whether the search for a satellite is open.
     var isSearching = false
     /// Whether the card was opened from the globe, which its close goes back to.
@@ -51,6 +49,7 @@ final class TVChrome {
             panel = nil
         }
         place = .globe
+        cardFromGlobe = false
         hints += 1
     }
 
@@ -97,19 +96,12 @@ final class TVChrome {
         } else {
             focusRequest = .bar(.explore)
         }
-        cardFromGlobe = false
     }
 
     func switchRing() {
         ring = ring == .zoom ? .turn : .zoom
         hints += 1
     }
-}
-
-/// A link that is up as a code.
-struct ShownLink: Identifiable {
-    let url: URL
-    var id: URL { url }
 }
 
 /// What the menu opens.

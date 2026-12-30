@@ -29,7 +29,11 @@ struct SatellitesPanel: View {
             }
             .task(id: tag) {
                 focused = "back"
-                entries = await catalog.entries(tagged: tag).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+                let loaded = await catalog.entries(tagged: tag).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+                // The load goes on once another group is open.
+                if !Task.isCancelled {
+                    entries = loaded
+                }
             }
             // To the groups, rather than out of the panel.
             .onExitCommand { self.tag = nil }

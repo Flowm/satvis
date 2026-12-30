@@ -20,16 +20,24 @@ nonisolated final class MenuTests: SatvisTVTestCase {
         XCTAssert(app.wait(for: .runningBackground, timeout: 10) || app.state == .runningBackgroundSuspended)
     }
 
-    // A scene opens on the globe, which has the remote.
+    // A scene replaces what is shown, at the resolution chosen, on the globe, which has the
+    // remote.
     @MainActor
     func testOpensAScene() {
-        let app = launch()
+        let app = launch(link: "/?tags=&pixelratio=1.75")
         openFromBar(app, "Scenes")
         XCTAssert(waitForFocus(app.buttons["Weather satellites"]))
         press(.select)
         XCTAssert(waitForFocus(app.otherElements["Globe"]))
         press(.menu)
         XCTAssert(waitForFocus(app.buttons["Explore"]))
+        openFromBar(app, "Satellites")
+        XCTAssert(waitForValue(app.buttons["Clear all"], "74 shown"))
+        press(.menu)
+        openFromBar(app, "View")
+        let resolution = app.buttons["1080p"]
+        move(.down, to: resolution, atMost: 40)
+        XCTAssertEqual(resolution.value as? String, "On")
     }
 
     // There is no browser on an Apple TV, so a link comes up as a code to scan.
@@ -42,6 +50,17 @@ nonisolated final class MenuTests: SatvisTVTestCase {
         XCTAssert(app.descendants(matching: .any)["Scan to open on your phone, https://satvis.space/"].waitForExistence(timeout: 5))
         press(.menu)
         XCTAssert(waitForFocus(app.buttons["satvis.space"]))
+        // Over the acknowledgements too, which cover the globe themselves.
+        move(.down, to: app.buttons["Acknowledgements"])
+        press(.select)
+        let source = app.staticTexts["CelesTrak"]
+        XCTAssert(source.waitForExistence(timeout: 5))
+        press(.select)
+        let code = app.descendants(matching: .any)["Scan to open on your phone, https://www.naturalearthdata.com"]
+        XCTAssert(code.waitForExistence(timeout: 5))
+        press(.menu)
+        XCTAssert(code.waitForNonExistence(timeout: 5))
+        XCTAssert(source.exists)
     }
 
     // What the satellites show and the projection are ticked as they are switched.

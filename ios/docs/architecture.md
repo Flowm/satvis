@@ -582,7 +582,8 @@ The individual panels live with the views and models for their features in
   so a point there is not a point of the screen: the panel fonts it uses are the
   iPhone's sizes (`PanelStyle`), as tvOS's own text styles are large already.
 - Its resolution is `session.pixelRatio` read against the stage (`TVResolution`):
-  `native` is the one the GPU draws in time, not the screen's. The labels are set at the
+  `native` is the one the GPU draws in time, not the screen's. A scene opens at the one
+  chosen, as it is the device's here, where on the other platforms it is the view's. The labels are set at the
   screen's own pixels to a point of the stage (`GlobeRenderer.make`'s `screenScale`),
   as the display's scale leaves out the stage's.
 - The View panel has the iPhone's performance panel and the benchmark, whose runs and

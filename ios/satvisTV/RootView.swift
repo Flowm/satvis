@@ -39,14 +39,7 @@ struct RootView: View {
                 chrome.isSearching = false
             }
         }
-        .fullScreenCover(item: $chrome.link) { LinkCodeView(url: $0.url) }
-        .environment(
-            \.openURL,
-            OpenURLAction { url in
-                chrome.link = ShownLink(url: url)
-                return .handled
-            }
-        )
+        .showsLinksAsCodes()
         .task {
             // No device here is known to hold the 2K star map's 129 MiB beside the tiles.
             await session.run()
@@ -70,6 +63,12 @@ struct RootView: View {
                 chrome.showBenchmark()
             } else if chrome.panel == .benchmark {
                 chrome.closePanel()
+            }
+        }
+        // Back without a place: no later click is to save one.
+        .onChange(of: chrome.place) { _, place in
+            if place == .menu {
+                session.setPicking(false)
             }
         }
         .onChange(of: chrome.panel) { old, new in

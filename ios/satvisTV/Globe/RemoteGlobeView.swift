@@ -150,6 +150,14 @@ final class RemoteMTKView: MTKView {
 
     // MARK: The touch surface
 
+    /// Stops a swipe running on: the pan begins only once the finger has moved.
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        if touches.contains(where: { $0.type == .indirect }) {
+            motion.touch()
+        }
+        super.touchesBegan(touches, with: event)
+    }
+
     @objc private func swiped(_ pan: UIPanGestureRecognizer) {
         guard hasRemote else {
             return
