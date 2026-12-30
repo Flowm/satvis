@@ -1,14 +1,6 @@
 import SatvisCore
 import SwiftUI
 
-/// What the globe menu is about.
-enum GlobeMenuSubject: Hashable {
-    /// A ground station's pin, by the station's id.
-    case station(UUID)
-    /// A place on the ground with no pin.
-    case ground(GeoCoordinate)
-}
-
 /// The globe menu as it is open: what about, and where on the globe it points.
 struct OpenGlobeMenu: Identifiable {
     let id = UUID()
