@@ -12,7 +12,7 @@ simulator window closed. Use `make logs` to follow the app.
 Run `pnpm ci` at the repository root to install the web dependencies.
 `make check` in `ios/` runs Swift lint, package tests, offline Store script
 tests and the web parity check. It compiles the iOS app and UI tests for a
-generic simulator and builds the Mac app. It needs no simulator or Store
+generic simulator, the same for Apple TV, and builds the Mac app. It needs no simulator or Store
 credentials. GitHub Actions uses this command. No CI runs the UI tests:
 Xcode Cloud only archives both platforms for TestFlight, so run `make test`
 before a release.
@@ -39,6 +39,18 @@ install ImageMagick first. See [Drawing](manual-checks.md#the-globe).
 `make fold` and `make unfold` change the Duo hinge through DeviceHub's
 private event API in `scripts/hinge.swift`. The open Duo has a regular
 width and still reports the phone idiom. Use size classes for layout.
+
+## The Apple TV app
+
+`make run-tv` and `make test-tv` need the tvOS simulator runtime
+(`xcodebuild -downloadPlatform tvOS`). `satvisTVUITests/` presses the remote's
+buttons through `XCUIRemote`; `SatvisTVTestCase` moves the focus and waits for it.
+A swipe over the touch surface cannot be sent to a simulator, only to an Apple TV.
+In the Simulator's window the arrow keys are the ring, Return is Select and Escape
+is Back. A hold of Select leaves the ring's mode in the defaults, so the tests launch
+with `-remoteRing zoom`.
+
+After a change to `satvis/AppIcon.icon`, run `swift scripts/tv-icon.swift` in `ios/`.
 
 ## Worker and launch settings
 
