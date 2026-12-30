@@ -116,6 +116,9 @@ extension View {
     func panelList() -> some View {
         #if os(macOS)
             scrollContentBackground(.hidden)
+        #elseif os(tvOS)
+            // A TV's lists have no background of their own.
+            self
         #else
             scrollContentBackground(.hidden)
                 .containerBackground(.clear, for: .navigation)
@@ -291,6 +294,15 @@ extension Font {
         static let panelCaption2 = Font.system(size: 11)
         /// The info panel's name and a card's heading.
         static let panelHeadline = Font.system(size: 15, weight: .semibold)
+    #elseif os(tvOS)
+        // The iPhone's sizes at its default text size, for what is drawn on the globe's
+        // scaled stage: tvOS's own text styles are twice them already.
+        static let panelLabel = Font.system(size: 15)
+        static let panelTitle = Font.system(size: 16)
+        static let panelNote = Font.system(size: 13)
+        static let panelCaption = Font.system(size: 12)
+        static let panelCaption2 = Font.system(size: 11)
+        static let panelHeadline = Font.system(size: 17, weight: .semibold)
     #else
         static let panelLabel = Font.subheadline
         static let panelTitle = Font.callout

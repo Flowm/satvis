@@ -4,7 +4,7 @@ import SatvisRender
 // A Mac has no motion sensor, and its camera faces the user: the sky view is aimed
 // by dragging, as the web app's is on a desktop, where a silent sensor is a
 // refusal (ADR 0004). These stand in for the iPhone's, so `SkyAim` is the same on
-// both, and the controls that would start them are not shown.
+// both, and the controls that would start them are not shown. The Apple TV's too.
 
 /// Aiming the sky view with the device, which a Mac cannot.
 @Observable

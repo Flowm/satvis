@@ -105,11 +105,24 @@ private struct LicenceText: View {
 
     var body: some View {
         ScrollView {
-            Text(text)
-                .font(.caption.monospaced())
-                .textSelection(.enabled)
+            #if os(tvOS)
+                // Paragraph by paragraph: a TV scrolls to what takes the focus.
+                LazyVStack(alignment: .leading, spacing: 16) {
+                    ForEach(Array(text.split(separator: "\n\n").enumerated()), id: \.offset) { _, paragraph in
+                        Text(paragraph)
+                            .font(.caption.monospaced())
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .focusable()
+                    }
+                }
                 .padding()
-                .frame(maxWidth: .infinity, alignment: .leading)
+            #else
+                Text(text)
+                    .font(.caption.monospaced())
+                    .textSelection(.enabled)
+                    .padding()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            #endif
         }
         .panelSheet()
         .navigationTitle(title)

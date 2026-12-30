@@ -65,8 +65,10 @@ final class Analytics {
         let config = PostHogConfig(projectToken: Self.projectToken, host: Self.host)
         config.personProfiles = .never
         config.captureScreenViews = false
-        config.capturePushNotificationSubscriptions = false
-        config.capturePushNotificationOpened = false
+        #if !os(tvOS)
+            config.capturePushNotificationSubscriptions = false
+            config.capturePushNotificationOpened = false
+        #endif
         // On by default, and each sends what the privacy policy says is not: a
         // flag request with the install's identifier on every launch, and the
         // place and text of rapid taps.
@@ -90,6 +92,8 @@ final class Analytics {
         }
         #if os(macOS)
             PostHogSDK.shared.register(["platform": "macos"])
+        #elseif os(tvOS)
+            PostHogSDK.shared.register(["platform": "tvos"])
         #else
             PostHogSDK.shared.register(["platform": "ios"])
         #endif
