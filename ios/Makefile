@@ -141,7 +141,9 @@ run-tv: export SIMCTL_CHILD_SATVIS_API = $(API)
 run-tv: build-tv ## Build and launch the Apple TV app on the simulator | TV_DEVICE TV_RUNTIME TV_UDID API
 	xcrun simctl boot $(TV_UDID) 2>/dev/null || true
 	xcrun simctl install $(TV_UDID) $(TV_APP)
-	xcrun simctl launch --terminate-running-process $(TV_UDID) org.frcy.app.satvis
+	# Ended first: ended as it is launched again, tvOS goes Home and leaves it behind.
+	xcrun simctl terminate $(TV_UDID) org.frcy.app.satvis 2>/dev/null && sleep 1 || true
+	xcrun simctl launch $(TV_UDID) org.frcy.app.satvis
 
 compare: build ## Compare the globe's pixels with BASE's | BASE WAIT DEVICE RUNTIME UDID
 	scripts/compare.sh $(UDID) $(BASE)
