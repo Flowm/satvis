@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "deploy": "pnpm generate-groups && wrangler deploy",
-    "deploy:preview": "pnpm generate-groups && wrangler versions upload --preview-alias preview-$(git rev-parse --short=8 HEAD)",
+    "deploy:preview": "pnpm generate-groups && wrangler preview",
     "dev": "pnpm generate-groups && wrangler dev --port 8787",
     "generate-groups": "node scripts/generate-groups.mjs",
     "generate-types": "wrangler types src/worker-configuration.d.ts --env-file /dev/null",
