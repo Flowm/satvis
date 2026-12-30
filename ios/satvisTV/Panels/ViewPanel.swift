@@ -6,6 +6,7 @@ import SwiftUI
 /// and Map panels in one, less the choices a TV has no use for.
 struct ViewPanel: View {
     @Bindable var session: Session
+    @Environment(\.displayScale) private var displayScale
 
     var body: some View {
         TVPanel(title: String(localized: "View")) {
@@ -33,6 +34,31 @@ struct ViewPanel: View {
                 TVRow(title: layer.title, isOn: session.baseLayer == layer) { session.baseLayer = layer }
             }
             TVRow(title: String(localized: "Terrain"), isOn: session.terrain) { session.terrain.toggle() }
+            resolutions
+        }
+    }
+
+    /// The heights the globe can be drawn at, where the screen has more than one.
+    @ViewBuilder private var resolutions: some View {
+        let lines = GlobeStage.lines(displayScale)
+        let offered = TVResolution.offered(lines: lines)
+        if offered.count > 1 {
+            TVHeading(String(localized: "Resolution"))
+            TVRow(
+                title: String(localized: "Automatic"), detail: Self.name(.automatic(lines: lines, device: GlobeStage.device)), isOn: session.pixelRatio == "native"
+            ) { session.pixelRatio = "native" }
+            ForEach(offered, id: \.self) { resolution in
+                let ratio = "\(resolution.ratio(stage: GlobeStage.height))"
+                TVRow(title: Self.name(resolution), isOn: session.pixelRatio == ratio) { session.pixelRatio = ratio }
+            }
+        }
+    }
+
+    private static func name(_ resolution: TVResolution) -> String {
+        switch resolution {
+        case .hd: "1080p"
+        case .quadHD: "1440p"
+        case .ultraHD: "4K"
         }
     }
 }

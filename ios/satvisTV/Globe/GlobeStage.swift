@@ -1,3 +1,4 @@
+import Metal
 import SatvisCore
 import SatvisRender
 import SwiftUI
@@ -16,17 +17,14 @@ struct GlobeStage: View {
 
     /// Screen points to one of the stage's.
     static let scale = 1.75
-    /// Drawn at 1,920 pixels across and scaled up by the system on a 4K screen: a 2160p
-    /// frame has 2.5 times the pixels of an iPad mini's, whose GPU an Apple TV 4K (3rd
-    /// generation) has, and which it spends 6.6 ms on.
-    private static let pixelsPerPoint = scale
+    @Environment(\.displayScale) private var displayScale
 
     var body: some View {
         GeometryReader { proxy in
             let stage = CGSize(width: proxy.size.width / Self.scale, height: proxy.size.height / Self.scale)
             ZStack {
                 RemoteGlobeView(
-                    hasRemote: chrome.place == .globe, remote: remote, pixelsPerPoint: Self.pixelsPerPoint,
+                    hasRemote: chrome.place == .globe, remote: remote, pixelsPerPoint: pixelsPerPoint(stage), screenScale: Self.scale * displayScale,
                     frameRate: min(session.frameRate.framesPerSecond, 60), onRenderer: session.attach)
                 if session.observer != nil, let renderer = session.renderer {
                     SkyHUD(
@@ -63,6 +61,23 @@ struct GlobeStage: View {
             }
         }
     }
+
+    /// Drawable pixels to a point of the stage, by the resolution chosen.
+    private func pixelsPerPoint(_ stage: CGSize) -> Double {
+        guard stage.height > 0 else {
+            return Self.scale
+        }
+        let lines = Self.lines(displayScale)
+        return TVResolution.pixelsPerPoint(session.pixelRatio, stage: stage.height, lines: lines, automatic: .automatic(lines: lines, device: Self.device))
+    }
+
+    /// The GPU the globe is drawn on, for what it draws in time.
+    static let device = MTLCreateSystemDefaultDevice()
+    /// Points down the stage: every TV is 1,080 of its own.
+    static let height = 1080 / scale
+
+    /// The screen's height in pixels.
+    static func lines(_ displayScale: Double) -> Int { Int(1080 * displayScale) }
 
     private var middle: CGPoint { CGPoint(x: size.width / 2, y: size.height / 2) }
 

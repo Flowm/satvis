@@ -32,17 +32,25 @@ swipes, which tvOS has no notion of and which leaves nothing to turn the globe w
 a focusable view for each satellite, which 17,000 satellites rule out. Holding Select
 has the ring turn the globe instead, for a remote without a touch surface.
 
-**Laid out 1,097 points wide and scaled up 1.75 times, drawn at 1,920 pixels.** The
-renderer's labels, points and pick distances are sized for a phone in the hand. On a
-smaller stage they all grow together with no change to the renderer. The system scales
-the 1080p drawable to a 4K screen: at 2160p a frame has 2.5 times an iPad mini's pixels,
-on the same GPU in the 3rd generation.
+**Laid out 1,097 points wide and scaled up 1.75 times.** The renderer's labels, points
+and pick distances are sized for a phone in the hand. On a smaller stage they all grow
+together with no change to the renderer.
+
+**Drawn at the resolution each Apple TV's GPU manages, not always the screen's**
+(`TVResolution`): 1080p on the 2nd generation (A12), 1440p on the 3rd (A15), 4K on the
+4th (A19), which the system scales up. A frame's cost is nearly all by the pixel. An
+iPad mini, with the 3rd generation's chip, takes 3.3 to 7.1 ms of GPU over the benchmark's
+scenes at 3.4 megapixels, so up to 8 ms at 1440p and 17.5 at 4K, past the 16.7 ms of a
+frame. The View panel sets another, kept in links as `pixelratio`. These are estimates
+until the benchmark has run on each. Two alternatives wait for that: MetalFX's spatial
+scaler, which tvOS has from 27.2, and drawing at 4K only while the camera is still, when
+the frames are paced and the GPU has time to spare.
 
 ## Consequences
 
 - **What a TV has not**: pass alerts, as its notifications carry only a badge; sharing,
   the clipboard and a browser, so a link shows as a code to scan; a compass and a
-  camera; the entry of custom satellites; the benchmark panel.
+  camera; the entry of custom satellites; a benchmark report to copy, so each run prints it.
 - **Storage**: tvOS lets an app write to Caches alone, which the system may empty while
   the app is not running, and 500 KB of defaults. What is fetched is fetched again. The
   ground stations and settings are in the defaults and stay. The user's own bookmarks,

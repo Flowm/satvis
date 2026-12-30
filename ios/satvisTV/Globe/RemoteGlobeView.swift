@@ -36,6 +36,8 @@ struct RemoteGlobeView: UIViewRepresentable {
     let hasRemote: Bool
     let remote: GlobeRemote
     let pixelsPerPoint: Double
+    /// The screen's own pixels to one of its points, which its labels are set at.
+    let screenScale: Double
     let frameRate: Int
     let onRenderer: (GlobeRenderer) -> Void
 
@@ -49,7 +51,7 @@ struct RemoteGlobeView: UIViewRepresentable {
         view.accessibilityLabel = String(localized: "Globe")
         Task {
             do {
-                let renderer = try await GlobeRenderer.make(view: view, naturalEarth: Bundle.main.url(forResource: "NaturalEarthII", withExtension: nil))
+                let renderer = try await GlobeRenderer.make(view: view, naturalEarth: Bundle.main.url(forResource: "NaturalEarthII", withExtension: nil), screenScale: screenScale)
                 view.renderer = renderer
                 onRenderer(renderer)
             } catch {
