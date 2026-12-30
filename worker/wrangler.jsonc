@@ -31,4 +31,11 @@
   "observability": {
     "enabled": true,
   },
+  // Branch previews (`wrangler preview`). Variables, bindings and secrets are not inherited.
+  "previews": {
+    // The live data, which a binding can't make read-only. Every write endpoint needs REFRESH_TOKEN,
+    // so never set that secret for previews. A branch that changes the refresh or storage code should
+    // use a namespace of its own here.
+    "kv_namespaces": [{ "binding": "GP_KV", "id": "26a7848ab641416fa518a3df4790a968" }],
+  },
 }
