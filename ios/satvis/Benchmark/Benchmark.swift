@@ -38,7 +38,7 @@ final class Benchmark {
         let frameRate: FrameRate
 
         init(_ session: Session, link: Link? = nil) {
-            self.link = link ?? session.link(sharing: false)
+            self.link = link ?? session.link(sharing: false, foreseeing: true)
             clock = (session.clock.clock.multiplier, session.clock.clock.isPlaying)
             pixelRatio = session.pixelRatio
             frameRate = session.frameRate
@@ -55,6 +55,11 @@ final class Benchmark {
                 return
             }
             self.clock = nil
+            // The link has no time for a clock at the present, so opening it where a sweep
+            // ran the clock far ahead would set it live, playing at 1x.
+            if link.query["time"] == nil, ViewerClock.launchTime == nil, viewer.clock.isOffPresent(at: ViewerClock.real()) {
+                viewer.goLive()
+            }
             viewer.setMultiplier(clock.multiplier)
             viewer.setPlaying(clock.playing)
         }
@@ -250,7 +255,7 @@ final class Benchmark {
                 return nil
             }
             let drawn = renderer.satelliteCount
-            let complete = session.drawsActive
+            let complete = session.drawsActive && !session.isLoadingLink
             // From when it is complete and its count holds, which a set completed
             // without a change of count, a link shown again, starts as well.
             if !complete || drawn != last {

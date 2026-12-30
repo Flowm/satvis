@@ -125,6 +125,10 @@ final class Session {
     /// Counts the links applied, so that one superseded while it waited stops
     /// there rather than finish over the newer one.
     @ObservationIgnored private var linkGeneration = 0
+    /// What the link being opened shows, until its satellites have loaded and it follows one
+    /// or looks up.
+    @ObservationIgnored private var loading: SceneState?
+    var isLoadingLink: Bool { loading != nil }
     @ObservationIgnored private var locationRequest: UUID?
     @ObservationIgnored private(set) var started = false
     /// What the last link carried that the app does not show (ADR 0001's foreign
@@ -345,7 +349,7 @@ final class Session {
         guard started else {
             return
         }
-        var kept = benchmark.abandon(on: self) ?? link(sharing: false)
+        var kept = benchmark.abandon(on: self) ?? link(sharing: false, foreseeing: true)
         kept.query.items.removeAll { $0.key == "time" }
         UserDefaults.standard.set(kept.url(site: site).absoluteString, forKey: Self.viewKey)
         UserDefaults.standard.removeObject(forKey: Self.deviceFrameRateKey)
@@ -397,8 +401,10 @@ final class Session {
 
     /// The view as a link, as the web app's address bar would hold it. Of the
     /// saved stations only the selected one goes into a link, and only one that
-    /// is `sharing`: they are often where the user lives.
-    func link(sharing: Bool, withTime: Bool = true) -> Link {
+    /// is `sharing`: they are often where the user lives. `foreseeing` counts in what a link
+    /// still loading is to follow or look up from, for a view to open again later.
+    func link(sharing: Bool, withTime: Bool = true, foreseeing: Bool = false) -> Link {
+        let loading = foreseeing ? loading : nil
         var selected: GroundStation?
         if case .station(let id) = selection {
             selected = passes.station(id)
@@ -408,10 +414,10 @@ final class Session {
             components: catalog.components,
             stations: passes.visiting.map(LinkStation.init),
             selectedStation: selected.map(LinkStation.init),
-            sky: observer != nil,
+            sky: observer != nil || loading?.sky == true,
             projection: projection,
-            observer: observer.flatMap(passes.station).map(LinkStation.init),
-            tracked: focus.trackedSatellite.flatMap { catalog.catalog.entries[$0]?.name },
+            observer: observer.flatMap(passes.station).map(LinkStation.init) ?? loading?.observer,
+            tracked: focus.trackedSatellite.flatMap { catalog.catalog.entries[$0]?.name } ?? loading?.tracked,
             overpassMode: passes.mode,
             layers: layers,
             imagery: instrumentImagery.tokens,
@@ -435,6 +441,12 @@ final class Session {
         locationRequest = nil
         linkGeneration += 1
         let generation = linkGeneration
+        loading = nil
+        defer {
+            if generation == linkGeneration {
+                loading = nil
+            }
+        }
         // A preset the kept index does not know, as the index shipped in the app
         // knows only the default: the worker's may, and the link is read against
         // that preset's defaults, so it waits for it.
@@ -503,6 +515,7 @@ final class Session {
         passes.setVisiting(scene.stations.map { GroundStation($0) })
         replay.open(scene)
         catalog.show(preset: preset, activation: scene.activation, components: scene.components, named: named)
+        loading = scene
         endOpening()
         await catalog.loadShown()
         guard generation == linkGeneration else {

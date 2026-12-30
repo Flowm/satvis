@@ -22,8 +22,8 @@ nonisolated final class PerformanceTests: SatvisTVTestCase {
         XCTAssert(overlay.waitForNonExistence(timeout: 5))
     }
 
-    // A ticked scene runs from the View panel's Benchmark and fills its row; Back during a
-    // run ends it with the panel open, and again closes the panel.
+    // A link opens the benchmark; Back during a run ends it with the panel open, and again
+    // closes the panel.
     @MainActor
     func testRunsTheBenchmark() {
         let app = launch(link: "/?bench=true", opensOn: "Run")
@@ -55,9 +55,10 @@ nonisolated final class PerformanceTests: SatvisTVTestCase {
         move(.up, to: app.buttons["Run"])
         press(.select)
         XCTAssert(waitForFocus(app.buttons["Cancel"]))
-        XCTAssert(waitForLabel(app.staticTexts["Benchmark status"], containing: "of 2", timeout: 30))
+        XCTAssert(waitForLabel(app.staticTexts["Benchmark status"], containing: "of 21 ·", timeout: 30))
         press(.playPause)
         let clock = app.descendants(matching: .any)["Clock"].firstMatch
+        XCTAssert(clock.exists)
         XCTAssertFalse(waitForLabel(clock, containing: "Paused", timeout: 2))
         // Past the sweep's rows, onto the bar's entry under them.
         press(.down, times: 12)

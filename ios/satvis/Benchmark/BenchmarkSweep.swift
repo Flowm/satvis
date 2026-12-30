@@ -18,6 +18,8 @@ final class SweepBenchmark {
     @ObservationIgnored private var task: Task<Void, Never>?
     /// Put back at the end or as the app leaves the foreground.
     @ObservationIgnored private var runStart: Benchmark.RunStart?
+    /// Whether the catalog is loading, before the first step changes anything.
+    @ObservationIgnored private var isPreparing = false
 
     var isRunning: Bool { phase.scene != nil }
 
@@ -31,6 +33,7 @@ final class SweepBenchmark {
         self.steps = steps
         phase = .loading(0)
         stepStarted = Date()
+        isPreparing = true
         runStart = Benchmark.RunStart(session)
         let environment = Benchmark.environment(renderer: renderer, session: session).mapValues(Self.value)
         let options: [String: JSONValue] = ["warmupMs": .number(SweepPlan.warmupMilliseconds), "sampleMs": .number(SweepPlan.sampleMilliseconds)]
@@ -44,25 +47,30 @@ final class SweepBenchmark {
             // `loadAll` returns with the kept copies, the worker's answer still on its way; the
             // web app waits for the worker, and a kept copy a day old gave the iPad one name more.
             await session.catalog.revalidate()
+            guard !Task.isCancelled else {
+                return
+            }
+            isPreparing = false
             // Sorted as JavaScript sorts, by UTF-16 code unit, so both apps take the same
             // first N; once each, since activation matches by name.
             let names = Set(session.catalog.catalog.entries.values.map(\.name)).sorted { $0.utf16.lexicographicallyPrecedes($1.utf16) }
             run?.catalogSize = names.count
-            // Abandoned during the load: the clock is already back, and must not start again.
-            if !Task.isCancelled {
-                // A stopped clock would measure idleness.
-                session.clock.setPlaying(true)
-                renderer.measureFrames(true, for: "sweep")
-                renderer.drawsEveryFrame = true
-            }
+            // A stopped clock would measure idleness.
+            session.clock.setPlaying(true)
+            renderer.measureFrames(true, for: "sweep")
+            renderer.drawsEveryFrame = true
             for (index, step) in steps.enumerated() {
-                // Offline with nothing kept, every step would measure the globe alone.
-                guard !Task.isCancelled, !names.isEmpty,
+                // Offline with nothing kept, there are none but for the globe alone.
+                guard !Task.isCancelled, step.satelliteCount == 0 || !names.isEmpty,
                     let result = await measure(step, index: index, names: names, session: session, renderer: renderer)
                 else {
                     break
                 }
                 run?.results.append(result)
+            }
+            // As in a scene run: the first frame at the resolution asked for may come late.
+            if let size = renderer.drawableSize {
+                run?.environment["device_drawable_pixels"] = .string("\(Int(size.width))x\(Int(size.height))")
             }
             run?.environment["device_thermal_state_end"] = .string(Benchmark.name(ProcessInfo.processInfo.thermalState))
             restore(on: session)
@@ -81,6 +89,19 @@ final class SweepBenchmark {
             runStart?.dropPanel()
         }
         task?.cancel()
+        endPreparing()
+    }
+
+    /// Ends a cancelled run at once while the catalog loads: no cancel reaches the loads, and
+    /// there is no view to put back over what the user opens next.
+    private func endPreparing() {
+        guard isPreparing else {
+            return
+        }
+        isPreparing = false
+        runStart = nil
+        run?.cancelled = true
+        phase = .cancelled
     }
 
     /// Puts the clock and the pacing back at once, in case iOS ends the app first.
@@ -88,6 +109,7 @@ final class SweepBenchmark {
     func abandon(on session: Session) -> Link? {
         task?.cancel()
         restoreClock(on: session)
+        defer { endPreparing() }
         return runStart?.link
     }
 
