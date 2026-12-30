@@ -36,15 +36,27 @@ has the ring turn the globe instead, for a remote without a touch surface.
 and pick distances are sized for a phone in the hand. On a smaller stage they all grow
 together with no change to the renderer.
 
-**Drawn at the resolution each Apple TV's GPU manages, not always the screen's**
-(`TVResolution`): 1080p on the 2nd generation (A12), 1440p on the 3rd (A15), 4K on the
-4th (A19), which the system scales up. A frame's cost is nearly all by the pixel. An
-iPad mini, with the 3rd generation's chip, takes 3.3 to 7.1 ms of GPU over the benchmark's
-scenes at 3.4 megapixels, so up to 8 ms at 1440p and 17.5 at 4K, past the 16.7 ms of a
-frame. The View panel sets another, kept in links as `pixelratio`. These are estimates
-until the benchmark has run on each. Two alternatives wait for that: MetalFX's spatial
-scaler, which tvOS has from 27.2, and drawing at 4K only while the camera is still, when
-the frames are paced and the GPU has time to spare.
+**Drawn at 4K from the 3rd generation (A15) on, and at 1080p on the 2nd (A12)**
+(`TVResolution`), which the system scales up. A frame's cost is mostly by the pixel. The
+benchmark on a 3rd generation, tvOS 27.2.1, 2026-12-30, in ms of GPU a frame against the
+16.7 of 60 fps:
+
+| Scene | 1080p | 1440p | 4K |
+| --- | --- | --- | --- |
+| Default view | 2.2 | 3.8 | 6.8 |
+| All components | 2.9 | 4.4 | 7.7 |
+| Active points | 3.2 | 4.8 | 8.6 |
+| ISS model | 6.2 | 7.3 | 12.1 |
+| Sky view | 7.1 | 10.2 | 14.2 |
+| Sky, all active | 8.7 | 10.5 | 13.2 |
+| Active orbits | 46 fps | 42 fps | 29 fps |
+
+4K holds 60 fps in all but the active orbits, which miss it at 1080p too. The sky
+scenes took no longer after three minutes of the second at 4K, the device's thermal state
+still nominal. The A12 has about half the A15's speed and has not been measured, nor has the A19. The View panel sets
+another, kept in links as `pixelratio`. MetalFX's spatial scaler, which tvOS has from 27.2,
+and drawing at 4K only while the camera is still were for an A15 too slow for 4K, which it
+is not; they are left for the A12, should 1080p look poor there.
 
 ## Consequences
 

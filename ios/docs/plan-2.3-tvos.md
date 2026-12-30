@@ -26,12 +26,10 @@ The simulator has no touch surface and the Mac's GPU, so these decide whether it
 
 - [ ] Swipes: the gain (`swipeGain`), the run-on, and a swipe not taken for a press.
 - [ ] The ring's zoom and turn rates; the hold of Select; an older remote's Menu button.
-- [ ] The benchmark (View → Benchmark) at 1080p, 1440p and 4K on each generation at hand,
-      and `TVResolution.automatic` set by it: 1080p, 1440p and 4K for the A12, A15 and A19
-      are estimates from the iPad mini's figures.
-- [ ] Where 4K is too slow, the sharper ways to less: MetalFX's spatial scaler (tvOS 27.2),
-      or 4K only while the camera is still.
-- [ ] Memory on its 3 GB: terrain and all active satellites, for an hour.
+- [x] The benchmark on the 3rd generation (A15): 60 fps at 4K, but for every active orbit.
+- [ ] The same on the 2nd (A12), left at 1080p, and the 4th (A19), at 4K.
+- [ ] Memory on the 2nd generation's 3 GB: the sky with all active satellites came to
+      1.04 GB on the 3rd at 4K, 0.68 at 1080p.
 - [ ] That the ground stations stay after the system empties Caches.
 - [ ] Whether tvOS places a TV near enough for passes (`Use my location`).
 - [ ] The screensaver over a running globe: left to the system for now.

@@ -61,6 +61,9 @@ xcrun devicectl device process launch --console --terminate-existing --device <n
 own choice. The report's `device_drawable_pixels` says what was drawn. `SATVIS_SWEEP`
 runs a sweep.
 
+`devicectl device capture screenshot` works too, but not on the sky with every active
+satellite, whose 4K picture takes its process past its memory limit.
+
 After a change to `satvis/AppIcon.icon`, run `swift scripts/tv-icon.swift` in `ios/`.
 
 ## Worker and launch settings

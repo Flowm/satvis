@@ -8,22 +8,15 @@ public enum TVResolution: Int, CaseIterable, Sendable {
     case quadHD = 1440
     case ultraHD = 2160
 
-    /// The highest whose frames take the GPU well under 16.7 ms, on a screen `lines` high.
+    /// The highest that holds 60 frames a second, on a screen `lines` high.
     ///
-    /// An iPad mini's A15, the 3rd generation's chip, takes 3.3 to 7.1 ms over the
-    /// benchmark's scenes at 3.4 megapixels, nearly all of it by the pixel. That is up to 8 ms
-    /// at 1440 lines and 17.5 at 2160. The A12 before it has about half its speed, and the
-    /// A19 after it about twice. Estimates: no Apple TV has been measured.
+    /// Measured on the 3rd generation (A15): at 2160 lines the benchmark's scenes take the
+    /// GPU 6.8 to 14.2 ms, all in time but every active orbit, which 1080 misses too (29
+    /// frames a second against 46). The A12 before it has about half its speed, which would
+    /// take the sky view past 16.7 ms at any more than 1080; it has not been measured, nor
+    /// has the A19 after.
     public static func automatic(lines: Int, device: (any MTLDevice)?) -> TVResolution {
-        let drawn: TVResolution =
-            if device?.supportsFamily(.apple9) == true {
-                .ultraHD
-            } else if device?.supportsFamily(.apple7) == true {
-                .quadHD
-            } else {
-                .hd
-            }
-        return offered(lines: lines).last { $0.rawValue <= drawn.rawValue } ?? .hd
+        device?.supportsFamily(.apple8) == true ? offered(lines: lines).last ?? .hd : .hd
     }
 
     /// Those no higher than a screen of `lines`.

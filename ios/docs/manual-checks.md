@@ -189,7 +189,7 @@ Open until someone checks them; remove a line once one has.
   iOS 27 simulator does (`testLooksUpFromWhereTheDeviceIs` retries).
 - All active orbits locking to a divisor of the display rate with the
   performance panel closed, on the base and the branch alike: not explained.
-- The Apple TV checks above: no Apple TV has run the app yet.
+- The Apple TV checks above, but for the cost on a 3rd generation (ADR 0025).
 - The Mac checks above: an agent's shell cannot drive the Mac app.
 - The globe menu on a device: its haptic, a pointer's click-and-hold on an iPad,
   and a second touch within 0.3 s after a 0.6 s hold.
