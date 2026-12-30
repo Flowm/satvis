@@ -6,7 +6,7 @@
 ## RUNTIME   Its runtime, by the start of its name (default iOS 27.2)
 ## UDID      One simulator exactly, in place of DEVICE and RUNTIME
 ## TV_DEVICE   The Apple TV simulator (default Apple TV 4K (4th generation))
-## TV_RUNTIME  Its runtime (default tvOS 27.3)
+## TV_RUNTIME  Its runtime (default the newest tvOS 27)
 ## TV_UDID     One Apple TV simulator exactly, in place of those
 ## API       The worker run talks to (default https://satvis.space)
 ## SHOTS     Space-separated shots to capture or caption, e.g. 2Sky
@@ -23,7 +23,7 @@
 DEVICE ?= iPhone 18 Pro
 RUNTIME ?= iOS 27.2
 TV_DEVICE ?= Apple TV 4K (4th generation)
-TV_RUNTIME ?= tvOS 27.3
+TV_RUNTIME ?= tvOS 27
 API ?=
 # Keep Store commands on Satvis even if an environment or command-line setting differs.
 override ASC_APP_ID := 1441084766
