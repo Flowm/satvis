@@ -33,9 +33,8 @@ struct TVButtonStyle: ButtonStyle {
 /// A panel over the globe's left: its title over rows that scroll with the focus.
 struct TVPanel<Content: View>: View {
     let title: String
+    var width: CGFloat = 700
     @ViewBuilder let content: Content
-
-    static var width: CGFloat { 700 }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -53,7 +52,7 @@ struct TVPanel<Content: View>: View {
                 .padding(.vertical, 12)
             }
         }
-        .frame(width: Self.width)
+        .frame(width: width)
         .panel(cornerRadius: 28)
         .environment(\.panelDensity, .dense)
     }

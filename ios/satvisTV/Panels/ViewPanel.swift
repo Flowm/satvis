@@ -35,6 +35,12 @@ struct ViewPanel: View {
             }
             TVRow(title: String(localized: "Terrain"), isOn: session.terrain) { session.terrain.toggle() }
             resolutions
+            TVHeading(String(localized: "Performance"))
+            TVRow(title: String(localized: "FPS"), isOn: session.showsPerformance) { session.showsPerformance.toggle() }
+            TVRow(title: String(localized: "FPS graph"), isOn: session.fpsPanel == .graph) {
+                session.fpsPanel = session.fpsPanel == .graph ? .compact : .graph
+            }
+            TVRow(title: String(localized: "Benchmark"), image: .lucideGauge) { session.setShowsBenchmark(true) }
         }
     }
 

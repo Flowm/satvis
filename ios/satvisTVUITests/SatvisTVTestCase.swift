@@ -8,9 +8,10 @@ nonisolated class SatvisTVTestCase: XCTestCase {
     }
 
     /// Launches as the iPhone's tests do (`SatvisTestCase`): no worker to answer, the fixed
-    /// test catalog, and a link in place of the view an earlier run left.
+    /// test catalog, and a link in place of the view an earlier run left. `button` is what the
+    /// focus starts on.
     @MainActor
-    func launch(link: String = "/", time: String? = nil) -> XCUIApplication {
+    func launch(link: String = "/", time: String? = nil, opensOn button: String = "Explore") -> XCUIApplication {
         let app = XCUIApplication()
         // Over what an earlier run left the ring at.
         app.launchArguments += ["-remoteRing", "zoom"]
@@ -19,7 +20,7 @@ nonisolated class SatvisTVTestCase: XCTestCase {
         app.launchEnvironment["SATVIS_LINK"] = link
         app.launchEnvironment["SATVIS_TIME"] = time
         app.launch()
-        XCTAssert(waitForFocus(app.buttons["Explore"], timeout: 30), "The menu did not open on Explore")
+        XCTAssert(waitForFocus(app.buttons[button], timeout: 30), "The menu did not open on \(button)")
         return app
     }
 

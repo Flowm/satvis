@@ -46,15 +46,25 @@ final class TVChrome {
 
     /// Hands the remote to the globe, over nothing but it.
     func explore() {
-        panel = nil
+        // The benchmark's stays for a run that goes on, whose close would cancel it.
+        if panel != .benchmark {
+            panel = nil
+        }
         place = .globe
         hints += 1
     }
 
-    /// Brings the menu back, on Explore.
+    /// Brings the menu back, on Explore, or on the panel it kept.
     func showMenu() {
         place = .menu
-        focusRequest = .bar(.explore)
+        focusRequest = panel == nil ? .bar(.explore) : .panel
+    }
+
+    /// Opens the benchmark's panel, over whatever has the remote.
+    func showBenchmark() {
+        panel = .benchmark
+        place = .menu
+        focusRequest = .panel
     }
 
     /// Opens an entry's panel, or closes it where it is open.
@@ -67,7 +77,7 @@ final class TVChrome {
 
     func closePanel() {
         if let panel {
-            focusRequest = .bar(panel)
+            focusRequest = .bar(panel == .benchmark ? .view : panel)
         }
         panel = nil
     }
@@ -102,9 +112,14 @@ struct ShownLink: Identifiable {
     var id: URL { url }
 }
 
-/// The menu bar's entries, in order.
+/// What the menu opens.
 enum TVMenuItem: String, CaseIterable, Identifiable {
     case explore, scenes, satellites, locations, view, about
+    /// Opened from View, and by a link or a launch that asks for it.
+    case benchmark
+
+    /// The entries along the bar.
+    static let bar: [TVMenuItem] = [.explore, .scenes, .satellites, .locations, .view, .about]
 
     var id: Self { self }
 
@@ -116,6 +131,7 @@ enum TVMenuItem: String, CaseIterable, Identifiable {
         case .locations: String(localized: "Locations")
         case .view: String(localized: "View")
         case .about: String(localized: "About")
+        case .benchmark: String(localized: "Benchmark")
         }
     }
 }

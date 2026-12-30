@@ -17,6 +17,7 @@ replay of one; the sky view; the flat map; what the satellites show; the clock.
       (`scripts/tv-icon.swift` makes them from the iPhone's icon).
 - [x] Remote input over the globe: `RemoteGlobeView`, eased by `RemoteMotion`.
 - [x] Menu bar, panels, card, sky view, search, links as codes.
+- [x] Resolution by the device, or chosen in View; the performance panel and the benchmark.
 - [x] UI tests by the remote's buttons (`make test-tv`), and the TV build in `make check`.
 
 ## 2. On an Apple TV — next, needs the hardware
@@ -25,8 +26,11 @@ The simulator has no touch surface and the Mac's GPU, so these decide whether it
 
 - [ ] Swipes: the gain (`swipeGain`), the run-on, and a swipe not taken for a press.
 - [ ] The ring's zoom and turn rates; the hold of Select; an older remote's Menu button.
-- [ ] Frame time at 1080p on the 2nd generation (A12), the slowest: weather idle, all
-      active satellites with orbits, the sky over Lauterbrunnen.
+- [ ] The benchmark (View → Benchmark) at 1080p, 1440p and 4K on each generation at hand,
+      and `TVResolution.automatic` set by it: 1080p, 1440p and 4K for the A12, A15 and A19
+      are estimates from the iPad mini's figures.
+- [ ] Where 4K is too slow, the sharper ways to less: MetalFX's spatial scaler (tvOS 27.2),
+      or 4K only while the camera is still.
 - [ ] Memory on its 3 GB: terrain and all active satellites, for an hour.
 - [ ] That the ground stations stay after the system empties Caches.
 - [ ] Whether tvOS places a TV near enough for passes (`Use my location`).
@@ -45,7 +49,7 @@ The simulator has no touch surface and the Mac's GPU, so these decide whether it
 - A Top Shelf extension with the featured scenes, each opening its link.
 - Ambient mode: a tour of the scenes while nobody touches the remote.
 - The instrument imagery, which has no panel on the TV yet.
-- Stations by a city's name; a game controller; 2160p on the 4th generation (A19).
+- Stations by a city's name; a game controller.
 
 ## To decide
 

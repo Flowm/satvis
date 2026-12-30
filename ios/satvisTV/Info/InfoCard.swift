@@ -4,6 +4,8 @@ import SwiftUI
 
 /// The card of the satellite or the station selected.
 struct InfoCard: View {
+    static let width: CGFloat = 640
+
     let session: Session
     let chrome: TVChrome
 
@@ -21,7 +23,7 @@ struct InfoCard: View {
             case nil: EmptyView()
             }
         }
-        .frame(width: 640)
+        .frame(width: Self.width)
         .panel(cornerRadius: 28)
         .environment(\.panelDensity, .dense)
     }

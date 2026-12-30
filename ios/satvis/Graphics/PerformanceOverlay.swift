@@ -55,29 +55,42 @@ struct PerformanceOverlay: View {
     private var expanded: Bool { session.fpsPanel == .graph }
 
     var body: some View {
-        Button {
-            session.fpsPanel = expanded ? .compact : .graph
-        } label: {
-            TimelineView(.periodic(from: .now, by: expanded ? 0.1 : 0.5)) { _ in
-                content(renderer.frameStats)
-                    .frame(width: (expanded ? Self.expandedWidth : Self.compactWidth) - 18, alignment: .leading)
-                    .font(.system(size: 11).monospacedDigit())
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 9)
-                    .padding(.top, 6)
-                    .padding(.bottom, 7)
-                    .panel(cornerRadius: 10)
+        figures
+            .accessibilityLabel("Performance")
+            .accessibilityValue(expanded ? "Graph" : "Compact")
+            .onAppear {
+                opened = ProcessInfo.processInfo.systemUptime
+                renderer.measureFrames(true, for: "panel")
             }
+            .onDisappear { renderer.measureFrames(false, for: "panel") }
+    }
+
+    /// A button for its graph; on a TV, whose focus it would take from the globe, the View panel switches that.
+    @ViewBuilder private var figures: some View {
+        #if os(tvOS)
+            meter.accessibilityElement(children: .ignore)
+        #else
+            Button {
+                session.fpsPanel = expanded ? .compact : .graph
+            } label: {
+                meter
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(expanded ? "Closes the frame-time graph" : "Opens the frame-time graph")
+        #endif
+    }
+
+    private var meter: some View {
+        TimelineView(.periodic(from: .now, by: expanded ? 0.1 : 0.5)) { _ in
+            content(renderer.frameStats)
+                .frame(width: (expanded ? Self.expandedWidth : Self.compactWidth) - 18, alignment: .leading)
+                .font(.system(size: 11).monospacedDigit())
+                .foregroundStyle(.white)
+                .padding(.horizontal, 9)
+                .padding(.top, 6)
+                .padding(.bottom, 7)
+                .panel(cornerRadius: 10)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Performance")
-        .accessibilityValue(expanded ? "Graph" : "Compact")
-        .accessibilityHint(expanded ? "Closes the frame-time graph" : "Opens the frame-time graph")
-        .onAppear {
-            opened = ProcessInfo.processInfo.systemUptime
-            renderer.measureFrames(true, for: "panel")
-        }
-        .onDisappear { renderer.measureFrames(false, for: "panel") }
     }
 
     /// The meters, and expanded the graph, splits and footer; no figures while frames have stalled.

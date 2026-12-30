@@ -50,6 +50,17 @@ In the Simulator's window the arrow keys are the ring, Return is Select and Esca
 is Back. A hold of Select leaves the ring's mode in the defaults, so the tests launch
 with `-remoteRing zoom`.
 
+To measure an Apple TV, run the benchmark from View, or from the Mac with a Release build:
+
+```sh
+xcrun devicectl device process launch --console --terminate-existing --device <name> \
+  --environment-variables '{"SATVIS_BENCHMARK":"print","SATVIS_LINK":"/?pixelratio=3.5"}' org.frcy.app.satvis
+```
+
+`pixelratio` is 1.75 for 1080p, 2.33 for 1440p and 3.5 for 4K, `native` for the device's
+own choice. The report's `device_drawable_pixels` says what was drawn. `SATVIS_SWEEP`
+runs a sweep.
+
 After a change to `satvis/AppIcon.icon`, run `swift scripts/tv-icon.swift` in `ios/`.
 
 ## Worker and launch settings

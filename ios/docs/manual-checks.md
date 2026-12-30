@@ -170,8 +170,8 @@ On an Apple TV: a simulator has no touch surface, and the Mac's GPU.
 - **Another remote**: one without a touch surface turns the globe once Select is held.
 - **Reading it from a sofa**: the labels, the card and the clock at three metres, and
   nothing cut off at the edges on a TV that overscans.
-- **Cost** on the 2nd generation: Weather idle, `/?tags=Active&elements=Point,Orbit`,
-  and the sky over Lauterbrunnen.
+- **Cost**: the benchmark at each resolution View offers. The automatic one
+  (`TVResolution.automatic`) should hold 60 fps in every scene but the active orbits.
 
 ## Cost, on the iPad mini
 

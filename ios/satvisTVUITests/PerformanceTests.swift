@@ -1,0 +1,51 @@
+import XCTest
+
+nonisolated final class PerformanceTests: SatvisTVTestCase {
+    // The View panel switches the performance panel and its graph, which take no focus
+    // from the globe, and a link opens them as on the iPhone.
+    @MainActor
+    func testShowsPerformance() {
+        let app = launch(link: "/?fps=graph")
+        let overlay = app.otherElements["Performance"]
+        XCTAssert(overlay.waitForExistence(timeout: 10))
+        XCTAssertEqual(overlay.value as? String, "Graph")
+        press(.select)
+        XCTAssert(waitForFocus(app.otherElements["Globe"]))
+        XCTAssert(overlay.exists)
+        press(.menu)
+        openFromBar(app, "View")
+        move(.down, to: app.buttons["FPS graph"], atMost: 40)
+        press(.select)
+        XCTAssert(waitForValue(overlay, "Compact"))
+        press(.up)
+        press(.select)
+        XCTAssert(overlay.waitForNonExistence(timeout: 5))
+    }
+
+    // A ticked scene runs from the View panel's Benchmark and fills its row; Back during a
+    // run ends it with the panel open, and again closes the panel.
+    @MainActor
+    func testRunsTheBenchmark() {
+        let app = launch(link: "/?bench=true", opensOn: "Run")
+        let run = app.buttons["Run"]
+        press(.select)
+        XCTAssert(waitForFocus(app.buttons["Cancel"]))
+        press(.menu)
+        XCTAssert(waitForFocus(run, timeout: 15))
+        let status = app.staticTexts["Benchmark status"]
+        XCTAssert(waitForLabel(status, containing: "Cancelled"))
+        press(.menu)
+        XCTAssert(waitForFocus(app.buttons["View"]))
+        XCTAssertFalse(run.exists)
+    }
+
+    // A `bench=run` link measures the scenes it names, with the app's own report.
+    @MainActor
+    func testMeasuresTheSceneALinkNames() {
+        let app = launch(link: "/?bench=run&benchscenes=default_view&fps=true", opensOn: "Cancel")
+        XCTAssert(app.otherElements["Performance"].exists)
+        XCTAssert(waitForLabel(app.staticTexts["Benchmark status"], containing: "Done", timeout: 60))
+        let row = app.buttons.matching(NSPredicate(format: "value MATCHES '[0-9.,]+, .*'")).firstMatch
+        XCTAssert(row.exists, "No scene has figures")
+    }
+}

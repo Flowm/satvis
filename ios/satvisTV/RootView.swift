@@ -9,6 +9,8 @@ struct RootView: View {
     let session: Session
     @State private var chrome = TVChrome()
     @FocusState private var focus: TVChrome.FocusTarget?
+    /// Puts the focus where it was last asked for.
+    @State private var focusing: Task<Void, Never>?
     /// What the search was closed on.
     @State private var found: CatalogEntry?
     @Environment(\.scenePhase) private var scenePhase
@@ -27,12 +29,9 @@ struct RootView: View {
             guard let request else {
                 return
             }
-            // Once what is to have it is on screen.
-            Task {
-                try? await Task.sleep(for: .milliseconds(60))
-                focus = request
-                chrome.focusRequest = nil
-            }
+            chrome.focusRequest = nil
+            focusing?.cancel()
+            focusing = Task { await put(focus: request) }
         }
         .fullScreenCover(isPresented: $chrome.isSearching, onDismiss: showFound) {
             SearchView(session: session) { entry in
@@ -65,6 +64,23 @@ struct RootView: View {
             default: break
             }
         }
+        // The benchmark opens by a link or a launch too, and closing its panel ends a run.
+        .onChange(of: session.showsBenchmark, initial: true) { _, shows in
+            if shows {
+                chrome.showBenchmark()
+            } else if chrome.panel == .benchmark {
+                chrome.closePanel()
+            }
+        }
+        .onChange(of: chrome.panel) { old, new in
+            if old == .benchmark, new != .benchmark {
+                session.setShowsBenchmark(false)
+            }
+        }
+        // The screensaver would end a run as it draws over the globe.
+        .onChange(of: session.benchmark.isRunning) { _, running in
+            UIApplication.shared.isIdleTimerDisabled = running
+        }
         // Gone while its card was open, as when its group's newer copy has it no more.
         .onChange(of: session.selection) { old, new in
             if old != nil, new == nil, chrome.place == .menu, chrome.panel == nil {
@@ -75,6 +91,7 @@ struct RootView: View {
 
     private var overlays: some View {
         ZStack {
+            performance
             VStack {
                 if let notice = session.notice {
                     Text(notice)
@@ -123,6 +140,19 @@ struct RootView: View {
         }
     }
 
+    /// The iPhone's performance panel, top right, or left of a card there.
+    @ViewBuilder private var performance: some View {
+        if session.showsPerformance, let renderer = session.renderer {
+            PerformanceOverlay(session: session, renderer: renderer)
+                // Sized for a phone, as the globe's stage is.
+                .scaleEffect(GlobeStage.scale, anchor: .topTrailing)
+                .padding(.trailing, chrome.place == .menu && session.selection != nil ? InfoCard.width + 24 : session.observer == nil ? 0 : 90)
+                // Under the sky view's compass tape.
+                .padding(.top, session.observer == nil ? 0 : 60)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+        }
+    }
+
     @ViewBuilder private var panel: some View {
         if let item = chrome.panel {
             Group {
@@ -133,10 +163,25 @@ struct RootView: View {
                 case .locations: LocationsPanel(session: session, chrome: chrome).focused($focus, equals: .panel)
                 case .view: ViewPanel(session: session).focused($focus, equals: .panel)
                 case .about: AboutPanel(session: session).focused($focus, equals: .panel)
+                case .benchmark: BenchmarkPanel(session: session).focused($focus, equals: .panel)
                 }
             }
             .focusSection()
             .transition(.move(edge: .leading).combined(with: .opacity))
+        }
+    }
+
+    /// Moves the focus once what is to have it is on screen, asking again while it is not:
+    /// SwiftUI drops a focus on a view that is not there yet, as at a slow launch. Not once
+    /// the viewer has moved it meanwhile.
+    private func put(focus request: TVChrome.FocusTarget) async {
+        let before = focus
+        for _ in 0..<30 {
+            try? await Task.sleep(for: .milliseconds(60))
+            guard !Task.isCancelled, focus != request, focus == nil || focus == before else {
+                return
+            }
+            focus = request
         }
     }
 
@@ -151,11 +196,14 @@ struct RootView: View {
         chrome.showCard()
     }
 
-    /// Back: closes the panel, then the card, then leaves the sky view; nil once there is
+    /// Back: ends a benchmark's run, closes the panel, then the card, then leaves the sky view; nil once there is
     /// nothing left to close.
     private var back: (() -> Void)? {
         if chrome.place == .globe {
             return chrome.showMenu
+        }
+        if chrome.panel == .benchmark, session.benchmark.isRunning {
+            return { session.benchmark.cancel() }
         }
         if chrome.panel != nil {
             return chrome.closePanel

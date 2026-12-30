@@ -9,7 +9,7 @@ struct MenuBar: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            ForEach(TVMenuItem.allCases) { item in
+            ForEach(TVMenuItem.bar) { item in
                 Button {
                     if item == .explore {
                         chrome.explore()
@@ -51,6 +51,7 @@ extension TVMenuItem {
         case .locations: .lucideMapPin
         case .view: .lucideLayers
         case .about: .lucideInfo
+        case .benchmark: .lucideGauge
         }
     }
 }
