@@ -339,8 +339,12 @@ final class Session {
     }
 
     /// Keeps the view for the next launch, without its time: the app reopens on
-    /// the present. Not a benchmark scene: the view the run began from.
+    /// the present. Not a benchmark scene: the view the run began from. Nor what is shown
+    /// before the kept view has opened, as at a launch without the group index.
     func keepView() {
+        guard started else {
+            return
+        }
         var kept = benchmark.abandon(on: self) ?? link(sharing: false)
         kept.query.items.removeAll { $0.key == "time" }
         UserDefaults.standard.set(kept.url(site: site).absoluteString, forKey: Self.viewKey)
