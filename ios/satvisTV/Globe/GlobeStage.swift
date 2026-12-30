@@ -84,8 +84,8 @@ struct GlobeStage: View {
     private var remote: GlobeRemote {
         GlobeRemote(
             ring: chrome.ring, click: pick, hold: chrome.switchRing,
-            skip: { session.clock.scrub(to: session.clock.now() + Double($0) * TVChrome.skip) },
-            playPause: session.clock.togglePlaying, back: chrome.showMenu)
+            skip: { session.skip(by: Double($0) * TVChrome.skip) },
+            playPause: session.playPause, back: chrome.showMenu)
     }
 
     /// Select on the globe: what the reticle or the sky view's crosshair is on opens its

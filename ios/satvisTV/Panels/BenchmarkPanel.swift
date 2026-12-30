@@ -8,7 +8,6 @@ import SwiftUI
 struct BenchmarkPanel: View {
     let session: Session
     @State private var tab = Benchmark.Tab.scenes
-    @State private var sweep = "quick"
 
     private var benchmark: Benchmark { session.benchmark }
 
@@ -43,6 +42,7 @@ struct BenchmarkPanel: View {
         .onChange(of: benchmark.sweep.isRunning, initial: true) { _, sweeping in
             if sweeping {
                 tab = .sweep
+                benchmark.sweepSpec = benchmark.sweep.run?.spec ?? benchmark.sweepSpec
             }
         }
         .onChange(of: benchmark.phase.scene != nil, initial: true) { _, running in
@@ -50,9 +50,10 @@ struct BenchmarkPanel: View {
                 tab = .scenes
             }
         }
-        .onChange(of: sweep, initial: true) { _, sweep in
-            if !benchmark.isRunning, let spec = SweepPlan.named[sweep] {
-                benchmark.sweepSpec = spec
+        // The iPhone's own to start with, which is none of the rows here.
+        .onAppear {
+            if !SweepPlan.named.values.contains(benchmark.sweepSpec), let quick = SweepPlan.named["quick"] {
+                benchmark.sweepSpec = quick
             }
         }
     }
@@ -137,8 +138,10 @@ struct BenchmarkPanel: View {
     @ViewBuilder private var sweeps: some View {
         TVHeading(String(localized: "Measure"))
         ForEach(Self.named, id: \.0) { id, name in
-            TVRow(title: name, detail: SweepPlan.named[id].map { "\(SweepPlan.steps($0).count) steps" }, isOn: sweep == id) { sweep = id }
-                .disabled(benchmark.isRunning)
+            if let spec = SweepPlan.named[id] {
+                TVRow(title: name, detail: "\(SweepPlan.steps(spec).count) steps", isOn: benchmark.sweepSpec == spec) { benchmark.sweepSpec = spec }
+                    .disabled(benchmark.isRunning)
+            }
         }
         if let run = benchmark.sweep.run {
             BenchmarkRow.header(String(localized: "Satellites"))

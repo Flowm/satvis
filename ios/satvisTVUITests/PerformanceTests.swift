@@ -39,13 +39,45 @@ nonisolated final class PerformanceTests: SatvisTVTestCase {
         XCTAssertFalse(run.exists)
     }
 
+    // The sweep ticked is the one that runs, still ticked once the globe has had the remote,
+    // and its clock is not the remote's to stop.
+    @MainActor
+    func testRunsTheSweepChosen() {
+        let app = launch(link: "/?bench=true", opensOn: "Run")
+        press(.down)
+        press(.right)
+        XCTAssert(waitForFocus(app.buttons["Sweep"]))
+        press(.select)
+        let clocks = app.buttons["Faster clocks"]
+        move(.down, to: clocks)
+        press(.select)
+        XCTAssert(waitForValue(clocks, "21 steps, On"))
+        move(.up, to: app.buttons["Run"])
+        press(.select)
+        XCTAssert(waitForFocus(app.buttons["Cancel"]))
+        XCTAssert(waitForLabel(app.staticTexts["Benchmark status"], containing: "of 2", timeout: 30))
+        press(.playPause)
+        let clock = app.descendants(matching: .any)["Clock"].firstMatch
+        XCTAssertFalse(waitForLabel(clock, containing: "Paused", timeout: 2))
+        // Past the sweep's rows, onto the bar's entry under them.
+        press(.down, times: 12)
+        move(.left, to: app.buttons["Explore"])
+        press(.select)
+        XCTAssert(waitForFocus(app.otherElements["Globe"]))
+        press(.menu)
+        XCTAssert(waitForFocus(app.buttons["Cancel"]))
+        press(.menu)
+        XCTAssert(waitForFocus(app.buttons["Run"], timeout: 15))
+        XCTAssertEqual(clocks.value as? String, "21 steps, On")
+    }
+
     // A `bench=run` link measures the scenes it names, with the app's own report.
     @MainActor
     func testMeasuresTheSceneALinkNames() {
         let app = launch(link: "/?bench=run&benchscenes=default_view&fps=true", opensOn: "Cancel")
         XCTAssert(app.otherElements["Performance"].exists)
         XCTAssert(waitForLabel(app.staticTexts["Benchmark status"], containing: "Done", timeout: 60))
-        let row = app.buttons.matching(NSPredicate(format: "value MATCHES '[0-9.,]+, .*'")).firstMatch
-        XCTAssert(row.exists, "No scene has figures")
+        let measured = app.buttons.matching(NSPredicate(format: "value MATCHES '[0-9.,]+, .*'"))
+        XCTAssertEqual(measured.allElementsBoundByIndex.map(\.label), ["Default view"])
     }
 }

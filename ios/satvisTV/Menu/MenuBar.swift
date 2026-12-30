@@ -34,6 +34,7 @@ struct MenuBar: View {
             }
             Spacer(minLength: 24)
             ClockControls(clock: session.clock)
+                .disabled(session.benchmark.isRunning)
         }
         .padding(12)
         .panel(cornerRadius: 28)
@@ -115,6 +116,22 @@ struct ClockStamp: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("Clock")
+    }
+}
+
+extension Session {
+    /// Play/Pause, but not during a benchmark, which measures at the clock it set.
+    func playPause() {
+        if !benchmark.isRunning {
+            clock.togglePlaying()
+        }
+    }
+
+    /// Steps the clock, but not during a benchmark either.
+    func skip(by milliseconds: Double) {
+        if !benchmark.isRunning {
+            clock.scrub(to: clock.now() + milliseconds)
+        }
     }
 }
 

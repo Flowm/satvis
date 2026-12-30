@@ -21,10 +21,11 @@ final class SweepBenchmark {
 
     var isRunning: Bool { phase.scene != nil }
 
-    /// Unless one is going; `prints` writes its JSON to stdout at the end.
+    /// Unless one is going, or the first view has yet to open, which this one's end would
+    /// open instead of; `prints` writes its JSON to stdout at the end.
     func start(_ spec: SweepSpec, on session: Session, prints: Bool) {
         let steps = SweepPlan.steps(spec)
-        guard !isRunning, !steps.isEmpty, let renderer = session.renderer else {
+        guard !isRunning, session.started, !steps.isEmpty, let renderer = session.renderer else {
             return
         }
         self.steps = steps
@@ -55,7 +56,8 @@ final class SweepBenchmark {
                 renderer.drawsEveryFrame = true
             }
             for (index, step) in steps.enumerated() {
-                guard !Task.isCancelled,
+                // Offline with nothing kept, every step would measure the globe alone.
+                guard !Task.isCancelled, !names.isEmpty,
                     let result = await measure(step, index: index, names: names, session: session, renderer: renderer)
                 else {
                     break

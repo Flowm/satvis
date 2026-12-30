@@ -24,7 +24,7 @@ struct RootView: View {
         // Nil at the menu's top level, where Back leaves for the Home Screen, as App
         // Review asks; on the globe its view takes the button first.
         .onExitCommand(perform: back)
-        .onPlayPauseCommand { session.clock.togglePlaying() }
+        .onPlayPauseCommand { session.playPause() }
         .onChange(of: chrome.focusRequest, initial: true) { _, request in
             guard let request else {
                 return

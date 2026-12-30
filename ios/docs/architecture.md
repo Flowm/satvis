@@ -588,7 +588,7 @@ The individual panels live with the views and models for their features in
 - The View panel has the iPhone's performance panel and the benchmark, whose runs and
   reports are the same code (`Benchmark+Status.swift` has what both panels show). Back
   ends a run, and leaving the globe to itself (Explore) lets it go on. The screensaver
-  is held off meanwhile, as it would end the run.
+  is held off meanwhile, as it would end the run, and the remote leaves the clock alone.
 - What a panel or a card opening asks to focus is asked for until it is on screen
   (`TVChrome.focusRequest`), and after a full-screen cover, once that has closed.
 
