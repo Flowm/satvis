@@ -35,9 +35,8 @@ release that runs on Intel, and an Intel Mac would draw through the renderer's
 untested path for GPUs without tile memory.
 
 **Apple TV is not this target.** Its input is a remote and focus, not a pointer, and
-its views share little with these. It will be a target of its own, which needs the
-app's models moved into SatvisKit first; that move waits for the TV, since the Mac
-does not need it.
+its views share little with these. It is a target of its own (ADR 0025), which shares
+the models by target membership; this ADR first had them move into SatvisKit for it.
 
 ## Consequences
 

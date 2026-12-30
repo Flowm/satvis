@@ -367,13 +367,19 @@ discussion; sharpen them here when they drift.
 
 ## Apps
 
-- **Native app**: the app for iPhone, iPad and Mac that draws the globe and its
+- **Native app**: the app for iPhone, iPad, Mac and Apple TV that draws the globe and its
   controls itself, with no web view, and reads the same worker endpoints as the
   web app (`docs/adr/0009-native-ios-app.md`). It replaces the **WebView app**,
   the earlier iOS app that showed satvis.space in a web view, kept only as the tag
   `ios-webview-final`. "The iOS app" means the native app on an iPhone or iPad;
   **the Mac app** is the same app built for macOS
-  (`docs/adr/0017-native-mac-app.md`).
+  (`docs/adr/0017-native-mac-app.md`), and **the TV app** its own target over the same
+  session and globe (`docs/adr/0025-apple-tv-app.md`).
+- **Reticle**: the mark in the middle of the TV app's globe that Select picks under.
+  In the sky view it is the crosshair, as on every device.
+- **Ring**: the round edge of an Apple TV remote, or any remote's arrows. On the globe it
+  zooms and steps the clock, or turns the globe; holding Select switches between them.
+- **Scenes**: the TV app's name for the featured bookmarks, the only ones it has.
 - **Menu and panel**: the menu is the column of entries at the top left (Map,
   Globe, Sky, Graphics and the rest); each entry opens its panel beside it. "The
   Map panel", never "the Map menu".

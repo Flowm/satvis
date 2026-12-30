@@ -1,0 +1,13 @@
+// The satvisTV target's settings, over App.xcconfig's: the Apple TV app (ADR 0025)
+// shares its version, bundle id and PostHog key with the iPhone's and the Mac's.
+#include "App.xcconfig"
+ASSETCATALOG_COMPILER_APPICON_NAME = App Icon & Top Shelf Image
+INFOPLIST_FILE = satvisTV/Info.plist
+SDKROOT = appletvos
+SUPPORTED_PLATFORMS = appletvos appletvsimulator
+TARGETED_DEVICE_FAMILY = 3
+// The first tvOS without the A8 and A10X, whose GPUs have no tile shaders.
+TVOS_DEPLOYMENT_TARGET = 27.0
+
+// A Release build leaves out the UI tests' catalog.
+EXCLUDED_SOURCE_FILE_NAMES[config=Release] = UITestCatalog.json
