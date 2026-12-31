@@ -126,7 +126,7 @@ final class Session {
     /// there rather than finish over the newer one.
     @ObservationIgnored private var linkGeneration = 0
     /// What the link being opened shows, until its satellites have loaded and it follows one
-    /// or looks up.
+    /// or looks up, or the user has pointed the camera themselves (`steer`).
     @ObservationIgnored private var loading: SceneState?
     var isLoadingLink: Bool { loading != nil }
     @ObservationIgnored private var locationRequest: UUID?
@@ -309,7 +309,9 @@ final class Session {
                 Task {
                     // The renderer is attached once the view has a size.
                     await untilRendererAttached()
-                    benchmark.startAtLaunch(on: self)
+                    if showsBenchmark {
+                        benchmark.startAtLaunch(on: self)
+                    }
                 }
             }
             await satellites.run(clock: clock)
@@ -482,6 +484,10 @@ final class Session {
             }
             Task {
                 await untilRendererAttached()
+                // Closed, or another link opened, while the shaders compiled.
+                guard showsBenchmark else {
+                    return
+                }
                 benchmark.start(on: self, only: only, prints: true, sends: sends, restoring: restoring)
             }
         }
@@ -518,7 +524,7 @@ final class Session {
         loading = scene
         endOpening()
         await catalog.loadShown()
-        guard generation == linkGeneration else {
+        guard generation == linkGeneration, loading != nil else {
             return
         }
         if scene.sky {
@@ -529,11 +535,11 @@ final class Session {
             }
             if let station = first.flatMap({ place in passes.stations.first { LinkStation($0) == place } }) {
                 lookUp(at: station.id)
-            } else if let here = await stationHere(), generation == linkGeneration {
+            } else if let here = await stationHere(), generation == linkGeneration, loading != nil {
                 lookUp(at: here)
             }
             joinOpenedStep()
-        } else if let name = scene.tracked, let entry = await catalog.entry(named: name), generation == linkGeneration {
+        } else if let name = scene.tracked, let entry = await catalog.entry(named: name), generation == linkGeneration, loading != nil {
             perform(focus.follow(.satellite(entry.id), selecting: false))
             joinOpenedStep()
         }
@@ -582,6 +588,7 @@ final class Session {
         guard passes.station(id) != nil else {
             return
         }
+        loading = nil
         if observer == nil {
             terrain = true
         }
@@ -601,7 +608,7 @@ final class Session {
 
     /// Back onto the globe, from the sky view.
     func leaveSky() {
-        perform(focus.leaveSky())
+        steer(focus.leaveSky())
     }
 
     /// Moves the sky view's station to where a key walk rests (ADR 0003): once a walk, so
@@ -616,6 +623,7 @@ final class Session {
     /// for it, as the web app's panel leaves it.
     func choose(_ projection: GlobeProjection) {
         locationRequest = nil
+        loading = nil
         setProjection(projection, animated: true)
         if observer != nil {
             leaveSky()
@@ -631,7 +639,7 @@ final class Session {
 
     /// The globe button (`Focus.goHome`).
     func goHome() {
-        perform(focus.goHome())
+        steer(focus.goHome())
     }
 
     /// Looks up from where the device is: the Sky panel's My location. Its other
@@ -685,6 +693,9 @@ final class Session {
 
     /// The next tap on the globe places a ground station, or no longer does.
     func setPicking(_ picking: Bool) {
+        if picking {
+            loading = nil
+        }
         focus.setPicking(picking)
     }
 
@@ -704,7 +715,7 @@ final class Session {
         guard let renderer else {
             return
         }
-        perform(focus.doubleTap(Self.hits(renderer, at: point, viewSize: size)))
+        steer(focus.doubleTap(Self.hits(renderer, at: point, viewSize: size)))
     }
 
     /// What a finger held on the globe opens the globe menu on: a station's pin,
@@ -747,12 +758,12 @@ final class Session {
 
     /// Follows a satellite or a station, and opens its panel (`Focus.follow`).
     func follow(_ target: Selection, animated: Bool) {
-        perform(focus.follow(target, animated: animated))
+        steer(focus.follow(target, animated: animated))
     }
 
     /// Lets go of what is followed.
     func stopTracking(animated: Bool) {
-        perform(focus.stopTracking(animated: animated))
+        steer(focus.stopTracking(animated: animated))
     }
 
     // MARK: Overpass replay
@@ -779,7 +790,7 @@ final class Session {
         switch camera {
         case .tracking:
             if let id, tracked != .satellite(id) {
-                follow(.satellite(id), animated: true)
+                perform(focus.follow(.satellite(id), animated: true))
             }
         case .nadir, .broadcast:
             if tracked != nil {
@@ -820,6 +831,13 @@ final class Session {
         if let view {
             globe.fly(to: view, animated: !GlobeRenderer.reducesMotion)
         }
+    }
+
+    /// The user's own change of focus: what a link still loading was to follow or look up
+    /// from no longer takes the camera from them.
+    private func steer(_ commands: [Focus.Command]) {
+        loading = nil
+        perform(commands)
     }
 
     /// Does what a change of focus asks of the renderer, and keeps the followed
