@@ -5,6 +5,12 @@ import SatvisCore
 /// What is over the globe, and whether the globe or the menu has the remote.
 @Observable
 final class TVChrome {
+    @ObservationIgnored private let session: Session
+
+    init(session: Session) {
+        self.session = session
+    }
+
     /// Who has the remote.
     enum Place {
         /// The globe: swipes turn it, and nothing else can have the focus.
@@ -21,9 +27,18 @@ final class TVChrome {
         case card
     }
 
-    private(set) var place = Place.menu
+    private(set) var place = Place.menu {
+        didSet {
+            // Back without a place: no later click is to save one.
+            if place == .menu {
+                session.setPicking(false)
+            }
+        }
+    }
     /// What the menu bar has open.
-    private(set) var panel: TVMenuItem?
+    var panel: TVMenuItem? { session.showsBenchmark ? .benchmark : opened }
+    /// The panel but for the benchmark's, which the session has open.
+    private var opened: TVMenuItem?
     /// Where to put the focus next; the root view takes it up and clears it.
     var focusRequest: FocusTarget? = .bar(.explore)
     /// What the ring does on the globe, kept.
@@ -44,9 +59,9 @@ final class TVChrome {
 
     /// Hands the remote to the globe, over nothing but it.
     func explore() {
-        // The benchmark's stays for a run that goes on, whose close would cancel it.
-        if panel != .benchmark {
-            panel = nil
+        // Its close would cancel a run that goes on.
+        if !session.benchmark.isRunning {
+            open(nil)
         }
         place = .globe
         cardFromGlobe = false
@@ -59,32 +74,48 @@ final class TVChrome {
         focusRequest = panel == nil ? .bar(.explore) : .panel
     }
 
-    /// Opens the benchmark's panel, over whatever has the remote.
-    func showBenchmark() {
-        panel = .benchmark
+    /// The benchmark's panel has opened, from View, a link or a launch: over whatever has
+    /// the remote.
+    func benchmarkOpened() {
+        opened = nil
         place = .menu
         focusRequest = .panel
     }
 
     /// Opens an entry's panel, or closes it where it is open.
     func toggle(_ item: TVMenuItem) {
-        panel = panel == item ? nil : item
+        open(panel == item ? nil : item)
         if panel != nil {
             focusRequest = .panel
         }
+    }
+
+    /// Opens a panel in place of the one open, which ends the benchmark's run.
+    private func open(_ item: TVMenuItem?) {
+        if session.showsBenchmark {
+            session.setShowsBenchmark(false)
+        }
+        opened = item
     }
 
     func closePanel() {
         if let panel {
             focusRequest = .bar(panel == .benchmark ? .view : panel)
         }
-        panel = nil
+        open(nil)
     }
 
-    /// Puts the focus on the card of what was just selected.
-    func showCard() {
+    /// Shows a satellite and its card.
+    func show(_ entry: CatalogEntry) {
+        session.catalog.activate(entry)
+        showCard(of: .satellite(entry.id))
+    }
+
+    /// Selects what is given and puts the focus on its card.
+    func showCard(of selection: Selection) {
+        session.select(selection)
         cardFromGlobe = place == .globe
-        panel = nil
+        open(nil)
         place = .menu
         focusRequest = .card
     }

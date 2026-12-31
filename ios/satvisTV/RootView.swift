@@ -7,13 +7,18 @@ import SwiftUI
 /// only: what they do is the session's.
 struct RootView: View {
     let session: Session
-    @State private var chrome = TVChrome()
+    @State private var chrome: TVChrome
     @FocusState private var focus: TVChrome.FocusTarget?
     /// Puts the focus where it was last asked for.
     @State private var focusing: Task<Void, Never>?
     /// What the search was closed on.
     @State private var found: CatalogEntry?
     @Environment(\.scenePhase) private var scenePhase
+
+    init(session: Session) {
+        self.session = session
+        _chrome = State(initialValue: TVChrome(session: session))
+    }
 
     var body: some View {
         ZStack {
@@ -56,23 +61,9 @@ struct RootView: View {
             default: break
             }
         }
-        // The benchmark opens by a link or a launch too, and closing its panel ends a run.
         .onChange(of: session.showsBenchmark, initial: true) { _, shows in
             if shows {
-                chrome.showBenchmark()
-            } else if chrome.panel == .benchmark {
-                chrome.closePanel()
-            }
-        }
-        // Back without a place: no later click is to save one.
-        .onChange(of: chrome.place) { _, place in
-            if place == .menu {
-                session.setPicking(false)
-            }
-        }
-        .onChange(of: chrome.panel) { old, new in
-            if old == .benchmark, new != .benchmark {
-                session.setShowsBenchmark(false)
+                chrome.benchmarkOpened()
             }
         }
         // The screensaver would end a run as it draws over the globe.
@@ -185,13 +176,10 @@ struct RootView: View {
 
     /// Opens what the search found, once that has closed: until then its card cannot take the focus.
     private func showFound() {
-        guard let entry = found else {
-            return
+        if let entry = found {
+            found = nil
+            chrome.show(entry)
         }
-        found = nil
-        session.catalog.activate(entry)
-        session.select(.satellite(entry.id))
-        chrome.showCard()
     }
 
     /// Back: ends a benchmark's run, closes the panel, then the card, then leaves the sky view; nil once there is

@@ -72,6 +72,19 @@ nonisolated final class PerformanceTests: SatvisTVTestCase {
         XCTAssertEqual(clocks.value as? String, "21 steps, On")
     }
 
+    // Explore closes the benchmark's panel unless a run goes on, so Back comes to the bar.
+    @MainActor
+    func testExploresFromTheBenchmark() {
+        let app = launch(link: "/?bench=true", opensOn: "Run")
+        press(.down, times: 20)
+        move(.left, to: app.buttons["Explore"])
+        press(.select)
+        XCTAssert(waitForFocus(app.otherElements["Globe"]))
+        press(.menu)
+        XCTAssert(waitForFocus(app.buttons["Explore"]))
+        XCTAssertFalse(app.buttons["Run"].exists)
+    }
+
     // A `bench=run` link measures the scenes it names, with the app's own report.
     @MainActor
     func testMeasuresTheSceneALinkNames() {

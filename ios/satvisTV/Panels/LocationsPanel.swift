@@ -41,15 +41,10 @@ struct LocationsPanel: View {
             TVHeading(title)
             ForEach(stations) { station in
                 TVRow(title: station.displayName, detail: Formats.coordinates(station.latitude, station.longitude), image: .lucideMapPin) {
-                    show(station.id)
+                    chrome.showCard(of: .station(station.id))
                 }
             }
         }
-    }
-
-    private func show(_ id: UUID) {
-        session.select(.station(id))
-        chrome.showCard()
     }
 
     private func locate() async {
@@ -63,6 +58,6 @@ struct LocationsPanel: View {
             return
         }
         failed = false
-        show(id)
+        chrome.showCard(of: .station(id))
     }
 }

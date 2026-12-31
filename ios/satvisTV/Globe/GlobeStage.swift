@@ -102,8 +102,7 @@ struct GlobeStage: View {
         }
         if session.observer != nil {
             if let lock = session.renderer?.skyLock(viewSize: size) {
-                session.select(.satellite(lock.id))
-                chrome.showCard()
+                chrome.showCard(of: .satellite(lock.id))
             } else {
                 chrome.showMenu()
             }
@@ -111,8 +110,8 @@ struct GlobeStage: View {
         }
         let wasPicking = session.isPicking
         session.tap(at: middle, viewSize: size)
-        if session.selection != nil, !session.isPicking {
-            chrome.showCard()
+        if let selection = session.selection, !session.isPicking {
+            chrome.showCard(of: selection)
         } else if !wasPicking {
             chrome.showMenu()
         }

@@ -569,7 +569,8 @@ The individual panels live with the views and models for their features in
 
 - A target of its own (ADR 0025), `satvisTV`: `RootView` lays the menu bar, the panel it
   has open and the card of what is selected over `GlobeStage`. `TVChrome` holds which of
-  the globe and the menu has the remote, and where the focus goes next. The session, the
+  the globe and the menu has the remote, and where the focus goes next; that the benchmark's
+  panel is open it reads from the session (`showsBenchmark`). The session, the
   models and a few views (the sky's instruments, the model close-up, the
   acknowledgements) are compiled from `satvis/`; `PassAlerts` is a stand-in, and the
   Mac's for the compass and the camera serve the TV too.

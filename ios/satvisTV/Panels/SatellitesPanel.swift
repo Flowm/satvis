@@ -21,7 +21,7 @@ struct SatellitesPanel: View {
                     .focused($focused, equals: "back")
                 if let entries {
                     ForEach(entries) { entry in
-                        SatelliteRow(entry: entry, isActive: catalog.isShown(entry)) { show(entry) }
+                        SatelliteRow(entry: entry, isActive: catalog.isShown(entry)) { chrome.show(entry) }
                     }
                 } else {
                     ProgressView().frame(maxWidth: .infinity).padding(40)
@@ -70,12 +70,6 @@ struct SatellitesPanel: View {
             .buttonStyle(TVButtonStyle())
             .accessibilityLabel("Satellites in \(tag)")
         }
-    }
-
-    private func show(_ entry: CatalogEntry) {
-        catalog.activate(entry)
-        session.select(.satellite(entry.id))
-        chrome.showCard()
     }
 }
 
