@@ -89,6 +89,8 @@ final class Benchmark {
     private(set) var results: [BenchmarkResult] = []
     private(set) var environment: [String: Any] = [:]
     private(set) var submitted = false
+    /// The panel's tab, a run's own once it starts.
+    var tab = Tab.scenes
     /// By id; every one served while nil.
     var selection: [String]?
     var sweepSpec = SweepSpec(satelliteCounts: SweepPlan.satelliteCounts, componentSets: [["Point", "Label"]])
@@ -118,6 +120,7 @@ final class Benchmark {
         guard !isRunning, let renderer = session.renderer else {
             return
         }
+        tab = .scenes
         results = []
         submitted = false
         if !only.isEmpty {
@@ -176,6 +179,10 @@ final class Benchmark {
             return
         }
         sweep.start(spec, on: session, prints: prints)
+        if sweep.isRunning {
+            tab = .sweep
+            sweepSpec = spec
+        }
     }
 
     /// What `SATVIS_BENCHMARK` or `SATVIS_SWEEP` asks for, once.

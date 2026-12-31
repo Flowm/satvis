@@ -7,13 +7,13 @@ import SwiftUI
 /// for `devicectl --console`, as there is no clipboard to take it from.
 struct BenchmarkPanel: View {
     let session: Session
-    @State private var tab = Benchmark.Tab.scenes
 
     private var benchmark: Benchmark { session.benchmark }
 
     static let width: CGFloat = 980
 
     var body: some View {
+        @Bindable var benchmark = benchmark
         TVPanel(title: String(localized: "Benchmark"), width: Self.width) {
             status
             // One button, so the focus stays on it as a run starts and ends; never disabled,
@@ -21,7 +21,7 @@ struct BenchmarkPanel: View {
             TVRow(title: benchmark.isRunning ? String(localized: "Cancel") : String(localized: "Run"), image: .lucideGauge) {
                 if benchmark.isRunning {
                     benchmark.cancel()
-                } else if planned > 0 {
+                } else if benchmark.stepsToRun(on: session) > 0 {
                     run()
                 }
             }
@@ -31,24 +31,14 @@ struct BenchmarkPanel: View {
                 }
                 .disabled(benchmark.submitted)
             }
-            tabs
-            switch tab {
+            TVTabs(selection: $benchmark.tab)
+                .padding(.top, 8)
+                .disabled(benchmark.isRunning)
+            switch benchmark.tab {
             case .scenes: scenes
             case .sweep: sweeps
             }
-            TVNote(tab == .scenes ? benchmark.sendNote(session.analytics) : String(localized: "Times in ms a frame, load in % busy, memory in MB."))
-        }
-        // A run, from a launch too, shows on its own tab.
-        .onChange(of: benchmark.sweep.isRunning, initial: true) { _, sweeping in
-            if sweeping {
-                tab = .sweep
-                benchmark.sweepSpec = benchmark.sweep.run?.spec ?? benchmark.sweepSpec
-            }
-        }
-        .onChange(of: benchmark.phase.scene != nil, initial: true) { _, running in
-            if running {
-                tab = .scenes
-            }
+            TVNote(benchmark.tab == .scenes ? benchmark.sendNote(session.analytics) : String(localized: "Times in ms a frame, load in % busy, memory in MB."))
         }
         // The iPhone's own to start with, which is none of the rows here.
         .onAppear {
@@ -61,7 +51,7 @@ struct BenchmarkPanel: View {
     private var status: some View {
         // Once a second, for the time left.
         TimelineView(.periodic(from: .now, by: 1)) { context in
-            let (status, progress) = benchmark.status(tab: tab, on: session, at: context.date)
+            let (status, progress) = benchmark.status(on: session, at: context.date)
             VStack(alignment: .leading, spacing: 10) {
                 Text(status.line)
                     .font(.caption.monospacedDigit())
@@ -73,25 +63,7 @@ struct BenchmarkPanel: View {
         }
     }
 
-    private var tabs: some View {
-        HStack(spacing: 6) {
-            ForEach(Benchmark.Tab.allCases, id: \.self) { tab in
-                Button {
-                    self.tab = tab
-                } label: {
-                    Text(tab.rawValue).font(.caption).frame(maxWidth: .infinity, minHeight: 54)
-                }
-                .buttonStyle(TVButtonStyle(isOn: self.tab == tab))
-                .accessibilityAddTraits(self.tab == tab ? .isSelected : [])
-            }
-        }
-        .padding(.top, 8)
-        .disabled(benchmark.isRunning)
-    }
-
     // MARK: Scenes
-
-    private var selected: [String] { benchmark.selection ?? benchmark.listedScenes(on: session).map(\.id) }
 
     /// The scenes, each ticked to run and filled as it is measured.
     @ViewBuilder private var scenes: some View {
@@ -99,15 +71,11 @@ struct BenchmarkPanel: View {
         ForEach(benchmark.sceneRows(on: session)) { row in
             BenchmarkRow(
                 title: row.name, detail: row.phase ?? row.result.map(Self.detail) ?? "", isCurrent: row.phase != nil,
-                isOn: row.isRepeat ? nil : selected.contains(row.id), values: row.result.map(Self.values)
+                isOn: row.isTicked, values: row.result.map(Self.values)
             ) {
-                guard !benchmark.isRunning, !row.isRepeat else {
-                    return
+                if !benchmark.isRunning, let isTicked = row.isTicked {
+                    benchmark.tick(row.id, !isTicked, on: session)
                 }
-                let next = selected.contains(row.id) ? selected.filter { $0 != row.id } : selected + [row.id]
-                let ids = benchmark.listedScenes(on: session).map(\.id)
-                // In the served order, which a run takes them in; nil for all of them.
-                benchmark.selection = next.count == ids.count ? nil : ids.filter(next.contains)
             }
         }
     }
@@ -161,19 +129,11 @@ struct BenchmarkPanel: View {
 
     // MARK: Running
 
-    /// The steps Run would take.
-    private var planned: Int {
-        switch tab {
-        case .scenes: Benchmark.plan(benchmark.listedScenes(on: session), selection: benchmark.selection).count
-        case .sweep: SweepPlan.steps(benchmark.sweepSpec).count
-        }
-    }
-
     /// Whether there is a run to send that may be sent.
-    private var canSend: Bool { tab == .scenes && benchmark.phase == .done && session.analytics.isSharing }
+    private var canSend: Bool { benchmark.tab == .scenes && benchmark.phase == .done && session.analytics.isSharing }
 
     private func run() {
-        switch tab {
+        switch benchmark.tab {
         case .scenes: benchmark.start(on: session, only: benchmark.selection ?? [], prints: true)
         case .sweep: benchmark.startSweep(benchmark.sweepSpec, on: session, prints: true)
         }

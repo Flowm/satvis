@@ -20,7 +20,6 @@ struct BenchmarkScenesTab: View {
     private static let columns: [(title: String, width: CGFloat)] = [("fps", 34), ("CPU", 32), ("GPU", 32), ("Load", 40), ("MB", 34)]
 
     private var served: [BenchmarkScene] { benchmark.listedScenes(on: session) }
-    private var selected: [String] { benchmark.selection ?? served.map(\.id) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -33,17 +32,18 @@ struct BenchmarkScenesTab: View {
     }
 
     private var table: some View {
-        VStack(spacing: 6) {
+        let ticked = benchmark.ticked(on: session).count
+        return VStack(spacing: 6) {
             HStack(spacing: 6) {
                 Toggle(
                     "All scenes",
                     isOn: Binding {
-                        !served.isEmpty && selected.count == served.count
+                        !served.isEmpty && ticked == served.count
                     } set: {
                         benchmark.selection = $0 ? nil : []
                     }
                 )
-                .toggleStyle(CheckboxStyle(identifier: "All scenes", mixed: !selected.isEmpty && selected.count < served.count))
+                .toggleStyle(CheckboxStyle(identifier: "All scenes", mixed: ticked > 0 && ticked < served.count))
                 .disabled(benchmark.isRunning || served.isEmpty)
                 Text("Scene").frame(maxWidth: .infinity, alignment: .leading)
                 ForEach(Self.columns, id: \.title) { column in
@@ -75,21 +75,19 @@ struct BenchmarkScenesTab: View {
             ?? [row.result.map { "\($0.satellites.formatted()) satellites" }, row.result?.timedOut == true ? "timed out" : nil]
             .compactMap { $0 }.joined(separator: " · ")
         return HStack(spacing: 6) {
-            if row.isRepeat {
-                Color.clear.frame(width: CheckboxStyle.side)
-            } else {
+            if let isTicked = row.isTicked {
                 Toggle(
                     row.name,
                     isOn: Binding {
-                        selected.contains(row.id)
-                    } set: { on in
-                        let next = on ? selected + [row.id] : selected.filter { $0 != row.id }
-                        // In the served order, which a run takes them in.
-                        benchmark.selection = served.map(\.id).filter(next.contains)
+                        isTicked
+                    } set: {
+                        benchmark.tick(row.id, $0, on: session)
                     }
                 )
                 .toggleStyle(CheckboxStyle(identifier: row.id))
                 .disabled(benchmark.isRunning)
+            } else {
+                Color.clear.frame(width: CheckboxStyle.side)
             }
             VStack(alignment: .leading, spacing: 0) {
                 Text(row.name)
@@ -152,12 +150,10 @@ struct BenchmarkScenesTab: View {
                     Button("Cancel", role: .cancel) { benchmark.cancel() }
                         .buttonStyle(PanelButtonStyle())
                 } else {
-                    Button("Run ^[\(Benchmark.plan(served, selection: benchmark.selection).count) scene](inflect: true)") {
-                        let selection = benchmark.selection
-                        benchmark.start(on: session, only: selection == nil || selection?.count == served.count ? [] : selection ?? [])
-                    }
-                    .buttonStyle(PanelButtonStyle(emphasis: .filled))
-                    .disabled(Benchmark.plan(served, selection: benchmark.selection).isEmpty || benchmark.isRunning)
+                    let steps = benchmark.stepsToRun(on: session)
+                    Button("Run ^[\(steps) scene](inflect: true)") { benchmark.start(on: session, only: benchmark.selection ?? []) }
+                        .buttonStyle(PanelButtonStyle(emphasis: .filled))
+                        .disabled(steps == 0 || benchmark.isRunning)
                 }
                 Button("Copy report") {
                     if let json = try? JSONSerialization.data(withJSONObject: benchmark.report, options: [.prettyPrinted, .sortedKeys]) {

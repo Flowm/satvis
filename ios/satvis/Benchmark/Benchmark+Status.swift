@@ -10,9 +10,9 @@ extension Benchmark {
     }
 
     /// The status line's state, as the web app's panel works it out
-    /// (src/components/benchmark/benchmarkPanel.ts): the run going, or this tab's
+    /// (src/components/benchmark/benchmarkPanel.ts): the run going, or the tab's
     /// last run, or what a run would take; and how far the bar goes, nil before a run.
-    func status(tab: Tab, on session: Session, at now: Date) -> (BenchmarkStatus, progress: Double?) {
+    func status(on session: Session, at now: Date) -> (BenchmarkStatus, progress: Double?) {
         let sweepStepMs = SweepPlan.estimatedMilliseconds(1, perStep: SweepPlan.warmupMilliseconds + SweepPlan.sampleMilliseconds)
         func running(_ kind: BenchmarkStatus.Kind, _ phase: Phase, total: Int, stepMs: Double, started: Date?) -> (BenchmarkStatus, progress: Double?) {
             let index = phase.scene ?? 0
@@ -38,7 +38,7 @@ extension Benchmark {
             case .done: return BenchmarkStatus(phase: .done, kind: .scenes, total: steps.count, remainingMs: 0, driftPct: drift).ended
             case .cancelled: return BenchmarkStatus(phase: .cancelled, kind: .scenes, total: steps.count, remainingMs: 0, measured: results.count).ended
             default:
-                let total = plannedScenes(on: session).count
+                let total = stepsToRun(on: session)
                 return (BenchmarkStatus(phase: .idle, kind: .scenes, total: total, remainingMs: Double(total) * BenchmarkStatus.sceneStepEstimateMs), nil)
             }
         case .sweep:
@@ -51,30 +51,32 @@ extension Benchmark {
             case .cancelled:
                 return BenchmarkStatus(phase: .cancelled, kind: .sweep, total: sweep.steps.count, remainingMs: 0, measured: run?.results.count ?? 0).ended
             default:
-                let total = SweepPlan.steps(sweepSpec).count
+                let total = stepsToRun(on: session)
                 return (BenchmarkStatus(phase: .idle, kind: .sweep, total: total, remainingMs: Double(total) * sweepStepMs), nil)
             }
         }
     }
 
-    /// The scenes a run takes from the panel: all, with the drift repeat, or the
-    /// ones ticked, without.
-    func plannedScenes(on session: Session) -> [BenchmarkStep] {
-        if isRunning || phase == .done {
-            return steps
+    /// How many steps the tab's Run takes: every scene and the drift repeat, or the ones
+    /// ticked, without; or the sweep's.
+    func stepsToRun(on session: Session) -> Int {
+        switch tab {
+        // `plan` reads no ids as every scene.
+        case .scenes: selection == [] ? 0 : BenchmarkScene.plan(listedScenes(on: session), only: selection ?? []).count
+        case .sweep: SweepPlan.steps(sweepSpec).count
         }
-        return Self.plan(Self.served(on: session), selection: selection)
     }
 
-    static func plan(_ scenes: [BenchmarkScene], selection: [String]?) -> [BenchmarkStep] {
-        guard let selection else {
-            return BenchmarkScene.plan(scenes)
-        }
-        // `plan` reads no ids as every scene.
-        if selection.isEmpty {
-            return []
-        }
-        return selection.count == scenes.count ? BenchmarkScene.plan(scenes) : BenchmarkScene.plan(scenes, only: selection)
+    /// The listed scenes ticked to run, by id.
+    func ticked(on session: Session) -> [String] { selection ?? listedScenes(on: session).map(\.id) }
+
+    /// Ticks a listed scene to run, or unticks it, in the served order, which a run takes
+    /// them in.
+    func tick(_ id: String, _ isOn: Bool, on session: Session) {
+        let listed = listedScenes(on: session).map(\.id)
+        let rest = Set(ticked(on: session)).subtracting([id])
+        let next = listed.filter((isOn ? rest.union([id]) : rest).contains)
+        selection = next.count == listed.count ? nil : next
     }
 
     /// Whether the scenes' results can be sent, or why not.
@@ -102,7 +104,8 @@ extension Benchmark {
     struct SceneRow: Identifiable {
         var id: String
         var name: String
-        var isRepeat: Bool
+        /// Whether it is ticked to run; nil for the drift check, which is no choice.
+        var isTicked: Bool?
         var result: BenchmarkResult?
         /// What the run is doing with it; nil for every scene but the one it is on.
         var phase: String?
@@ -113,9 +116,10 @@ extension Benchmark {
         let results = Dictionary(results.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let current = phase.scene.flatMap { steps.indices.contains($0) ? steps[$0].id : nil }
         let name = phase.name
-        var listed = listedScenes(on: session).map { SceneRow(id: $0.id, name: $0.name, isRepeat: false) }
+        let ticked = ticked(on: session)
+        var listed = listedScenes(on: session).map { SceneRow(id: $0.id, name: $0.name, isTicked: ticked.contains($0.id)) }
         if let step = steps.first(where: \.repeat) {
-            listed.append(SceneRow(id: step.id, name: "\(step.scene.name) (repeat)", isRepeat: true))
+            listed.append(SceneRow(id: step.id, name: "\(step.scene.name) (repeat)"))
         }
         return listed.map { row in
             var row = row
