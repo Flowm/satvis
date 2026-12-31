@@ -19,10 +19,11 @@ struct FramePacer {
     /// pose, and no satellite able to have moved that far on the clock since.
     /// Only a `paced` frame is ever skipped. `settled` is whether the surface
     /// would draw the same tiles, and `content` counts what came in for it, the
-    /// models and the ground tracks. `pixelRate` and `linkSpan` are worked out
-    /// only for a frame drawn.
+    /// models and the ground tracks. `linkSpan` is when the ground station links drawn
+    /// stay the same ones; each moves no faster than its satellite. `pixelRate` is worked
+    /// out only for a frame drawn.
     mutating func mustDraw(
-        pose: CameraPose, time: Double, paced: Bool, settled: Bool, content: Int, pixelRate: () -> Double, linkSpan: () -> Range<Double>
+        pose: CameraPose, time: Double, paced: Bool, settled: Bool, content: Int, pixelRate: () -> Double, linkSpan: Range<Double>
     ) -> Bool {
         let uptime = ProcessInfo.processInfo.systemUptime
         // Calls stop while the app is in the background, which may drop the picture.
@@ -35,7 +36,7 @@ struct FramePacer {
         }
         needsDraw = false
         // Once a frame drawn, not every time the display asks.
-        drawnFrom = (pose, time, content, paced ? pixelRate() : .infinity, linkSpan())
+        drawnFrom = (pose, time, content, paced ? pixelRate() : .infinity, linkSpan)
         return true
     }
 
@@ -43,31 +44,9 @@ struct FramePacer {
     /// instrument's, VIIRS's 3,000 km.
     static let widestSwath = SwathExtents(starboardKm: 1600, portKm: 1600)
 
-    /// The instants around `time` within which none of `links` starts or ends,
-    /// while they are `shown`; a link moves no faster than its satellite, which
-    /// the pacing bounds. Worked out once a frame drawn: checked at every vsync,
-    /// 2,455 links took a quarter of an iPad mini's main thread.
-    static func linkSpan(_ links: [StationLink], shown: Bool, around time: Double) -> Range<Double> {
-        guard shown else {
-            return -Double.infinity..<Double.infinity
-        }
-        var (from, to) = (-Double.infinity, Double.infinity)
-        for link in links {
-            // Drawn up to its end inclusive, it is gone from the next instant on.
-            for instant in [link.start, link.end.nextUp] {
-                if instant <= time {
-                    from = max(from, instant)
-                } else {
-                    to = min(to, instant)
-                }
-            }
-        }
-        return from..<to
-    }
-
     /// The most device pixels a simulation second anything on a frame drawn from
     /// `pose` at `time` can move (`RenderPacing.pixelRate`): each satellite and its
-    /// ground station links, which move no faster than it does, where they pass
+    /// ground station links under way, which move no faster than it does, where they pass
     /// nearest, its orbit's lines where Shaders/Lines.msl draws their segments, an
     /// orbit's at the Earth's turn there, and for those `fanned` its ground track
     /// fan, or the scan line a granule fills in behind, which reach the ground.
@@ -88,7 +67,7 @@ struct FramePacer {
         let stepsLines = ScenePass.stepsLines(count: satellites.count)
         var stations: [String: [SIMD3<Double>]] = [:]
         if components.contains(.groundStationLink) {
-            for link in links where link.start <= time && time <= link.end {
+            for link in links {
                 stations[link.satellite, default: []].append(link.station)
             }
         }
