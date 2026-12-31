@@ -127,14 +127,22 @@ final class CatalogModel {
 
     /// The rest of `open`: loads the groups what is shown needs.
     func loadShown() async {
+        await load(shownGroups)
+        named = []
+    }
+
+    /// Whether every group that what is shown needs has come: a load ends without those
+    /// the worker did not answer for.
+    var hasLoadedShown: Bool { shownGroups.allSatisfy { catalog.hasGroup($0.name) } }
+
+    /// The enabled tags' groups, or every one where satellites are named.
+    private var shownGroups: [Group] {
         // A custom satellite's name is known to be no group's.
         let custom = Set(customSatellites.map(\.record.name))
         if !activation.enabledSatellites.union(activation.disabledSatellites).isSubset(of: custom) {
-            await load(groups)
-        } else {
-            await load(groups.filter { !$0.tags.isEmpty && !Set($0.tags).isDisjoint(with: activation.enabledTags) })
+            return groups
         }
-        named = []
+        return groups.filter { !$0.tags.isEmpty && !Set($0.tags).isDisjoint(with: activation.enabledTags) }
     }
 
     /// A satellite by name, among the groups loaded, loading every one first.

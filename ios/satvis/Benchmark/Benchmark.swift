@@ -287,7 +287,9 @@ final class Benchmark {
         }
         return BenchmarkResult(
             id: step.id, satellites: renderer.satelliteCount, loadSeconds: max(loaded / .seconds(1), 0),
-            timedOut: timedOut, recording: recording, memoryMegabytes: MemoryFootprint.megabytes(), gpuMemoryMegabytes: renderer.gpuMemoryMegabytes,
+            // Short of a group the worker did not answer for, it is as little a result.
+            timedOut: timedOut || !session.catalog.hasLoadedShown, recording: recording, memoryMegabytes: MemoryFootprint.megabytes(),
+            gpuMemoryMegabytes: renderer.gpuMemoryMegabytes,
             refreshMilliseconds: session.frameBudgetMilliseconds)
     }
 
