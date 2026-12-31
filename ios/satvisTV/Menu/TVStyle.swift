@@ -136,6 +136,25 @@ struct TVRow: View {
     }
 }
 
+/// Tabs side by side, each called by its raw value.
+struct TVTabs<Tab: Hashable & CaseIterable & RawRepresentable<String>>: View where Tab.AllCases: RandomAccessCollection {
+    @Binding var selection: Tab
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(Tab.allCases, id: \.self) { tab in
+                Button {
+                    selection = tab
+                } label: {
+                    Text(tab.rawValue).font(.caption).frame(maxWidth: .infinity, minHeight: 54)
+                }
+                .buttonStyle(TVButtonStyle(isOn: selection == tab))
+                .accessibilityAddTraits(selection == tab ? .isSelected : [])
+            }
+        }
+    }
+}
+
 /// A fact in a card. It takes the focus, as a TV scrolls by nothing else.
 struct TVFact: View {
     let label: String

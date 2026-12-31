@@ -59,7 +59,9 @@ private struct SatelliteCard: View {
     @State private var tab = Tab.orbit
 
     private enum Tab: String, CaseIterable {
-        case orbit, spacecraft, passes
+        case orbit = "Orbit"
+        case spacecraft = "Spacecraft"
+        case passes = "Passes"
     }
 
     var body: some View {
@@ -90,17 +92,7 @@ private struct SatelliteCard: View {
                 }
                 .disabled(isTracked)
             }
-            HStack(spacing: 6) {
-                ForEach(Tab.allCases, id: \.self) { tab in
-                    Button {
-                        self.tab = tab
-                    } label: {
-                        Text(tab.rawValue.capitalized).font(.caption).frame(maxWidth: .infinity, minHeight: 54)
-                    }
-                    .buttonStyle(TVButtonStyle(isOn: self.tab == tab))
-                    .accessibilityAddTraits(self.tab == tab ? .isSelected : [])
-                }
-            }
+            TVTabs(selection: $tab)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 2) {
                     switch tab {
