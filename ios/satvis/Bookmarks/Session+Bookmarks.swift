@@ -5,8 +5,11 @@ import SatvisRender
 extension Session {
     /// The scene on screen as a bookmark would keep it: its preset's path and the
     /// parameters the web app's stores own.
-    var here: SceneLink {
-        SceneLink(path: Bookmarks.path(preset: catalog.presetName), query: Bookmarks.ownedQuery(of: link(sharing: false).query))
+    var here: SceneLink { here(foreseeing: false) }
+
+    /// `foreseeing` as `link(sharing:withTime:foreseeing:)` does.
+    func here(foreseeing: Bool) -> SceneLink {
+        SceneLink(path: Bookmarks.path(preset: catalog.presetName), query: Bookmarks.ownedQuery(of: link(sharing: false, foreseeing: foreseeing).query))
     }
 
     /// The route's preset's featured bookmarks, in the config's order; none before the index.
@@ -52,22 +55,20 @@ extension Session {
     /// the web app's 320 would be soft.
     private static let pictureWidth = 480
 
-    /// Keeps the link just opened among the opened ones, unless it shows the
+    /// Keeps the scene a link opened among the opened ones, unless it shows the
     /// preset as it opens or is among the featured and saved bookmarks, and pictures it.
-    func recordOpened() async {
-        let opened = here
+    func record(_ opened: SceneLink) async {
         guard !opened.query.isEmpty, !(featured + bookmarks.saved).contains(where: { $0.scene == opened }) else {
             return
         }
         let link = bookmarks.recordOpened(name: Bookmarks.defaultName(summary(opened)), scene: opened)
-        await picture(link.id)
+        await picture(link.id, of: opened)
     }
 
-    /// Pictures the scene just opened for a bookmark once it has loaded: everything
+    /// Pictures the scene `opened` for a bookmark once it has loaded: everything
     /// active drawn, the sky view landed, and three seconds for the tiles. Not if the
     /// user has moved on by then.
-    func picture(_ bookmark: String) async {
-        let opened = here
+    func picture(_ bookmark: String, of opened: SceneLink) async {
         let start = ContinuousClock.now
         try? await Task.sleep(for: .seconds(3))
         while ContinuousClock.now - start < .seconds(20) {
