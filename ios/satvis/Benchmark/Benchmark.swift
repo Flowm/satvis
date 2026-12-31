@@ -123,9 +123,7 @@ final class Benchmark {
         tab = .scenes
         results = []
         submitted = false
-        if !only.isEmpty {
-            selection = only
-        }
+        selection = only.isEmpty ? nil : only
         phase = .loading(0)
         stepStarted = Date()
         environment = Self.environment(renderer: renderer, session: session)

@@ -132,8 +132,12 @@ final class CatalogModel {
     }
 
     /// Whether every group that what is shown needs has come: a load ends without those
-    /// the worker did not answer for.
-    var hasLoadedShown: Bool { shownGroups.allSatisfy { catalog.hasGroup($0.name) } }
+    /// the worker did not answer for. Satellites shown by name alone need no more than
+    /// themselves.
+    var hasLoadedShown: Bool {
+        activation.enabledTags.isEmpty && activation.enabledSatellites.allSatisfy { loadedEntry(named: $0) != nil }
+            || shownGroups.allSatisfy { catalog.hasGroup($0.name) }
+    }
 
     /// The enabled tags' groups, or every one where satellites are named.
     private var shownGroups: [Group] {
