@@ -3,8 +3,8 @@ import SatvisCore
 import SatvisRender
 import SwiftUI
 
-/// The globe, and what is drawn at its scale over it: the sky view's instruments, or the
-/// reticle Select picks under. A smaller stage than the screen, scaled up to it: what the
+/// The globe, with the sky view's instruments at its scale, or the reticle Select picks
+/// under. A smaller stage than the screen, scaled up to it: what the
 /// renderer sizes in points for a phone in the hand, its labels at 13 among them, reads
 /// from a sofa at 23, and a pick reaches as far around the reticle.
 struct GlobeStage: View {
@@ -37,13 +37,16 @@ struct GlobeStage: View {
                     )
                     // Its card is a button, which would take the focus from the globe.
                     .disabled(true)
-                } else if chrome.place == .globe {
-                    Reticle(name: target.flatMap(name), isPicking: session.isPicking)
                 }
             }
             .frame(width: stage.width, height: stage.height)
             .scaleEffect(Self.scale, anchor: .topLeading)
             .onChange(of: stage, initial: true) { _, stage in size = stage }
+            // Off the stage, which would scale its name up from a third of the pixels.
+            if session.observer == nil, chrome.place == .globe {
+                Reticle(name: target.flatMap(name), isPicking: session.isPicking)
+                    .position(x: proxy.size.width / 2, y: proxy.size.height / 2)
+            }
         }
         .ignoresSafeArea()
         .task(id: chrome.place == .globe && session.observer == nil) {
@@ -135,26 +138,26 @@ private struct Reticle: View {
         let color = name != nil || isPicking ? Color.panelGreen : Color.panelInk.opacity(0.55)
         Canvas { context, size in
             let c = CGPoint(x: size.width / 2, y: size.height / 2)
-            var path = Path(ellipseIn: CGRect(x: c.x - 11, y: c.y - 11, width: 22, height: 22))
+            var path = Path(ellipseIn: CGRect(x: c.x - 19, y: c.y - 19, width: 38, height: 38))
             for (dx, dy) in [(1.0, 0.0), (-1, 0), (0, 1), (0, -1)] {
-                path.move(to: CGPoint(x: c.x + 15 * dx, y: c.y + 15 * dy))
-                path.addLine(to: CGPoint(x: c.x + 24 * dx, y: c.y + 24 * dy))
+                path.move(to: CGPoint(x: c.x + 26 * dx, y: c.y + 26 * dy))
+                path.addLine(to: CGPoint(x: c.x + 42 * dx, y: c.y + 42 * dy))
             }
             // Over bright ground and the dark sky alike.
-            context.stroke(path, with: .color(.black.opacity(0.5)), lineWidth: 4)
-            context.stroke(path, with: .color(color), lineWidth: 1.5)
+            context.stroke(path, with: .color(.black.opacity(0.5)), lineWidth: 7)
+            context.stroke(path, with: .color(color), lineWidth: 2.6)
         }
-        .frame(width: 52, height: 52)
+        .frame(width: 92, height: 92)
         .overlay(alignment: .top) {
             if let name {
                 Text(name)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.system(size: 24, weight: .semibold))
                     .foregroundStyle(Color.panelInk)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 7)
                     .background(Color.panelSurface.opacity(0.85), in: .capsule)
                     .fixedSize()
-                    .offset(y: 58)
+                    .offset(y: 102)
             }
         }
         .accessibilityElement()
