@@ -1,7 +1,8 @@
 import XCTest
 
 nonisolated final class SatelliteTests: SatvisTVTestCase {
-    // A group switches whole, and the count of what is shown follows.
+    // A group switches whole, and the count of what is shown follows; Clear all stays to
+    // press, for a group still loading.
     @MainActor
     func testSwitchesAGroup() {
         let app = launch(link: "/?tags=Weather")
@@ -12,10 +13,8 @@ nonisolated final class SatelliteTests: SatvisTVTestCase {
         press(.select)
         XCTAssert(waitForValue(weather, "74, Off"))
         let clear = app.buttons["Clear all"]
-        // Disabled with nothing shown, so the focus passes it by for Search.
-        move(.up, to: app.buttons["Search"], atMost: 30)
+        move(.up, to: clear, atMost: 30)
         XCTAssertEqual(clear.value as? String, "0 shown")
-        XCTAssertFalse(clear.isEnabled)
     }
 
     // A satellite opened from its group shows its card, is followed from it, and Back
@@ -29,11 +28,9 @@ nonisolated final class SatelliteTests: SatvisTVTestCase {
         XCTAssert(waitForFocus(app.buttons["Satellites in Weather"]))
         press(.select)
         XCTAssert(waitForFocus(app.buttons["All groups"]))
-        // Back goes to the groups first.
+        // Back goes to the groups first, where they were left.
         press(.menu)
-        XCTAssert(app.buttons["Search"].waitForExistence(timeout: 5))
-        move(.down, to: app.buttons["Weather"], atMost: 30)
-        press(.right)
+        XCTAssert(waitForFocus(app.buttons["Satellites in Weather"]))
         press(.select)
         XCTAssert(waitForFocus(app.buttons["All groups"]))
         press(.down)
@@ -90,7 +87,7 @@ nonisolated final class SatelliteTests: SatvisTVTestCase {
         XCTAssert(waitForValue(clear, "1 shown"))
     }
 
-    // The search goes over every group, shown or not.
+    // The search goes over every group, shown or not, and says where it found nothing.
     @MainActor
     func testFindsASatellite() {
         let app = launch(link: "/?tags=Weather")
@@ -104,5 +101,11 @@ nonisolated final class SatelliteTests: SatvisTVTestCase {
         move(.down, to: found)
         press(.select)
         XCTAssert(waitForFocus(app.buttons["Follow"], timeout: 10))
+        press(.menu)
+        openFromBar(app, "Satellites")
+        press(.select)
+        XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        app.typeText("zzzz")
+        XCTAssert(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'zzzz'")).firstMatch.waitForExistence(timeout: 10))
     }
 }
