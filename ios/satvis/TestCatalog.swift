@@ -98,15 +98,15 @@
             return CustomSatelliteStorage(file: URL.temporaryDirectory.appending(path: "UITestCustomSatellites-\(UUID()).json"))
         }
 
-        /// Defaults of their own for the stations, emptied as each launch on the test
-        /// catalog starts, so a test starts with none and leaves none in the app's
-        /// own list, as a run on a device did; nil unless asked for. Unchecked:
-        /// UserDefaults is thread-safe, as its documentation says, but not Sendable.
-        nonisolated(unsafe) static let stationDefaults: UserDefaults? = {
+        /// Defaults of the tests' own, emptied as each launch on the test catalog starts, so
+        /// a test starts with none and leaves none in the app's, as runs on devices did;
+        /// nil unless asked for. Unchecked: UserDefaults is thread-safe, as its
+        /// documentation says, but not Sendable.
+        nonisolated(unsafe) static let defaults: UserDefaults? = {
             guard isRequested else {
                 return nil
             }
-            let suite = "UITestStations"
+            let suite = "UITest"
             UserDefaults().removePersistentDomain(forName: suite)
             return UserDefaults(suiteName: suite)
         }()

@@ -40,11 +40,11 @@ final class PassAlerts {
         @ObservationIgnored private var refreshing: Task<Void, Never>?
     #endif
 
-    init(loader: GroupLoader, stationStorage: StationStorage = .app, customSatellites: CustomSatelliteStorage) {
+    init(loader: GroupLoader, stationStorage: StationStorage = StationStorage(defaults: .app), customSatellites: CustomSatelliteStorage) {
         self.loader = loader
         self.stationStorage = stationStorage
         self.customSatellites = customSatellites
-        alerts = UserDefaults.standard.data(forKey: Self.key).map(PassAlert.decodeAll) ?? []
+        alerts = UserDefaults.app.data(forKey: Self.key).map(PassAlert.decodeAll) ?? []
         center.delegate = presenter
     }
 
@@ -201,7 +201,7 @@ final class PassAlerts {
     }
 
     private func save() {
-        UserDefaults.standard.set(try? JSONEncoder().encode(alerts), forKey: Self.key)
+        UserDefaults.app.set(try? JSONEncoder().encode(alerts), forKey: Self.key)
         requestRefresh()
     }
 

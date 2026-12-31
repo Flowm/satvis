@@ -206,3 +206,15 @@ extension View {
         #endif
     }
 }
+
+extension UserDefaults {
+    /// Where the app keeps its settings: the standard ones, or on the UI tests' catalog some
+    /// of their own (`TestCatalog`).
+    nonisolated static var app: UserDefaults {
+        #if DEBUG
+            TestCatalog.defaults ?? .standard
+        #else
+            .standard
+        #endif
+    }
+}

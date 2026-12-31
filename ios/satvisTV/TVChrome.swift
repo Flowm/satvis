@@ -27,8 +27,8 @@ final class TVChrome {
     /// Where to put the focus next; the root view takes it up and clears it.
     var focusRequest: FocusTarget? = .bar(.explore)
     /// What the ring does on the globe, kept.
-    private(set) var ring = RemoteRing(rawValue: UserDefaults.standard.string(forKey: ringKey) ?? "") ?? .zoom {
-        didSet { UserDefaults.standard.set(ring.rawValue, forKey: Self.ringKey) }
+    private(set) var ring = RemoteRing(rawValue: UserDefaults.app.string(forKey: ringKey) ?? "") ?? .zoom {
+        didSet { UserDefaults.app.set(ring.rawValue, forKey: Self.ringKey) }
     }
     /// Counts what brings the hint of the remote's buttons up again.
     private(set) var hints = 0

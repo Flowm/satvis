@@ -13,8 +13,6 @@ nonisolated class SatvisTVTestCase: XCTestCase {
     @MainActor
     func launch(link: String = "/", time: String? = nil, opensOn button: String = "Explore") -> XCUIApplication {
         let app = XCUIApplication()
-        // Over what an earlier run left the ring at.
-        app.launchArguments += ["-remoteRing", "zoom"]
         app.launchEnvironment["SATVIS_API"] = "http://127.0.0.1:9"
         app.launchEnvironment["SATVIS_TEST_CATALOG"] = "1"
         app.launchEnvironment["SATVIS_LINK"] = link

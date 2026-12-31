@@ -47,8 +47,8 @@ width and still reports the phone idiom. Use size classes for layout.
 buttons through `XCUIRemote`; `SatvisTVTestCase` moves the focus and waits for it.
 A swipe over the touch surface cannot be sent to a simulator, only to an Apple TV.
 In the Simulator's window the arrow keys are the ring, Return is Select and Escape
-is Back. A hold of Select leaves the ring's mode in the defaults, so the tests launch
-with `-remoteRing zoom`.
+is Back. On the test catalog the app keeps its settings apart, emptied as each launch
+starts (`UserDefaults.app`), so a test finds and leaves none.
 
 To measure an Apple TV, run the benchmark from View, or from the Mac with a Release build:
 

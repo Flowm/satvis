@@ -175,13 +175,13 @@ final class Session {
     private static let launchLink = ProcessInfo.processInfo.environment["SATVIS_LINK"].map(Link.init)
     /// The view a last run left, the user's own, as a reload is on the web: not
     /// an opened link.
-    private static var keptView: Link? { UserDefaults.standard.string(forKey: viewKey).map { withDeviceFrameRate(Link($0)) } }
+    private static var keptView: Link? { UserDefaults.app.string(forKey: viewKey).map { withDeviceFrameRate(Link($0)) } }
     /// Where older releases kept the frame rate, in frames a second.
     private static let deviceFrameRateKey = "frameRate"
 
     /// A view kept by a release that kept the frame rate on the device, with that rate.
     private static func withDeviceFrameRate(_ view: Link) -> Link {
-        let kept = UserDefaults.standard.object(forKey: deviceFrameRateKey) as? Int
+        let kept = UserDefaults.app.object(forKey: deviceFrameRateKey) as? Int
         guard view.query["framerate"] == nil, let rate = FrameRate.allCases.first(where: { $0.framesPerSecond == kept }) else {
             return view
         }
@@ -353,8 +353,8 @@ final class Session {
         }
         var kept = benchmark.abandon(on: self) ?? link(sharing: false, foreseeing: true)
         kept.query.items.removeAll { $0.key == "time" }
-        UserDefaults.standard.set(kept.url(site: site).absoluteString, forKey: Self.viewKey)
-        UserDefaults.standard.removeObject(forKey: Self.deviceFrameRateKey)
+        UserDefaults.app.set(kept.url(site: site).absoluteString, forKey: Self.viewKey)
+        UserDefaults.app.removeObject(forKey: Self.deviceFrameRateKey)
     }
 
     // MARK: Benchmark sweeps
