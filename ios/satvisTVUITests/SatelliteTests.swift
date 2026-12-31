@@ -90,7 +90,7 @@ nonisolated final class SatelliteTests: SatvisTVTestCase {
     // The search goes over every group, shown or not, and says where it found nothing.
     @MainActor
     func testFindsASatellite() {
-        let app = launch(link: "/?tags=Weather")
+        let app = launch(link: "/?tags=")
         openFromBar(app, "Satellites")
         XCTAssert(waitForFocus(app.buttons["Search"]))
         press(.select)

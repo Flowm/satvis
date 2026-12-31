@@ -169,10 +169,14 @@ struct SearchView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .searchable(text: $query, prompt: "Name or catalog number")
             // Again as the groups come, at a first launch still without them.
-            .task(id: [text] + session.catalog.tags) {
-                guard !text.isEmpty, !session.catalog.tags.isEmpty else {
+            .task(id: [text] + session.catalog.groups.map(\.name)) {
+                guard !text.isEmpty, !session.catalog.groups.isEmpty else {
                     matches = nil
                     return
+                }
+                // Found nothing for what was typed before, which says nothing of this.
+                if matches?.isEmpty == true {
+                    matches = nil
                 }
                 // The letters typed together are one search.
                 guard (try? await Task.sleep(for: .milliseconds(250))) != nil else {
