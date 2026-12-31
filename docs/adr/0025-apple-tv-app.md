@@ -51,12 +51,14 @@ benchmark on a 3rd generation, tvOS 27.2.1, 2026-12-30, in ms of GPU a frame aga
 | Sky, all active | 8.7 | 10.5 | 13.2 |
 | Active orbits | 46 fps | 42 fps | 29 fps |
 
-4K holds 60 fps in all but the active orbits, which miss it at 1080p too. The sky
-scenes took no longer after three minutes of the second at 4K, the device's thermal state
-still nominal. The A12 has about half the A15's speed and has not been measured, nor has the A19. The View panel sets
-another, kept in links as `pixelratio`. MetalFX's spatial scaler, which tvOS has from 27.2,
-and drawing at 4K only while the camera is still were for an A15 too slow for 4K, which it
-is not; they are left for the A12, should 1080p look poor there.
+4K holds 60 fps in all but the active orbits, which miss it at 1080p too. In the sweeps,
+5,000 satellites hold it at 4K with any one component but 3D models (56 fps), and drop
+to 39 with orbits and orbit tracks together. The sky scenes took no longer after three
+minutes of the second at 4K, the device's thermal state still nominal. The A12 has about
+half the A15's speed and has not been measured, nor has the A19. The View panel sets
+another, kept in links as `pixelratio`. MetalFX's spatial scaler, which tvOS has from
+27.2, and drawing at 4K only while the camera is still were for an A15 too slow for 4K,
+which it is not; they are left for the A12, should 1080p look poor there.
 
 ## Consequences
 
