@@ -118,6 +118,9 @@ final class PassAlerts {
     /// no background refresh: it predicts again then while the app runs, and once
     /// it quits, the notifications already scheduled still come.
     func requestRefresh() {
+        guard Self.schedules else {
+            return
+        }
         // Nothing to predict without a saved station either, as `schedule` finds.
         guard !alerts.isEmpty, !stationStorage.passSettings.stations.isEmpty else {
             #if os(macOS)
@@ -150,7 +153,20 @@ final class PassAlerts {
         #endif
     }
 
+    /// Not on the UI tests' catalog, whose empty alerts would take the notifications of the
+    /// device's own.
+    private static var schedules: Bool {
+        #if DEBUG
+            !TestCatalog.isRequested
+        #else
+            true
+        #endif
+    }
+
     private func schedule() async -> PassNotificationPlan? {
+        guard Self.schedules else {
+            return nil
+        }
         let settings = stationStorage.passSettings
         guard !alerts.isEmpty, !settings.stations.isEmpty else {
             await removePending()
