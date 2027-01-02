@@ -6,10 +6,10 @@ import Testing
 @testable import SatvisRender
 
 @Suite struct MosaicTests {
-    /// A little-endian classic TIFF as GDAL writes the mosaic: the full image, 1024 px,
+    /// A little-endian TIFF as GDAL writes the mosaic: the full image, normally 1024 px,
     /// and its 512 px overview, both in 512 px WebP blocks, with the full image's tile
     /// index past the header's first read and its last tile left out.
-    private static func file(tiepointX: Double = -20_037_508.342_789_244) -> [UInt8] {
+    private static func file(tiepointX: Double = -20_037_508.342_789_244, big: Bool = false, width: UInt64 = 1024) -> [UInt8] {
         var bytes = [UInt8](repeating: 0, count: 20_100)
         func put(_ value: UInt64, at offset: Int, size: Int) {
             for index in 0..<size {
@@ -18,48 +18,96 @@ import Testing
         }
         bytes[0] = 0x49
         bytes[1] = 0x49
-        put(42, at: 2, size: 2)
-        put(8, at: 4, size: 4)
+        let offsetSize = big ? 8 : 4
+        let countSize = big ? 8 : 2
+        let entrySize = big ? 20 : 12
+        let first = big ? 16 : 8
+        put(big ? 43 : 42, at: 2, size: 2)
+        if big { put(8, at: 4, size: 2) }
+        put(UInt64(first), at: offsetSize, size: offsetSize)
         var data = 1_000
         // A directory at `at` of (tag, type, values) entries, chained to `next`.
         func directory(at: Int, next: Int, _ entries: [(tag: UInt64, type: UInt64, values: [UInt64])], outOfLine: [UInt64: Int] = [:]) {
-            put(UInt64(entries.count), at: at, size: 2)
+            put(UInt64(entries.count), at: at, size: countSize)
             for (index, entry) in entries.enumerated() {
-                let field = at + 2 + index * 12
-                let size = entry.type == 3 ? 2 : entry.type == 12 ? 8 : 4
+                let field = at + countSize + index * entrySize
+                let size = entry.type == 3 ? 2 : entry.type == 4 ? 4 : 8
                 put(entry.tag, at: field, size: 2)
                 put(entry.type, at: field + 2, size: 2)
-                put(UInt64(entry.values.count), at: field + 4, size: 4)
-                var target = field + 8
-                if size * entry.values.count > 4 {
+                put(UInt64(entry.values.count), at: field + 4, size: offsetSize)
+                var target = field + 4 + offsetSize
+                if size * entry.values.count > offsetSize {
                     target = outOfLine[entry.tag] ?? data
                     if outOfLine[entry.tag] == nil {
                         data += size * entry.values.count
                     }
-                    put(UInt64(target), at: field + 8, size: 4)
+                    put(UInt64(target), at: field + 4 + offsetSize, size: offsetSize)
                 }
                 for (offset, value) in entry.values.enumerated() {
                     put(value, at: target + offset * size, size: size)
                 }
             }
-            put(UInt64(next), at: at + 2 + entries.count * 12, size: 4)
+            put(UInt64(next), at: at + countSize + entries.count * entrySize, size: offsetSize)
         }
         let half = 20_037_508.342_789_244
         directory(
-            at: 8, next: 200,
+            at: first, next: 256,
             [
-                (256, 3, [1024]), (257, 3, [1024]), (259, 3, [50001]), (322, 3, [512]), (323, 3, [512]),
-                (324, 4, [30_000, 31_000, 32_000, 0]), (325, 4, [100, 200, 300, 0]),
-                (33550, 12, [(2 * half / 1024).bitPattern, (2 * half / 1024).bitPattern, 0]),
+                (256, big ? 16 : 4, [width]), (257, big ? 16 : 4, [width]), (259, 3, [50001]), (322, 3, [512]), (323, 3, [512]),
+                (324, big ? 16 : 4, [30_000, 31_000, 32_000, 0]), (325, big ? 16 : 4, [100, 200, 300, 0]),
+                (33550, 12, [(2 * half / Double(width)).bitPattern, (2 * half / Double(width)).bitPattern, 0]),
                 (33922, 12, [0, 0, 0, tiepointX.bitPattern, half.bitPattern, 0]),
-            ], outOfLine: [324: 20_000, 325: 20_016])
-        directory(at: 200, next: 0, [(256, 3, [512]), (257, 3, [512]), (259, 3, [50001]), (322, 3, [512]), (323, 3, [512]), (324, 4, [40_000]), (325, 4, [400])])
+            ], outOfLine: [324: 20_000, 325: 20_000 + 4 * offsetSize])
+        directory(at: 256, next: 0, [(256, 3, [512]), (257, 3, [512]), (259, 3, [50001]), (322, 3, [512]), (323, 3, [512]), (324, 4, [40_000]), (325, 4, [400])])
         return bytes
     }
 
     private actor Reads {
         var ranges: [ClosedRange<Int>] = []
         func add(_ range: ClosedRange<Int>) { ranges.append(range) }
+    }
+
+    @Test func rejectsInvalidBigTIFFSpans() async {
+        let limit = UInt64(Int.max)
+        let first = 16 + 8
+        let offsets = first + 5 * 20
+        let next = first + 9 * 20
+        let cases: [(Int, UInt64)] = [
+            // Directory pointers, entry count and inline width.
+            (8, .max), (8, limit), (16, .max), (16, limit), (next, .max), (first + 12, .max),
+            // TileOffsets count, pointer and gap to TileByteCounts.
+            (offsets + 4, .max), (offsets + 4, limit), (offsets + 12, .max), (offsets + 12, limit - 1), (offsets + 12, 10_000_000),
+            // Individual tile offsets and byte counts.
+            (20_000, .max), (20_000, limit - 1), (20_032, .max), (20_032, limit),
+        ]
+        for (at, value) in cases {
+            var file = Self.file(big: true)
+            withUnsafeBytes(of: value.littleEndian) { file.replaceSubrange(at..<(at + 8), with: $0) }
+            let bytes = file
+            await #expect(throws: MosaicError.self, "BigTIFF value \(value) at \(at)") {
+                try await Mosaic.open(URL(string: "https://example.org/mosaic.tif")!) { range in
+                    #expect(range == 0...16_383 || range == 20_000...20_063)
+                    return Data(bytes[range.clamped(to: 0...(bytes.count - 1))])
+                }
+            }
+        }
+    }
+
+    @Test func boundsSparseLevels() async throws {
+        let url = URL(string: "https://example.org/mosaic.tif")!
+        let bytes = Self.file(big: true, width: 512 << 8)
+        let frame = try await Mosaic.open(url) { Data(bytes[$0]) }
+        #expect(frame.levels[8]?.count == 4)
+        #expect(frame.source.range?(TileKey(level: 8, x: 0, y: 0)) == 30_000...30_099)
+        #expect(frame.source.range?(TileKey(level: 8, x: 255, y: 255)) == nil)
+
+        let oversized = Self.file(width: 512 << 9)
+        await #expect(throws: MosaicError.self) {
+            try await Mosaic.open(url) { range in
+                #expect(range.lowerBound == 0)
+                return Data(oversized[range])
+            }
+        }
     }
 
     @Test func readsEachLevelsTilesFromTheHeaderAndIndex() async throws {

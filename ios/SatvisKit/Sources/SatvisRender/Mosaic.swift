@@ -14,6 +14,9 @@ public enum Mosaic {
     /// Pixels; the file's block size, a tile at every level.
     static let tileSize = 512
 
+    /// Georing stops at zoom 8 (ADR 0022), at most 87,381 tiles across all nine levels.
+    static let maximumLevel = 8
+
     /// The header's first read; GDAL writes a COG's directories at its start.
     static let headerBytes = 16_384
 
@@ -53,7 +56,7 @@ public enum Mosaic {
     public static func open(_ url: URL, credit: [String] = [], read: @Sendable (ClosedRange<Int>) async throws -> Data) async throws -> MosaicFrame {
         var file = TIFFBytes(chunks: [(0, try await read(0...(headerBytes - 1)))])
         let images = try file.images()
-        if let missing = file.missing(images.flatMap { [$0.offsets, $0.counts] }) {
+        if let missing = try file.missing(images.flatMap { [$0.offsets, $0.counts] }) {
             file.chunks.append((missing.lowerBound, try await read(missing)))
         }
         return try MosaicFrame(url: url, credit: credit, images: images, file: file)
@@ -81,15 +84,19 @@ public struct MosaicFrame: Sendable, Equatable {
         var levels: [Int: [ClosedRange<Int>?]] = [:]
         for image in images where image.width == image.height && image.tileWidth == Mosaic.tileSize && image.tileHeight == Mosaic.tileSize && image.compression == 50001 {
             let columns = image.width / Mosaic.tileSize
-            guard columns > 0, columns.nonzeroBitCount == 1, columns * Mosaic.tileSize == image.width else {
+            guard columns > 0, columns.nonzeroBitCount == 1, image.width.isMultiple(of: Mosaic.tileSize) else {
                 continue
             }
-            let offsets = try file.values(image.offsets)
-            let counts = try file.values(image.counts)
-            levels[columns.trailingZeroBitCount] = (0..<columns * columns).map { index in
-                // A sparse file may list fewer than it has tiles.
-                let offset = index < offsets.count ? Int(offsets[index]) : 0
-                let count = index < counts.count ? Int(counts[index]) : 0
+            let level = columns.trailingZeroBitCount
+            let (capacity, overflow) = columns.multipliedReportingOverflow(by: columns)
+            guard !overflow, levels[level] == nil, max(image.offsets.count, image.counts.count) <= capacity else {
+                throw MosaicError.notTIFF
+            }
+            // Sparse files can omit trailing tiles. The globe and preview both check the index length.
+            levels[level] = try (0..<min(image.offsets.count, image.counts.count)).map { index in
+                let offset = try file.integer(image.offsets.offset(at: index), image.offsets.size)
+                let count = try file.integer(image.counts.offset(at: index), image.counts.size)
+                guard count <= Int.max - offset else { throw MosaicError.notTIFF }
                 return offset > 0 && count > 0 ? offset...(offset + count - 1) : nil
             }
         }
@@ -224,9 +231,11 @@ private struct TIFFBytes {
 
     /// A directory entry's values where they lie in the file.
     struct Values {
-        var offset: Int
-        var count: Int
-        var size: Int
+        let bytes: Range<Int>
+        let size: Int
+        var count: Int { bytes.count / size }
+
+        func offset(at index: Int) -> Int { bytes.lowerBound + index * size }
     }
 
     struct Image {
@@ -235,8 +244,8 @@ private struct TIFFBytes {
         var tileWidth = 0
         var tileHeight = 0
         var compression = 0
-        var offsets = Values(offset: 0, count: 0, size: 4)
-        var counts = Values(offset: 0, count: 0, size: 4)
+        var offsets = Values(bytes: 0..<0, size: 4)
+        var counts = Values(bytes: 0..<0, size: 4)
         // Metres a pixel, x and y, and the top left corner's x and y.
         var scale: [Double] = []
         var tiepoint: [Double] = []
@@ -261,24 +270,32 @@ private struct TIFFBytes {
 
     /// An unsigned integer of `size` bytes at `offset` in the file.
     func uint(_ offset: Int, _ size: Int) throws -> UInt64 {
-        guard let chunk = chunks.first(where: { $0.start <= offset && offset + size <= $0.start + $0.data.count }) else {
+        guard let chunk = chunks.first(where: { $0.start <= offset && offset - $0.start <= $0.data.count - size }) else {
             throw MosaicError.outside(offset)
         }
-        let from = chunk.data.startIndex + offset - chunk.start
+        let from = chunk.data.startIndex + (offset - chunk.start)
         let bytes = chunk.data[from..<from + size]
         return little ? bytes.reversed().reduce(0) { $0 << 8 | UInt64($1) } : bytes.reduce(0) { $0 << 8 | UInt64($1) }
     }
 
-    func values(_ values: Values) throws -> [UInt64] {
-        try (0..<values.count).map { try uint(values.offset + $0 * values.size, values.size) }
+    func integer(_ offset: Int, _ size: Int) throws -> Int {
+        guard let value = Int(exactly: try uint(offset, size)) else { throw MosaicError.notTIFF }
+        return value
+    }
+
+    private func doubles(_ values: Values) throws -> [Double] {
+        guard values.size == 8, values.bytes.upperBound <= chunks[0].data.count else { throw MosaicError.notTIFF }
+        return try (0..<values.count).map { Double(bitPattern: try uint(values.offset(at: $0), 8)) }
     }
 
     /// The span of the file holding those of `values` not read yet.
-    func missing(_ values: [Values]) -> ClosedRange<Int>? {
-        let unread = values.filter { (try? uint($0.offset, $0.size * max($0.count, 1))) == nil && $0.count > 0 }
-        guard let start = unread.map(\.offset).min(), let end = unread.map({ $0.offset + $0.count * $0.size }).max() else {
+    func missing(_ values: [Values]) throws -> ClosedRange<Int>? {
+        let unread = values.map(\.bytes).filter { !$0.isEmpty && $0.upperBound > chunks[0].data.count }
+        guard let start = unread.map(\.lowerBound).min(), let end = unread.map(\.upperBound).max() else {
             return nil
         }
+        // Two 8-byte values per tile take 1.34 MiB at most. Bound gaps between tables too.
+        guard end - start <= 2 * 1024 * 1024 else { throw MosaicError.notTIFF }
         return start...(end - 1)
     }
 
@@ -294,35 +311,40 @@ private struct TIFFBytes {
         }
         let big = version == 43
         let offsetSize = big ? 8 : 4
-        var directory = Int(try uint(big ? 8 : 4, offsetSize))
+        let countSize = big ? 8 : 2
+        let entrySize = big ? 20 : 12
+        var directory = try integer(offsetSize, offsetSize)
         var images: [Image] = []
         // Bounded, so a looping chain of directories ends.
         while directory != 0, images.count < 64 {
-            let entries = Int(try uint(directory, big ? 8 : 2))
-            let first = directory + (big ? 8 : 2)
-            let entrySize = big ? 20 : 12
+            let entries = try integer(directory, countSize)
+            let first = directory + countSize
+            guard entries <= (chunks[0].data.count - first - offsetSize) / entrySize else { throw MosaicError.notTIFF }
             var image = Image()
             for index in 0..<entries {
                 let entry = first + index * entrySize
-                let size = Self.size(ofType: Int(try uint(entry + 2, 2)))
-                let count = Int(try uint(entry + 4, big ? 8 : 4))
-                let field = entry + (big ? 12 : 8)
-                let values = Values(offset: size * count <= offsetSize ? field : Int(try uint(field, offsetSize)), count: count, size: size)
+                let size = Self.size(ofType: try integer(entry + 2, 2))
+                let count = try integer(entry + 4, offsetSize)
+                let field = entry + 4 + offsetSize
+                let offset = count <= offsetSize / size ? field : try integer(field, offsetSize)
+                guard count <= (Int.max - offset) / size else { throw MosaicError.notTIFF }
+                let values = Values(bytes: offset..<(offset + count * size), size: size)
                 switch try uint(entry, 2) {
-                case 256: image.width = Int(try uint(values.offset, size))
-                case 257: image.height = Int(try uint(values.offset, size))
-                case 259: image.compression = Int(try uint(values.offset, size))
-                case 322: image.tileWidth = Int(try uint(values.offset, size))
-                case 323: image.tileHeight = Int(try uint(values.offset, size))
+                case 256: image.width = try integer(offset, size)
+                case 257: image.height = try integer(offset, size)
+                case 259: image.compression = try integer(offset, size)
+                case 322: image.tileWidth = try integer(offset, size)
+                case 323: image.tileHeight = try integer(offset, size)
                 case 324: image.offsets = values
                 case 325: image.counts = values
-                case 33550: image.scale = try self.values(values).map { Double(bitPattern: $0) }
-                case 33922: image.tiepoint = try self.values(values).map { Double(bitPattern: $0) }
+                case 33550: image.scale = try doubles(values)
+                case 33922: image.tiepoint = try doubles(values)
                 default: break
                 }
             }
+            guard max(image.width, image.height) <= Mosaic.tileSize << Mosaic.maximumLevel else { throw MosaicError.notTIFF }
             images.append(image)
-            directory = Int(try uint(first + entries * entrySize, offsetSize))
+            directory = try integer(first + entries * entrySize, offsetSize)
         }
         return images
     }
