@@ -2,7 +2,8 @@
 
 SwiftUI, Swift 6 with MainActor default isolation in the app target. Use
 Xcode 27.2 and its formatter as CI does. One target supports iOS 26+ and
-macOS 26+ on Apple silicon (ADR 0017). Xcode Cloud publishes releases.
+macOS 26+ on Apple silicon (ADR 0017), a second, `satvisTV`, tvOS 27+ (ADR 0025).
+Xcode Cloud publishes releases.
 
 ## Before editing
 
@@ -21,11 +22,14 @@ files or changing behavior. Read the relevant [ADRs](../docs/adr/).
   Keep satellite-scale work off the main thread or update only when inputs
   change. Regenerate parity fixtures and web tables from the repository
   root with `pnpm update-parity-fixtures`. Never hand-edit them.
+- `satvisTV/` has the Apple TV's views. It compiles the files of `satvis/` that the
+  project's exception set for `satvisTV` lists: add a file there when a listed one
+  starts to need it, and fence off what tvOS lacks with `#if !os(tvOS)`.
 
 ## Verification
 
 Run `make help` in `ios/`. Use `make check` for CI checks and `make test-ios`
-for offline UI tests. `make test` runs package tests first, then UI tests.
+and `make test-tv` for offline UI tests. `make test` runs package tests first, then UI tests.
 Stop a hung test run after `** TEST FAILED **`. See
 [development](docs/development.md) for individual suites, launch settings,
 web parity, Duo gestures and troubleshooting.

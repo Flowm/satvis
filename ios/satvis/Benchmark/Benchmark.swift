@@ -38,7 +38,7 @@ final class Benchmark {
         let frameRate: FrameRate
 
         init(_ session: Session, link: Link? = nil) {
-            self.link = link ?? session.link(sharing: false)
+            self.link = link ?? session.link(sharing: false, foreseeing: true)
             clock = (session.clock.clock.multiplier, session.clock.clock.isPlaying)
             pixelRatio = session.pixelRatio
             frameRate = session.frameRate
@@ -55,6 +55,11 @@ final class Benchmark {
                 return
             }
             self.clock = nil
+            // The link has no time for a clock at the present, so opening it where a sweep
+            // ran the clock far ahead would set it live, playing at 1x.
+            if link.query["time"] == nil, ViewerClock.launchTime == nil, viewer.clock.isOffPresent(at: ViewerClock.real()) {
+                viewer.goLive()
+            }
             viewer.setMultiplier(clock.multiplier)
             viewer.setPlaying(clock.playing)
         }
@@ -84,6 +89,8 @@ final class Benchmark {
     private(set) var results: [BenchmarkResult] = []
     private(set) var environment: [String: Any] = [:]
     private(set) var submitted = false
+    /// The panel's tab, a run's own once it starts.
+    var tab = Tab.scenes
     /// By id; every one served while nil.
     var selection: [String]?
     var sweepSpec = SweepSpec(satelliteCounts: SweepPlan.satelliteCounts, componentSets: [["Point", "Label"]])
@@ -113,11 +120,10 @@ final class Benchmark {
         guard !isRunning, let renderer = session.renderer else {
             return
         }
+        tab = .scenes
         results = []
         submitted = false
-        if !only.isEmpty {
-            selection = only
-        }
+        selection = only.isEmpty ? nil : only
         phase = .loading(0)
         stepStarted = Date()
         environment = Self.environment(renderer: renderer, session: session)
@@ -171,6 +177,10 @@ final class Benchmark {
             return
         }
         sweep.start(spec, on: session, prints: prints)
+        if sweep.isRunning {
+            tab = .sweep
+            sweepSpec = spec
+        }
     }
 
     /// What `SATVIS_BENCHMARK` or `SATVIS_SWEEP` asks for, once.
@@ -250,7 +260,7 @@ final class Benchmark {
                 return nil
             }
             let drawn = renderer.satelliteCount
-            let complete = session.drawsActive
+            let complete = session.drawsActive && !session.isLoadingLink
             // From when it is complete and its count holds, which a set completed
             // without a change of count, a link shown again, starts as well.
             if !complete || drawn != last {
@@ -282,7 +292,9 @@ final class Benchmark {
         }
         return BenchmarkResult(
             id: step.id, satellites: renderer.satelliteCount, loadSeconds: max(loaded / .seconds(1), 0),
-            timedOut: timedOut, recording: recording, memoryMegabytes: MemoryFootprint.megabytes(), gpuMemoryMegabytes: renderer.gpuMemoryMegabytes,
+            // Short of a group the worker did not answer for, it is as little a result.
+            timedOut: timedOut || !session.catalog.hasLoadedShown, recording: recording, memoryMegabytes: MemoryFootprint.megabytes(),
+            gpuMemoryMegabytes: renderer.gpuMemoryMegabytes,
             refreshMilliseconds: session.frameBudgetMilliseconds)
     }
 

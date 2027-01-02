@@ -125,7 +125,13 @@ final class Session {
     /// Counts the links applied, so that one superseded while it waited stops
     /// there rather than finish over the newer one.
     @ObservationIgnored private var linkGeneration = 0
+    /// What the link being opened shows, until its satellites have loaded and it follows one
+    /// or looks up, or the user has pointed the camera themselves (`steer`).
+    @ObservationIgnored private var loading: SceneState?
+    var isLoadingLink: Bool { loading != nil }
     @ObservationIgnored private var locationRequest: UUID?
+    /// A run waiting for the renderer.
+    @ObservationIgnored private var startingBenchmark: Task<Void, Never>?
     @ObservationIgnored private(set) var started = false
     /// What the last link carried that the app does not show (ADR 0001's foreign
     /// parameters), written back into every link the app makes.
@@ -171,13 +177,13 @@ final class Session {
     private static let launchLink = ProcessInfo.processInfo.environment["SATVIS_LINK"].map(Link.init)
     /// The view a last run left, the user's own, as a reload is on the web: not
     /// an opened link.
-    private static var keptView: Link? { UserDefaults.standard.string(forKey: viewKey).map { withDeviceFrameRate(Link($0)) } }
+    private static var keptView: Link? { UserDefaults.app.string(forKey: viewKey).map { withDeviceFrameRate(Link($0)) } }
     /// Where older releases kept the frame rate, in frames a second.
     private static let deviceFrameRateKey = "frameRate"
 
     /// A view kept by a release that kept the frame rate on the device, with that rate.
     private static func withDeviceFrameRate(_ view: Link) -> Link {
-        let kept = UserDefaults.standard.object(forKey: deviceFrameRateKey) as? Int
+        let kept = UserDefaults.app.object(forKey: deviceFrameRateKey) as? Int
         guard view.query["framerate"] == nil, let rate = FrameRate.allCases.first(where: { $0.framesPerSecond == kept }) else {
             return view
         }
@@ -295,18 +301,13 @@ final class Session {
             let (link, records) = pendingLink ?? Self.launchLink.map { ($0, true) } ?? (Self.keptView ?? Link(), false)
             pendingLink = nil
             beginOpening(makingStep: false)
-            await apply(link)
-            if records {
-                Task { await recordOpened() }
+            if let opened = await apply(link), records {
+                Task { await record(opened) }
             }
             Task { await catalog.revalidate(refetching: false) }
             if Benchmark.runsAtLaunch {
                 setShowsBenchmark(true)
-                Task {
-                    // The renderer is attached once the view has a size.
-                    await untilRendererAttached()
-                    benchmark.startAtLaunch(on: self)
-                }
+                startBenchmark { $0.benchmark.startAtLaunch(on: $0) }
             }
             await satellites.run(clock: clock)
         } onCancel: {
@@ -339,12 +340,16 @@ final class Session {
     }
 
     /// Keeps the view for the next launch, without its time: the app reopens on
-    /// the present. Not a benchmark scene: the view the run began from.
+    /// the present. Not a benchmark scene: the view the run began from. Nor what is shown
+    /// before the kept view has opened, as at a launch without the group index.
     func keepView() {
-        var kept = benchmark.abandon(on: self) ?? link(sharing: false)
+        guard started else {
+            return
+        }
+        var kept = benchmark.abandon(on: self) ?? link(sharing: false, foreseeing: true)
         kept.query.items.removeAll { $0.key == "time" }
-        UserDefaults.standard.set(kept.url(site: site).absoluteString, forKey: Self.viewKey)
-        UserDefaults.standard.removeObject(forKey: Self.deviceFrameRateKey)
+        UserDefaults.app.set(kept.url(site: site).absoluteString, forKey: Self.viewKey)
+        UserDefaults.app.removeObject(forKey: Self.deviceFrameRateKey)
     }
 
     // MARK: Benchmark sweeps
@@ -365,10 +370,22 @@ final class Session {
 
     func setShowsBenchmark(_ shows: Bool) {
         if !shows {
+            startingBenchmark?.cancel()
             benchmark.cancel(closing: true)
         }
         showsBenchmark = shows
         foreign.showsBenchmark = shows
+    }
+
+    /// Starts a run a link or a launch asks for once the renderer is attached, which takes a
+    /// size and its shaders, unless its panel closes or another link opens before.
+    private func startBenchmark(_ start: @escaping (Session) -> Void) {
+        startingBenchmark = Task {
+            await untilRendererAttached()
+            if !Task.isCancelled {
+                start(self)
+            }
+        }
     }
 
     /// Opens a link: what it shows replaces what is shown, as on the web. `records`
@@ -382,19 +399,23 @@ final class Session {
         }
         beginOpening(makingStep: true)
         Task {
-            await apply(link)
+            guard let opened = await apply(link) else {
+                return
+            }
             if records {
-                await recordOpened()
+                await record(opened)
             } else if let bookmark {
-                await picture(bookmark)
+                await picture(bookmark, of: opened)
             }
         }
     }
 
     /// The view as a link, as the web app's address bar would hold it. Of the
     /// saved stations only the selected one goes into a link, and only one that
-    /// is `sharing`: they are often where the user lives.
-    func link(sharing: Bool, withTime: Bool = true) -> Link {
+    /// is `sharing`: they are often where the user lives. `foreseeing` counts in what a link
+    /// still loading is to follow or look up from, for a view to open again later.
+    func link(sharing: Bool, withTime: Bool = true, foreseeing: Bool = false) -> Link {
+        let loading = foreseeing ? loading : nil
         var selected: GroundStation?
         if case .station(let id) = selection {
             selected = passes.station(id)
@@ -404,10 +425,10 @@ final class Session {
             components: catalog.components,
             stations: passes.visiting.map(LinkStation.init),
             selectedStation: selected.map(LinkStation.init),
-            sky: observer != nil,
+            sky: observer != nil || loading?.sky == true,
             projection: projection,
-            observer: observer.flatMap(passes.station).map(LinkStation.init),
-            tracked: focus.trackedSatellite.flatMap { catalog.catalog.entries[$0]?.name },
+            observer: observer.flatMap(passes.station).map(LinkStation.init) ?? loading?.observer,
+            tracked: focus.trackedSatellite.flatMap { catalog.catalog.entries[$0]?.name } ?? loading?.tracked,
             overpassMode: passes.mode,
             layers: layers,
             imagery: instrumentImagery.tokens,
@@ -427,10 +448,20 @@ final class Session {
 
     /// Shows what a link says, over its preset's defaults.
     /// Its opening ends once that is shown: one step, as the web app's history entry.
-    func apply(_ link: Link) async {
+    /// Gives the scene the link opened, with what it was to follow or look up from where the
+    /// user moved on before; nil where another link came before it was shown.
+    @discardableResult
+    func apply(_ link: Link) async -> SceneLink? {
         locationRequest = nil
         linkGeneration += 1
         let generation = linkGeneration
+        startingBenchmark?.cancel()
+        loading = nil
+        defer {
+            if generation == linkGeneration {
+                loading = nil
+            }
+        }
         // A preset the kept index does not know, as the index shipped in the app
         // knows only the default: the worker's may, and the link is read against
         // that preset's defaults, so it waits for it.
@@ -438,7 +469,7 @@ final class Session {
             await catalog.refreshIndex()
             guard generation == linkGeneration else {
                 endOpening()
-                return
+                return nil
             }
         }
         let index = catalog.index
@@ -464,10 +495,7 @@ final class Session {
                 default: item
                 }
             }
-            Task {
-                await untilRendererAttached()
-                benchmark.start(on: self, only: only, prints: true, sends: sends, restoring: restoring)
-            }
+            startBenchmark { $0.benchmark.start(on: $0, only: only, prints: true, sends: sends, restoring: restoring) }
         }
         showsBenchmark = foreign.showsBenchmark
         if benchmark.isRunning {
@@ -499,10 +527,12 @@ final class Session {
         passes.setVisiting(scene.stations.map { GroundStation($0) })
         replay.open(scene)
         catalog.show(preset: preset, activation: scene.activation, components: scene.components, named: named)
+        loading = scene
+        let foreseen = here(foreseeing: true)
         endOpening()
         await catalog.loadShown()
-        guard generation == linkGeneration else {
-            return
+        guard generation == linkGeneration, loading != nil else {
+            return foreseen
         }
         if scene.sky {
             // On the link's first station, as it was listed; where the device is
@@ -512,14 +542,15 @@ final class Session {
             }
             if let station = first.flatMap({ place in passes.stations.first { LinkStation($0) == place } }) {
                 lookUp(at: station.id)
-            } else if let here = await stationHere(), generation == linkGeneration {
-                lookUp(at: here)
+            } else if let station = await stationHere(), generation == linkGeneration, loading != nil {
+                lookUp(at: station)
             }
             joinOpenedStep()
-        } else if let name = scene.tracked, let entry = await catalog.entry(named: name), generation == linkGeneration {
+        } else if let name = scene.tracked, let entry = await catalog.entry(named: name), generation == linkGeneration, loading != nil {
             perform(focus.follow(.satellite(entry.id), selecting: false))
             joinOpenedStep()
         }
+        return generation == linkGeneration && loading != nil ? here : foreseen
     }
 
     /// A page view whenever the view changes, as the web app's address bar makes
@@ -565,6 +596,7 @@ final class Session {
         guard passes.station(id) != nil else {
             return
         }
+        loading = nil
         if observer == nil {
             terrain = true
         }
@@ -584,7 +616,7 @@ final class Session {
 
     /// Back onto the globe, from the sky view.
     func leaveSky() {
-        perform(focus.leaveSky())
+        steer(focus.leaveSky())
     }
 
     /// Moves the sky view's station to where a key walk rests (ADR 0003): once a walk, so
@@ -599,6 +631,7 @@ final class Session {
     /// for it, as the web app's panel leaves it.
     func choose(_ projection: GlobeProjection) {
         locationRequest = nil
+        loading = nil
         setProjection(projection, animated: true)
         if observer != nil {
             leaveSky()
@@ -614,12 +647,13 @@ final class Session {
 
     /// The globe button (`Focus.goHome`).
     func goHome() {
-        perform(focus.goHome())
+        steer(focus.goHome())
     }
 
     /// Looks up from where the device is: the Sky panel's My location. Its other
     /// rows and a station's panel look up from a station instead.
     func lookUpFromHere() async {
+        loading = nil
         if let id = await stationHere() {
             enterSky(at: id)
         }
@@ -668,6 +702,9 @@ final class Session {
 
     /// The next tap on the globe places a ground station, or no longer does.
     func setPicking(_ picking: Bool) {
+        if picking {
+            loading = nil
+        }
         focus.setPicking(picking)
     }
 
@@ -687,7 +724,7 @@ final class Session {
         guard let renderer else {
             return
         }
-        perform(focus.doubleTap(Self.hits(renderer, at: point, viewSize: size)))
+        steer(focus.doubleTap(Self.hits(renderer, at: point, viewSize: size)))
     }
 
     /// What a finger held on the globe opens the globe menu on: a station's pin,
@@ -730,12 +767,12 @@ final class Session {
 
     /// Follows a satellite or a station, and opens its panel (`Focus.follow`).
     func follow(_ target: Selection, animated: Bool) {
-        perform(focus.follow(target, animated: animated))
+        steer(focus.follow(target, animated: animated))
     }
 
     /// Lets go of what is followed.
     func stopTracking(animated: Bool) {
-        perform(focus.stopTracking(animated: animated))
+        steer(focus.stopTracking(animated: animated))
     }
 
     // MARK: Overpass replay
@@ -752,6 +789,7 @@ final class Session {
     /// Points the camera at a replay as `camera` says, at the clock as it is. Tracking the
     /// satellite chases its swath while its layer is on; the sky view keeps its camera.
     func aimReplay(satellite: String, centre: GroundPoint, camera: ReplayCamera) {
+        loading = nil
         locationRequest = nil
         globe.stopBroadcast()
         guard observer == nil else {
@@ -762,7 +800,7 @@ final class Session {
         switch camera {
         case .tracking:
             if let id, tracked != .satellite(id) {
-                follow(.satellite(id), animated: true)
+                perform(focus.follow(.satellite(id), animated: true))
             }
         case .nadir, .broadcast:
             if tracked != nil {
@@ -803,6 +841,13 @@ final class Session {
         if let view {
             globe.fly(to: view, animated: !GlobeRenderer.reducesMotion)
         }
+    }
+
+    /// The user's own change of focus: what a link still loading was to follow or look up
+    /// from no longer takes the camera from them.
+    private func steer(_ commands: [Focus.Command]) {
+        loading = nil
+        perform(commands)
     }
 
     /// Does what a change of focus asks of the renderer, and keeps the followed

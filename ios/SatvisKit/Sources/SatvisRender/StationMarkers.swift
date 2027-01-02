@@ -38,6 +38,43 @@ public struct StationLink: Sendable, Hashable {
     }
 }
 
+/// The ground station links and which are drawn at an instant, looked up only once a pass
+/// starts or ends: the passes of 1,000 satellites gone through every frame took an
+/// Apple TV's main thread 5 ms of each.
+struct StationLinks {
+    private let all: [StationLink]
+    /// Those whose pass is under way.
+    private(set) var active: [StationLink] = []
+    /// The instants over which `active` holds: none starts or ends within it.
+    private(set) var span = 0.0..<0.0
+
+    init(_ links: [StationLink] = []) {
+        all = links
+    }
+
+    mutating func advance(to time: Double) {
+        guard !span.contains(time) else {
+            return
+        }
+        var (from, to) = (-Double.infinity, Double.infinity)
+        active = []
+        for link in all {
+            // Drawn up to its end inclusive, it is gone from the next instant on.
+            let gone = link.end.nextUp
+            if time < link.start {
+                to = min(to, link.start)
+            } else if time < gone {
+                from = max(from, link.start)
+                to = min(to, gone)
+                active.append(link)
+            } else {
+                from = max(from, gone)
+            }
+        }
+        span = from..<to
+    }
+}
+
 /// Mirrors `StationInstance` in Shaders/Stations.msl.
 struct StationInstance {
     var position: (Float, Float, Float)

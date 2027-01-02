@@ -99,8 +99,9 @@ struct SatvisApp: App {
 }
 
 extension View {
-    /// Dark, as the web app is, with its cyan for what can be pressed.
+    /// Dark, as the web app is, with its cyan for what can be pressed, and what the panels
+    /// keep of themselves with the app's settings.
     fileprivate func appTheme() -> some View {
-        preferredColorScheme(.dark).tint(Color.panelAccent)
+        preferredColorScheme(.dark).tint(Color.panelAccent).defaultAppStorage(.app)
     }
 }

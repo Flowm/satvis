@@ -31,6 +31,8 @@ final class CatalogModel {
     /// What the link being opened names in `elements`: kept through the crossing
     /// its own activation causes.
     @ObservationIgnored private var named: SatelliteComponents = []
+    /// Counts what `show` was given, for a load that ends once something else is shown.
+    @ObservationIgnored private var shows = 0
     /// The tracked satellite, by catalog id: the session's `Focus.trackedSatellite`,
     /// which stays active.
     private(set) var tracked: String?
@@ -120,6 +122,7 @@ final class CatalogModel {
         self.activation = activation
         self.components = components
         self.named = named
+        shows += 1
         // Counted afresh for what this link activates.
         budgets = ComponentBudgets()
         changed()
@@ -127,14 +130,30 @@ final class CatalogModel {
 
     /// The rest of `open`: loads the groups what is shown needs.
     func loadShown() async {
+        let shown = shows
+        await load(shownGroups)
+        // Another link's by now, whose own load ends it.
+        if shown == shows {
+            named = []
+        }
+    }
+
+    /// Whether every group that what is shown needs has come: a load ends without those
+    /// the worker did not answer for. Satellites shown by name alone need no more than
+    /// themselves.
+    var hasLoadedShown: Bool {
+        activation.enabledTags.isEmpty && activation.enabledSatellites.allSatisfy { loadedEntry(named: $0) != nil }
+            || shownGroups.allSatisfy { catalog.hasGroup($0.name) }
+    }
+
+    /// The enabled tags' groups, or every one where satellites are named.
+    private var shownGroups: [Group] {
         // A custom satellite's name is known to be no group's.
         let custom = Set(customSatellites.map(\.record.name))
         if !activation.enabledSatellites.union(activation.disabledSatellites).isSubset(of: custom) {
-            await load(groups)
-        } else {
-            await load(groups.filter { !$0.tags.isEmpty && !Set($0.tags).isDisjoint(with: activation.enabledTags) })
+            return groups
         }
-        named = []
+        return groups.filter { !$0.tags.isEmpty && !Set($0.tags).isDisjoint(with: activation.enabledTags) }
     }
 
     /// A satellite by name, among the groups loaded, loading every one first.

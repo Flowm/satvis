@@ -160,7 +160,7 @@ public final class GlobeRenderer: NSObject, MTKViewDelegate {
     private var placer = ModelPlacer()
     private var pacer = FramePacer()
     private var stations: [StationMarker] = []
-    private var links: [StationLink] = []
+    private var links = StationLinks()
     private var pin: MTLTexture?
     /// The screen's pixels per point, which the labels are drawn at.
     private nonisolated let screenScale: Double
@@ -256,14 +256,16 @@ public final class GlobeRenderer: NSObject, MTKViewDelegate {
     /// Compiles the shaders, which takes a second or two, without holding up the
     /// main thread, then takes over drawing the view. `naturalEarth` is the folder
     /// of the Natural Earth II tiles the app ships (`Textures.naturalEarth(at:)`).
-    public static func make(view: MTKView, naturalEarth: URL?) async throws -> GlobeRenderer {
+    /// `screenScale` is for a view laid out smaller and scaled up, whose points cover more
+    /// of the screen's pixels than the display's scale says; nil for that scale.
+    public static func make(view: MTKView, naturalEarth: URL?, screenScale: Double? = nil) async throws -> GlobeRenderer {
         guard let device = view.device ?? MTLCreateSystemDefaultDevice() else {
             throw RendererError.noDevice
         }
-        return try GlobeRenderer(view: view, device: device, libraries: try await ShaderLibrary.make(device: device), naturalEarth: naturalEarth)
+        return try GlobeRenderer(view: view, device: device, libraries: try await ShaderLibrary.make(device: device), naturalEarth: naturalEarth, screenScale: screenScale)
     }
 
-    private init(view: MTKView, device: MTLDevice, libraries: ShaderLibrary.Libraries, naturalEarth: URL?) throws {
+    private init(view: MTKView, device: MTLDevice, libraries: ShaderLibrary.Libraries, naturalEarth: URL?, screenScale: Double?) throws {
         guard let queue = device.makeCommandQueue() else {
             throw RendererError.noDevice
         }
@@ -284,8 +286,9 @@ public final class GlobeRenderer: NSObject, MTKViewDelegate {
         surface = try Surface(device: device, library: libraries.precise, site: URL(string: "https://satvis.space/")!)
         models = SatelliteModels(device: device)
         loop = FrameLoop(queue: queue, faults: faults)
-        screenScale = Double(view.contentScaleFactorForPoints)
-        pixelScale = screenScale
+        let scale = screenScale ?? Double(view.contentScaleFactorForPoints)
+        self.screenScale = scale
+        pixelScale = scale
         pin = Textures.texture2D(StationPin.bitmap(), device: device, queue: queue)
         super.init()
         view.delegate = self
@@ -468,7 +471,7 @@ public final class GlobeRenderer: NSObject, MTKViewDelegate {
     /// The ground station links, each drawn while its pass lasts and the component
     /// is on.
     func setLinks(_ links: [StationLink]) {
-        self.links = links
+        self.links = StationLinks(links)
         pacer.needsDraw = true
     }
 
@@ -734,6 +737,9 @@ public final class GlobeRenderer: NSObject, MTKViewDelegate {
             uptime: shown, time: now, model: { self.trackedModel($0) },
             target: { self.position(of: $0, at: $1) }, groundHeight: surface.groundHeight)
         let paced = isPaced
+        if components.contains(.groundStationLink) {
+            links.advance(to: now)
+        }
         guard let pose, mustDraw(pose: pose, time: now, size: size, paced: paced) else {
             if measuring {
                 meter.skipped(cpuSeconds: ProcessInfo.processInfo.systemUptime - started, paced: paced)
@@ -751,7 +757,7 @@ public final class GlobeRenderer: NSObject, MTKViewDelegate {
         let plan = prepareFrame(pose: pose, size: size, now: now, commands: commands)
         let fans = granules.fans(points: points, enabled: components.contains(.groundTrackFan))
         let scene = ScenePass(
-            pipelines: pipelines, surface: surface, overlay: overlay, points: points, stars: stars, pin: pin, stations: stations, links: links,
+            pipelines: pipelines, surface: surface, overlay: overlay, points: points, stars: stars, pin: pin, stations: stations, links: links.active,
             components: components, fans: (fans.buffer, fans.count), cameraMode: cameraMode,
             // Only once landed: the flight shows the globe from space.
             showsCamera: passthrough != nil && isSkySettled)
@@ -792,9 +798,9 @@ public final class GlobeRenderer: NSObject, MTKViewDelegate {
                 if pose.mapCamera == nil {
                     fanned.formUnion(granules.fans(points: points, enabled: components.contains(.groundTrackFan)).indices)
                 }
-                return FramePacer.pixelRate(points, components: components, links: links, fanned: fanned, pose: pose, time: time, size: size)
+                return FramePacer.pixelRate(points, components: components, links: links.active, fanned: fanned, pose: pose, time: time, size: size)
             },
-            linkSpan: { FramePacer.linkSpan(links, shown: components.contains(.groundStationLink), around: time) })
+            linkSpan: components.contains(.groundStationLink) ? links.span : -.infinity ..< .infinity)
     }
 
     /// The frame's uniforms and what it places, and the passes ahead of the

@@ -262,7 +262,7 @@ first:
 1. **macOS route:** native SwiftUI, from the iOS app's own target (ADR 0017).
 2. **Intel Macs:** not supported. arm64 only, macOS 26.
 3. **tvOS timing:** after the Mac. 2.2 is the Mac.
-4. **tvOS minimum:** open until the TV work starts; tvOS 27 is the recommendation.
+4. **tvOS minimum:** tvOS 27 (ADR 0025). The TV is 2.3: [plan-2.3-tvos.md](plan-2.3-tvos.md).
 5. **Bookmarks on TV:** iCloud sync looks useful, which reopens ADR 0009's
    decision against iCloud. To decide with the TV work.
 

@@ -19,11 +19,6 @@ nonisolated final class PassesTests: SatvisTestCase {
             // Satellite, In, Start, End: the table's columns, not a phone's two lines.
             XCTAssert(rows.firstMatch.label.matches(#"^[^,]+, [^,]+, \d{2}-\d{2} \d{2}:\d{2}:\d{2}, \d{2}:\d{2}:\d{2}, "#), rows.firstMatch.label)
         }
-        // The switch is kept between launches.
-        if app.switches["Past"].value as? String == "1" {
-            flip(app, "Past")
-            XCTAssert(waitForValue(app.switches["Past"], "0"))
-        }
         flip(app, "Past")
         let ended = rows.matching(NSPredicate(format: "label CONTAINS 'ended'"))
         let current = rows.matching(NSPredicate(format: "NOT label CONTAINS 'ended'"))

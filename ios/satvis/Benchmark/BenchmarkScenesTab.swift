@@ -19,13 +19,7 @@ struct BenchmarkScenesTab: View {
     /// is low by design, and only its load says what it costs.
     private static let columns: [(title: String, width: CGFloat)] = [("fps", 34), ("CPU", 32), ("GPU", 32), ("Load", 40), ("MB", 34)]
 
-    /// The route's, or where an index without them has replaced the one a run
-    /// took them from, the run's.
-    private var served: [BenchmarkScene] {
-        let route = Benchmark.served(on: session)
-        return route.isEmpty ? benchmark.scenes : route
-    }
-    private var selected: [String] { benchmark.selection ?? served.map(\.id) }
+    private var served: [BenchmarkScene] { benchmark.listedScenes(on: session) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -38,17 +32,18 @@ struct BenchmarkScenesTab: View {
     }
 
     private var table: some View {
-        VStack(spacing: 6) {
+        let ticked = benchmark.ticked(on: session).count
+        return VStack(spacing: 6) {
             HStack(spacing: 6) {
                 Toggle(
                     "All scenes",
                     isOn: Binding {
-                        !served.isEmpty && selected.count == served.count
+                        !served.isEmpty && ticked == served.count
                     } set: {
                         benchmark.selection = $0 ? nil : []
                     }
                 )
-                .toggleStyle(CheckboxStyle(identifier: "All scenes", mixed: !selected.isEmpty && selected.count < served.count))
+                .toggleStyle(CheckboxStyle(identifier: "All scenes", mixed: ticked > 0 && ticked < served.count))
                 .disabled(benchmark.isRunning || served.isEmpty)
                 Text("Scene").frame(maxWidth: .infinity, alignment: .leading)
                 ForEach(Self.columns, id: \.title) { column in
@@ -57,7 +52,7 @@ struct BenchmarkScenesTab: View {
             }
             .font(.caption2.weight(.semibold))
             .foregroundStyle(.secondary)
-            ForEach(rows, id: \.id) { row in
+            ForEach(benchmark.sceneRows(on: session)) { row in
                 sceneRow(row)
                 if let result = row.result, expanded == row.id {
                     details(result)
@@ -66,37 +61,7 @@ struct BenchmarkScenesTab: View {
         }
     }
 
-    private struct SceneRow {
-        var id: String
-        var name: String
-        var isRepeat: Bool
-        var result: BenchmarkResult?
-        var phase: String?
-    }
-
-    private var rows: [SceneRow] {
-        let results = Dictionary(benchmark.results.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let current = benchmark.phase.scene.flatMap { benchmark.steps.indices.contains($0) ? benchmark.steps[$0].id : nil }
-        let phase: String? =
-            switch benchmark.phase {
-            case .loading: "Loading…"
-            case .settling: "Settling…"
-            case .measuring: "Measuring…"
-            default: nil
-            }
-        var listed = served.map { SceneRow(id: $0.id, name: $0.name, isRepeat: false) }
-        if let step = benchmark.steps.first(where: \.repeat) {
-            listed.append(SceneRow(id: step.id, name: "\(step.scene.name) (repeat)", isRepeat: true))
-        }
-        return listed.map { row in
-            var row = row
-            row.result = results[row.id]
-            row.phase = row.id == current ? phase : nil
-            return row
-        }
-    }
-
-    private func sceneRow(_ row: SceneRow) -> some View {
+    private func sceneRow(_ row: Benchmark.SceneRow) -> some View {
         let values: [String] =
             row.result.map {
                 let summary = $0.summary
@@ -110,21 +75,19 @@ struct BenchmarkScenesTab: View {
             ?? [row.result.map { "\($0.satellites.formatted()) satellites" }, row.result?.timedOut == true ? "timed out" : nil]
             .compactMap { $0 }.joined(separator: " · ")
         return HStack(spacing: 6) {
-            if row.isRepeat {
-                Color.clear.frame(width: CheckboxStyle.side)
-            } else {
+            if let isTicked = row.isTicked {
                 Toggle(
                     row.name,
                     isOn: Binding {
-                        selected.contains(row.id)
-                    } set: { on in
-                        let next = on ? selected + [row.id] : selected.filter { $0 != row.id }
-                        // In the served order, which a run takes them in.
-                        benchmark.selection = served.map(\.id).filter(next.contains)
+                        isTicked
+                    } set: {
+                        benchmark.tick(row.id, $0, on: session)
                     }
                 )
                 .toggleStyle(CheckboxStyle(identifier: row.id))
                 .disabled(benchmark.isRunning)
+            } else {
+                Color.clear.frame(width: CheckboxStyle.side)
             }
             VStack(alignment: .leading, spacing: 0) {
                 Text(row.name)
@@ -187,12 +150,10 @@ struct BenchmarkScenesTab: View {
                     Button("Cancel", role: .cancel) { benchmark.cancel() }
                         .buttonStyle(PanelButtonStyle())
                 } else {
-                    Button("Run ^[\(Benchmark.plan(served, selection: benchmark.selection).count) scene](inflect: true)") {
-                        let selection = benchmark.selection
-                        benchmark.start(on: session, only: selection == nil || selection?.count == served.count ? [] : selection ?? [])
-                    }
-                    .buttonStyle(PanelButtonStyle(emphasis: .filled))
-                    .disabled(Benchmark.plan(served, selection: benchmark.selection).isEmpty || benchmark.isRunning)
+                    let steps = benchmark.stepsToRun(on: session)
+                    Button("Run ^[\(steps) scene](inflect: true)") { benchmark.start(on: session, only: benchmark.selection ?? []) }
+                        .buttonStyle(PanelButtonStyle(emphasis: .filled))
+                        .disabled(steps == 0 || benchmark.isRunning)
                 }
                 Button("Copy report") {
                     if let json = try? JSONSerialization.data(withJSONObject: benchmark.report, options: [.prettyPrinted, .sortedKeys]) {
@@ -209,25 +170,12 @@ struct BenchmarkScenesTab: View {
             }
             .font(.subheadline)
             .lineLimit(1)
-            Text(copied ?? caption)
+            Text(copied ?? benchmark.sendNote(session.analytics))
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .lineLimit(2, reservesSpace: true)
         }
         .clears($copied, after: .seconds(2))
-    }
-
-    private var caption: String {
-        if benchmark.submitted {
-            return "Sent, with the device and build they depend on."
-        }
-        if !session.analytics.isSharing {
-            return session.analytics.isAvailable ? "Turn on Share usage data under About to send results." : "This build does not send usage data."
-        }
-        if benchmark.phase == .cancelled, !benchmark.results.isEmpty {
-            return "A cancelled run is kept to read, not sent."
-        }
-        return benchmark.phase == .done ? "Sends the results with the device and build they depend on." : "Run the scenes to send their results."
     }
 
     /// The busier side's share.

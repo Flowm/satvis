@@ -12,7 +12,7 @@ simulator window closed. Use `make logs` to follow the app.
 Run `pnpm ci` at the repository root to install the web dependencies.
 `make check` in `ios/` runs Swift lint, package tests, offline Store script
 tests and the web parity check. It compiles the iOS app and UI tests for a
-generic simulator and builds the Mac app. It needs no simulator or Store
+generic simulator, the same for Apple TV, and builds the Mac app. It needs no simulator or Store
 credentials. GitHub Actions uses this command. No CI runs the UI tests:
 Xcode Cloud only archives both platforms for TestFlight, so run `make test`
 before a release.
@@ -39,6 +39,32 @@ install ImageMagick first. See [Drawing](manual-checks.md#the-globe).
 `make fold` and `make unfold` change the Duo hinge through DeviceHub's
 private event API in `scripts/hinge.swift`. The open Duo has a regular
 width and still reports the phone idiom. Use size classes for layout.
+
+## The Apple TV app
+
+`make run-tv` and `make test-tv` need the tvOS simulator runtime
+(`xcodebuild -downloadPlatform tvOS`). `satvisTVUITests/` presses the remote's
+buttons through `XCUIRemote`; `SatvisTVTestCase` moves the focus and waits for it.
+A swipe over the touch surface cannot be sent to a simulator, only to an Apple TV.
+In the Simulator's window the arrow keys are the ring, Return is Select and Escape
+is Back. On the test catalog the app keeps its settings apart, emptied as each launch
+starts (`UserDefaults.app`), so a test finds and leaves none.
+
+To measure an Apple TV, run the benchmark from View, or from the Mac with a Release build:
+
+```sh
+xcrun devicectl device process launch --console --terminate-existing --device <name> \
+  --environment-variables '{"SATVIS_BENCHMARK":"print","SATVIS_LINK":"/?pixelratio=3.5"}' org.frcy.app.satvis
+```
+
+`pixelratio` is 1.75 for 1080p, 2.33 for 1440p and 3.5 for 4K, `native` for the device's
+own choice. The report's `device_drawable_pixels` says what was drawn. `SATVIS_SWEEP`
+runs a sweep.
+
+`devicectl device capture screenshot` works too, but not on the sky with every active
+satellite, whose 4K picture takes its process past its memory limit.
+
+After a change to `satvis/AppIcon.icon`, run `swift scripts/tv-icon.swift` in `ios/`.
 
 ## Worker and launch settings
 

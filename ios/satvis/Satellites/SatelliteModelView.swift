@@ -53,23 +53,26 @@ struct SatelliteModelView: View {
             .accessibilityElement()
             .accessibilityLabel("3D model of \(name)")
             .accessibilityAddTraits(.isImage)
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { value in
-                        let delta = SIMD2(Double(value.translation.width - lastTranslation.width), Double(value.translation.height - lastTranslation.height))
-                        lastTranslation = value.translation
-                        closeUp?.drag(by: delta)
-                    }
-                    .onEnded { _ in lastTranslation = .zero }
-            )
-            .simultaneousGesture(
-                MagnifyGesture()
-                    .onChanged { value in
-                        closeUp?.zoom(by: value.magnification / lastMagnification)
-                        lastMagnification = value.magnification
-                    }
-                    .onEnded { _ in lastMagnification = 1 }
-            )
+            // A TV has no touch to turn it by: there it turns by itself.
+            #if !os(tvOS)
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { value in
+                            let delta = SIMD2(Double(value.translation.width - lastTranslation.width), Double(value.translation.height - lastTranslation.height))
+                            lastTranslation = value.translation
+                            closeUp?.drag(by: delta)
+                        }
+                        .onEnded { _ in lastTranslation = .zero }
+                )
+                .simultaneousGesture(
+                    MagnifyGesture()
+                        .onChanged { value in
+                            closeUp?.zoom(by: value.magnification / lastMagnification)
+                            lastMagnification = value.magnification
+                        }
+                        .onEnded { _ in lastMagnification = 1 }
+                )
+            #endif
             switch state {
             case .loading:
                 Text("Loading model…")
@@ -82,7 +85,7 @@ struct SatelliteModelView: View {
         .font(.panelNote)
         .foregroundStyle(.secondary)
         .overlay(alignment: .topTrailing) {
-            if state == .ready {
+            if state == .ready, Platform.turnsModels {
                 Button("Reset view", systemImage: "arrow.counterclockwise") { closeUp?.resetView() }
                     .labelStyle(.iconOnly)
                     .buttonStyle(.borderless)

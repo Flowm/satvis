@@ -60,6 +60,7 @@ struct ScenePass {
     let stars: MTLTexture?
     let pin: MTLTexture?
     let stations: [StationMarker]
+    /// Of the passes under way.
     let links: [StationLink]
     let components: SatelliteComponents
     /// The ground track fans (`GranuleFills.fans`).
@@ -394,7 +395,7 @@ struct ScenePass {
             return LinkInstance(satellite: (Float(east), Float(to.y), Float(to.z)), station: (Float(from.x), Float(from.y), Float(from.z)))
         }
         if components.contains(.groundStationLink) {
-            let instances = links.filter { $0.start <= now && now <= $0.end }.compactMap { link in
+            let instances = links.compactMap { link in
                 points.position(of: link.satellite, at: now).map { placed(from: link.station, to: $0) }
             }.prefix(Self.maximumInlineInstances)
             if !instances.isEmpty {

@@ -32,7 +32,7 @@ final class PassModel {
     /// publication redraws what reads the passes, so not per chunk.
     private static let publishInterval: TimeInterval = 0.5
 
-    init(storage: StationStorage = .app) {
+    init(storage: StationStorage = StationStorage(defaults: .app)) {
         self.storage = storage
         list = StationList(storage: storage)
         saved = list.saved
@@ -199,18 +199,6 @@ final class PassModel {
             revision += 1
         }
         return result
-    }
-}
-
-extension StationStorage {
-    /// The app's, or on the UI tests' catalog defaults of their own (`TestCatalog`).
-    nonisolated static var app: StationStorage {
-        #if DEBUG
-            if let defaults = TestCatalog.stationDefaults {
-                return StationStorage(defaults: defaults)
-            }
-        #endif
-        return StationStorage(defaults: .standard)
     }
 }
 

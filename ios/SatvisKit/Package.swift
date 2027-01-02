@@ -6,7 +6,7 @@ import PackageDescription
 // `swift test` runs it on macOS, without a simulator.
 let package = Package(
     name: "SatvisKit",
-    platforms: [.iOS(.v26), .macOS(.v26)],
+    platforms: [.iOS(.v26), .macOS(.v26), .tvOS("27.0")],
     products: [
         .library(name: "SatvisCore", targets: ["SatvisCore"]),
         .library(name: "SatvisData", targets: ["SatvisData"]),

@@ -144,7 +144,7 @@ runs up to 2026-11-15 is `manual-verification.md` in git history
     Globe → 2D Map and Track: the items read "Undo Track", then "Undo 2D Map"
     and "Redo Track"; in the Find field (⌘F) ⌘Z undoes the typing first, and
     once the field is left no typing comes back. Satellite → Add Custom
-    Satellites… opens its sheet. Satvis → About Satvis shows "Version 2.2 (1)"
+    Satellites… opens its sheet. Satvis → About Satvis shows "Version 2.3 (1)"
     under the name in a local build.
   - **Look and words.** Tooltips on the corner's buttons, the column's entries,
     Graphics' Hide UI, the info card's Notify, Track and View the sky, an old
@@ -158,6 +158,20 @@ runs up to 2026-11-15 is `manual-verification.md` in git history
   - **The window.** No compass or camera in the sky view; GPU use falls to
     nothing when the window is covered; the window, its size and tracking
     restored after quitting; closing it quits.
+
+## The Apple TV
+
+On an Apple TV: a simulator has no touch surface, and the Mac's GPU.
+
+- **The remote on the globe.** A swipe turns it with the finger and runs on, and a new
+  touch stops it; a click at the ring's edge is no swipe; a swipe begun on the menu bar
+  moves the focus alone. A held side of the ring steps the clock on.
+- **The sky view** looks round by swipes, and zooms by the ring.
+- **Another remote**: one without a touch surface turns the globe once Select is held.
+- **Reading it from a sofa**: the labels, the card and the clock at three metres, and
+  nothing cut off at the edges on a TV that overscans.
+- **Cost**: the benchmark at each resolution View offers. The automatic one
+  (`TVResolution.automatic`) should hold 60 fps in every scene but the active orbits.
 
 ## Cost, on the iPad mini
 
@@ -175,6 +189,7 @@ Open until someone checks them; remove a line once one has.
   iOS 27 simulator does (`testLooksUpFromWhereTheDeviceIs` retries).
 - All active orbits locking to a divisor of the display rate with the
   performance panel closed, on the base and the branch alike: not explained.
+- The Apple TV checks above, but for the cost on a 3rd generation (ADR 0025).
 - The Mac checks above: an agent's shell cannot drive the Mac app.
 - The globe menu on a device: its haptic, a pointer's click-and-hold on an iPad,
   and a second touch within 0.3 s after a 0.6 s hold.

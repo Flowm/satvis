@@ -1,0 +1,8 @@
+// The satvisTVUITests target's settings, over Project.xcconfig's.
+#include "UITests.xcconfig"
+PRODUCT_BUNDLE_IDENTIFIER = org.frcy.app.satvisTVUITests
+SDKROOT = appletvos
+SUPPORTED_PLATFORMS = appletvos appletvsimulator
+TARGETED_DEVICE_FAMILY = 3
+TEST_TARGET_NAME = satvisTV
+TVOS_DEPLOYMENT_TARGET = 27.0

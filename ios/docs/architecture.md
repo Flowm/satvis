@@ -565,6 +565,35 @@ The individual panels live with the views and models for their features in
   Caches (`FileManager.appFolder`, SatvisData), for the unsigned build outside
   the sandbox that ADR 0017 describes.
 
+## The Apple TV
+
+- A target of its own (ADR 0025), `satvisTV`: `RootView` lays the menu bar, the panel it
+  has open and the card of what is selected over `GlobeStage`. `TVChrome` holds which of
+  the globe and the menu has the remote, and where the focus goes next; that the benchmark's
+  panel is open it reads from the session (`showsBenchmark`). The session, the
+  models and a few views (the sky's instruments, the model close-up, the
+  acknowledgements) are compiled from `satvis/`; `PassAlerts` is a stand-in, and the
+  Mac's for the compass and the camera serve the TV too.
+- `RemoteGlobeView` can have the focus only while the globe has the remote, and nothing
+  else is on screen to take it then. It reads the remote with UIKit, as SwiftUI has no
+  drag on tvOS. Play/Pause and Back act as the button lifts: acted on as it goes down,
+  the lift went to whatever had the focus by then. `RemoteMotion` in SatvisRender eases
+  the ring's zoom and turn, and runs a swipe on.
+- `GlobeStage` lays the globe out 1.75 times smaller than the screen and scales it up,
+  so a point there is not a point of the screen: the panel fonts it uses are the
+  iPhone's sizes (`PanelStyle`), as tvOS's own text styles are large already.
+- Its resolution is `session.pixelRatio` read against the stage (`TVResolution`):
+  `native` is the one the GPU draws in time, not the screen's. A scene opens at the one
+  chosen, as it is the device's here, where on the other platforms it is the view's. The labels are set at the
+  screen's own pixels to a point of the stage (`GlobeRenderer.make`'s `screenScale`),
+  as the display's scale leaves out the stage's.
+- The View panel has the iPhone's performance panel and the benchmark, whose runs and
+  reports are the same code (`Benchmark+Status.swift` has what both panels show). Back
+  ends a run, and leaving the globe to itself (Explore) lets it go on. The screensaver
+  is held off meanwhile, as it would end the run, and the remote leaves the clock alone.
+- What a panel or a card opening asks to focus is asked for until it is on screen
+  (`TVChrome.focusRequest`), and after a full-screen cover, once that has closed.
+
 ## Packaging
 
 - `Info.plist` is generated from `INFOPLIST_KEY_*` build settings
@@ -574,6 +603,8 @@ The individual panels live with the views and models for their features in
   the Mac's is `satvis/macOS/Info.plist`. `satvis.entitlements` serves both;
   the sandbox the Mac App Store requires, with its network and location rights,
   is build settings for the Mac's SDK (`ENABLE_APP_SANDBOX` and its kin).
+- The Apple TV's icon and Top Shelf image are layered PNGs, which Icon Composer does
+  not make: `scripts/tv-icon.swift` cuts them from `AppIcon.icon`'s layers.
 - The app icon (`AppIcon.icon`) and the launch image are cut from
   `public/logo.svg`: counting its `<path>`s from 0, 0 is the #0b222d background,
   1–3 sky, 4–6 hills, 7–49 shuttle and 50–51 exhaust. Cut them again when the

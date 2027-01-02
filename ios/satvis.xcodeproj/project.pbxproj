@@ -12,6 +12,11 @@
 		57A0C0DE000000000000000F /* SatvisRender in Frameworks */ = {isa = PBXBuildFile; productRef = 57A0C0DE000000000000000E /* SatvisRender */; };
 		57A0C0DE0000000000000012 /* PostHog in Frameworks */ = {isa = PBXBuildFile; productRef = 57A0C0DE0000000000000011 /* PostHog */; };
 		57A0C0DE0000000000000014 /* 2 in Copy Natural Earth */ = {isa = PBXBuildFile; fileRef = 57A0C0DE0000000000000013 /* 2 */; };
+		57A0C0DE0000000000000101 /* SatvisCore in Frameworks */ = {isa = PBXBuildFile; productRef = 57A0C0DE0000000000000105 /* SatvisCore */; };
+		57A0C0DE0000000000000102 /* SatvisData in Frameworks */ = {isa = PBXBuildFile; productRef = 57A0C0DE0000000000000106 /* SatvisData */; };
+		57A0C0DE0000000000000103 /* SatvisRender in Frameworks */ = {isa = PBXBuildFile; productRef = 57A0C0DE0000000000000107 /* SatvisRender */; };
+		57A0C0DE0000000000000104 /* PostHog in Frameworks */ = {isa = PBXBuildFile; productRef = 57A0C0DE0000000000000108 /* PostHog */; };
+		57A0C0DE0000000000000109 /* 2 in Copy Natural Earth */ = {isa = PBXBuildFile; fileRef = 57A0C0DE0000000000000013 /* 2 */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -21,6 +26,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = 579DA86F218C123A00B417CB;
 			remoteInfo = satvis;
+		};
+		57A0C0DE000000000000010A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 579DA868218C123A00B417CB /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 57A0C0DE0000000000000110;
+			remoteInfo = satvisTV;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -36,6 +48,17 @@
 			name = "Copy Natural Earth";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		57A0C0DE000000000000010B /* Copy Natural Earth */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = NaturalEarthII;
+			dstSubfolderSpec = 7;
+			files = (
+				57A0C0DE0000000000000109 /* 2 in Copy Natural Earth */,
+			);
+			name = "Copy Natural Earth";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
@@ -45,6 +68,10 @@
 		57A0C0DE0000000000000013 /* 2 */ = {isa = PBXFileReference; lastKnownFileType = folder; name = 2; path = ../data/imagery/NaturalEarthII/2; sourceTree = SOURCE_ROOT; };
 		570DD92722B5BA980078A4A1 /* satvisUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = satvisUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		579DA870218C123A00B417CB /* satvis.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = satvis.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		57A0C0DE000000000000010C /* TV.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = TV.xcconfig; path = Config/TV.xcconfig; sourceTree = "<group>"; };
+		57A0C0DE000000000000010D /* TVUITests.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = TVUITests.xcconfig; path = Config/TVUITests.xcconfig; sourceTree = "<group>"; };
+		57A0C0DE000000000000010E /* satvisTV.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = satvisTV.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		57A0C0DE000000000000010F /* satvisTVUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = satvisTVUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -56,6 +83,65 @@
 			);
 			target = 579DA86F218C123A00B417CB /* satvis */;
 		};
+		57A0C0DE0000000000000112 /* Exceptions for "satvis" folder in "satvisTV" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				About/AcknowledgementsView.swift,
+				Analytics.swift,
+				Assets.xcassets,
+				"Benchmark/Benchmark+Status.swift",
+				Benchmark/Benchmark.swift,
+				Benchmark/BenchmarkFormat.swift,
+				Benchmark/BenchmarkSweep.swift,
+				Bookmarks/BookmarkModel.swift,
+				"Bookmarks/Session+Bookmarks.swift",
+				Clock/UTCClock.swift,
+				Clock/ViewerClock.swift,
+				Globe/GlobeMenuSubject.swift,
+				Globe/GlobeResources.swift,
+				Globe/SatelliteLayer.swift,
+				Globe/StarMap.swift,
+				Graphics/MemoryFootprint.swift,
+				Graphics/PerformanceOverlay.swift,
+				Imagery/GeoMosaic.swift,
+				Imagery/GranuleImagery.swift,
+				Imagery/GranuleService.swift,
+				Imagery/InstrumentImagery.swift,
+				Imagery/LatestPasses.swift,
+				Licences/draco.txt,
+				Licences/libwebp.txt,
+				Licences/lucide.txt,
+				Licences/plcrashreporter.txt,
+				"Licences/posthog-ios.txt",
+				macOS/SkyDevices.swift,
+				Panels/NoticeBanner.swift,
+				Panels/PanelStyle.swift,
+				Passes/OverpassReplayModel.swift,
+				Passes/PassModel.swift,
+				Passes/PassSubject.swift,
+				Passes/RecordedOverpasses.swift,
+				"Passes/Session+Passes.swift",
+				Platform.swift,
+				PrivacyInfo.xcprivacy,
+				Satellites/CatalogModel.swift,
+				"Satellites/OrbitClass+Color.swift",
+				Satellites/SatelliteModelView.swift,
+				"Session+Undo.swift",
+				Session.swift,
+				Sky/SkyAim.swift,
+				Sky/SkyHUD.swift,
+				TestCatalog.swift,
+				UITestCatalog.json,
+			);
+			target = 57A0C0DE0000000000000110 /* satvisTV */;
+		};
+		57A0C0DE0000000000000113 /* Exceptions for "satvisTV" folder in "satvisTV" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 57A0C0DE0000000000000110 /* satvisTV */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -63,6 +149,7 @@
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
 				57A0C0DE0000000000000008 /* Exceptions for "satvis" folder in "satvis" target */,
+				57A0C0DE0000000000000112 /* Exceptions for "satvis" folder in "satvisTV" target */,
 			);
 			path = satvis;
 			sourceTree = "<group>";
@@ -70,6 +157,19 @@
 		57A0C0DE0000000000000007 /* satvisUITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = satvisUITests;
+			sourceTree = "<group>";
+		};
+		57A0C0DE0000000000000114 /* satvisTV */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				57A0C0DE0000000000000113 /* Exceptions for "satvisTV" folder in "satvisTV" target */,
+			);
+			path = satvisTV;
+			sourceTree = "<group>";
+		};
+		57A0C0DE0000000000000115 /* satvisTVUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = satvisTVUITests;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -93,6 +193,24 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		57A0C0DE0000000000000116 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				57A0C0DE0000000000000101 /* SatvisCore in Frameworks */,
+				57A0C0DE0000000000000102 /* SatvisData in Frameworks */,
+				57A0C0DE0000000000000103 /* SatvisRender in Frameworks */,
+				57A0C0DE0000000000000104 /* PostHog in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		57A0C0DE0000000000000117 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -101,10 +219,14 @@
 			children = (
 				57A0C0DE0000000000000006 /* satvis */,
 				57A0C0DE0000000000000007 /* satvisUITests */,
+				57A0C0DE0000000000000114 /* satvisTV */,
+				57A0C0DE0000000000000115 /* satvisTVUITests */,
 				57A0C0DE0000000000000013 /* 2 */,
 				57A0C0DE0000000000000017 /* Project.xcconfig */,
 				57A0C0DE0000000000000016 /* App.xcconfig */,
 				57A0C0DE0000000000000018 /* UITests.xcconfig */,
+				57A0C0DE000000000000010C /* TV.xcconfig */,
+				57A0C0DE000000000000010D /* TVUITests.xcconfig */,
 				579DA871218C123A00B417CB /* Products */,
 			);
 			sourceTree = "<group>";
@@ -114,6 +236,8 @@
 			children = (
 				579DA870218C123A00B417CB /* satvis.app */,
 				570DD92722B5BA980078A4A1 /* satvisUITests.xctest */,
+				57A0C0DE000000000000010E /* satvisTV.app */,
+				57A0C0DE000000000000010F /* satvisTVUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -169,6 +293,54 @@
 			productReference = 579DA870218C123A00B417CB /* satvis.app */;
 			productType = "com.apple.product-type.application";
 		};
+		57A0C0DE0000000000000110 /* satvisTV */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 57A0C0DE0000000000000120 /* Build configuration list for PBXNativeTarget "satvisTV" */;
+			buildPhases = (
+				57A0C0DE000000000000011A /* Sources */,
+				57A0C0DE0000000000000116 /* Frameworks */,
+				57A0C0DE0000000000000118 /* Resources */,
+				57A0C0DE000000000000010B /* Copy Natural Earth */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				57A0C0DE0000000000000114 /* satvisTV */,
+			);
+			name = satvisTV;
+			packageProductDependencies = (
+				57A0C0DE0000000000000105 /* SatvisCore */,
+				57A0C0DE0000000000000106 /* SatvisData */,
+				57A0C0DE0000000000000107 /* SatvisRender */,
+				57A0C0DE0000000000000108 /* PostHog */,
+			);
+			productName = satvisTV;
+			productReference = 57A0C0DE000000000000010E /* satvisTV.app */;
+			productType = "com.apple.product-type.application";
+		};
+		57A0C0DE0000000000000111 /* satvisTVUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 57A0C0DE0000000000000121 /* Build configuration list for PBXNativeTarget "satvisTVUITests" */;
+			buildPhases = (
+				57A0C0DE000000000000011B /* Sources */,
+				57A0C0DE0000000000000117 /* Frameworks */,
+				57A0C0DE0000000000000119 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				57A0C0DE000000000000011C /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				57A0C0DE0000000000000115 /* satvisTVUITests */,
+			);
+			name = satvisTVUITests;
+			productName = satvisTVUITests;
+			productReference = 57A0C0DE000000000000010F /* satvisTVUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -186,6 +358,13 @@
 					579DA86F218C123A00B417CB = {
 						CreatedOnToolsVersion = 10.1;
 						LastSwiftMigration = 1020;
+					};
+					57A0C0DE0000000000000110 = {
+						CreatedOnToolsVersion = 27.3;
+					};
+					57A0C0DE0000000000000111 = {
+						CreatedOnToolsVersion = 27.3;
+						TestTargetID = 57A0C0DE0000000000000110;
 					};
 				};
 			};
@@ -208,6 +387,8 @@
 			targets = (
 				579DA86F218C123A00B417CB /* satvis */,
 				570DD92622B5BA980078A4A1 /* satvisUITests */,
+				57A0C0DE0000000000000110 /* satvisTV */,
+				57A0C0DE0000000000000111 /* satvisTVUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -221,6 +402,20 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		579DA86E218C123A00B417CB /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		57A0C0DE0000000000000118 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		57A0C0DE0000000000000119 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -244,6 +439,20 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		57A0C0DE000000000000011A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		57A0C0DE000000000000011B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -251,6 +460,11 @@
 			isa = PBXTargetDependency;
 			target = 579DA86F218C123A00B417CB /* satvis */;
 			targetProxy = 570DD92C22B5BA980078A4A1 /* PBXContainerItemProxy */;
+		};
+		57A0C0DE000000000000011C /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 57A0C0DE0000000000000110 /* satvisTV */;
+			targetProxy = 57A0C0DE000000000000010A /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -297,6 +511,34 @@
 			};
 			name = Release;
 		};
+		57A0C0DE0000000000000122 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 57A0C0DE000000000000010C /* TV.xcconfig */;
+			buildSettings = {
+			};
+			name = Debug;
+		};
+		57A0C0DE0000000000000123 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 57A0C0DE000000000000010C /* TV.xcconfig */;
+			buildSettings = {
+			};
+			name = Release;
+		};
+		57A0C0DE0000000000000124 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 57A0C0DE000000000000010D /* TVUITests.xcconfig */;
+			buildSettings = {
+			};
+			name = Debug;
+		};
+		57A0C0DE0000000000000125 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 57A0C0DE000000000000010D /* TVUITests.xcconfig */;
+			buildSettings = {
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -323,6 +565,24 @@
 			buildConfigurations = (
 				579DA883218C123C00B417CB /* Debug */,
 				579DA884218C123C00B417CB /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		57A0C0DE0000000000000120 /* Build configuration list for PBXNativeTarget "satvisTV" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				57A0C0DE0000000000000122 /* Debug */,
+				57A0C0DE0000000000000123 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		57A0C0DE0000000000000121 /* Build configuration list for PBXNativeTarget "satvisTVUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				57A0C0DE0000000000000124 /* Debug */,
+				57A0C0DE0000000000000125 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -361,6 +621,23 @@
 			productName = SatvisRender;
 		};
 		57A0C0DE0000000000000011 /* PostHog */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 57A0C0DE0000000000000010 /* XCRemoteSwiftPackageReference "posthog-ios" */;
+			productName = PostHog;
+		};
+		57A0C0DE0000000000000105 /* SatvisCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = SatvisCore;
+		};
+		57A0C0DE0000000000000106 /* SatvisData */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = SatvisData;
+		};
+		57A0C0DE0000000000000107 /* SatvisRender */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = SatvisRender;
+		};
+		57A0C0DE0000000000000108 /* PostHog */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 57A0C0DE0000000000000010 /* XCRemoteSwiftPackageReference "posthog-ios" */;
 			productName = PostHog;

@@ -6,7 +6,7 @@ nonisolated final class StationTests: SatvisTestCase {
     // crosses, and a pick on the globe that is cancelled opens it again.
     @MainActor
     func testEditsLocationsInTheirPanel() {
-        // Each launch starts with no saved stations (`TestCatalog.stationDefaults`).
+        // Each launch starts with no saved stations (`TestCatalog.defaults`).
         let app = launch(link: "/?gs=48.1372,11.5756,Testhausen_47.2692,11.4041,Probeburg")
         openFromMenu(app, "Locations")
         for _ in 0..<2 {
